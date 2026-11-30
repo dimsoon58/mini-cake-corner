@@ -41,6 +41,15 @@ ok(r.items[0].total === 69, "grinch marron 69", r.items[0]);
 // classic flavour on Christmas cake: Rodolphe bento tiramisu
 r = await q([{ product: "bento_cake", size: "bento", shape: "round", design: "noel-rodolphe", flavors: ["tiramisu"], extras: [], candles: [] }]);
 ok(r.items[0].total > 45 && r.items[0].error === null, "rodolphe bento tiramisu", r.items[0]);
+// 30.11.2026 (Mel) : les gâteaux Bento proposent aussi la Retro Box, +2 CHF.
+// Les gâteaux en Retro Box (Sapin, Cirque, Royal, Gui) n'ont pas de Bento.
+r = await q([{ product: "bento_cake", size: "retro", shape: "round", design: "noel-rodolphe", flavors: ["vanilla"], extras: [], candles: [] }]);
+ok(r.items[0].total === 47 && r.items[0].error === null, "rodolphe retro vanilla 47", r.items[0]);
+r = await q([{ product: "bento_cake", size: "retro", shape: "round", design: "noel-pere-noel", flavors: ["noel-marron"], extras: [], candles: [] }]);
+ok(r.items[0].total === 54, "père noël retro marron 52 + 2 = 54", r.items[0]);
+const retroOf = (id) => cat.christmas.cakes.find((c) => c.id === id)?.prices;
+ok(["noel-pere-noel", "noel-monsieur-neige", "noel-beau-sapin", "noel-rodolphe"].every((id) => retroOf(id).retro === retroOf(id).bento + 2), "retro = bento + 2 on the 4 bento cakes");
+ok(["noel-sapin", "noel-cirque", "noel-royal", "noel-gui"].every((id) => retroOf(id).bento === undefined && retroOf(id).retro !== undefined), "retro cakes stay retro only");
 // free all
 r = await q([{ product: "christmas_log", size: "buche", design: "buche-grinch", flavors: ["noel-mangue-passion"], extras: [], candles: [], free_options: ["flavour:noel-mangue-passion"] }]);
 ok(r.items[0].total === 65 && r.items[0].freeAmount === 6, "free flavour supplement", r.items[0]);
