@@ -35,6 +35,23 @@ export const colourFr: Record<string, string> = {
   "Dark Brown": "Brun Foncé",
   "Black": "Noir",
   "Gold": "Or",
+  // Ribbon-specific names
+  "Rouge": "Rouge",
+  "Blanc": "Blanc",
+  "Noir": "Noir",
+  "Brun": "Brun",
+  "Violet": "Violet",
+  "Jaune": "Jaune",
+  "Vert clair": "Vert clair",
+  "Vert sapin": "Vert sapin",
+  "Rose fuchsia": "Rose fuchsia",
+  "Beige / crème": "Beige / crème",
+  "Army green": "Army green",
+  "Violet rosé": "Violet rosé",
+  "Royal blue": "Royal blue",
+  "Middle blue": "Middle blue",
+  "Light brown": "Brun clair",
+  "Bordeaux": "Bordeaux",
 };
 export const extraNameFr: Record<string, string> = {
   "gold-leaves": "Feuilles d'or",
