@@ -213,6 +213,8 @@ serve(async (req) => {
 
       // ── Écritures ──
       case "save": {
+        // 01.12.2026 (Mel) : fournisseur obligatoire pour chaque dépense.
+        if (!text(body.supplier, 200)) throw new InputError("Indiquez le fournisseur : le magasin ou l'entreprise chez qui l'achat a été fait.");
         const saved = await rpc("compta_save_expense", {
           p_id: optUuid(body.id, "Dépense"),
           p_key: body.id ? null : text(body.idempotencyKey, 100),
