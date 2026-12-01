@@ -15,6 +15,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { PRODUCT_LABELS, sizeLabel, shapeLabel, designLabel, splitComment, colourSwatches } from "@/lib/orderLabels";
 import { itemDisplayImage } from "@/lib/itemDisplayImage";
 import { ManualOrderPanel } from "@/components/admin/manual-order/ManualOrderPanel";
+import { CustomerDetailsEditor } from "@/components/admin/manual-order/CustomerDetailsEditor";
 import { ReferencePhotos } from "@/components/ReferencePhotos";
 import { ProductionSteps } from "@/components/admin/ProductionSteps";
 import { OrderRefundsPanel } from "@/components/admin/refunds/OrderRefundsPanel";
@@ -143,6 +144,9 @@ const AdminOrder = () => {
   const [pin, setPin, pinBySession] = useSessionPin();
   // Bumped after a manual-order action (mark as paid, send confirmation) to reload the order.
   const [reloadKey, setReloadKey] = useState(0);
+  // 01.12.2026 : changé après « Modifier les coordonnées » pour relire les notes et l'e-mail affichés.
+  const [customerVersion, setCustomerVersion] = useState(0);
+  const [customerNotice, setCustomerNotice] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [result, setResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -527,7 +531,7 @@ const AdminOrder = () => {
           )}
 
           {/* F36 : notes internes de l'équipe (texte + photos), toutes les commandes. */}
-          {order.id && <OrderInternalNotes orderId={order.id} />}
+          {order.id && <OrderInternalNotes key={`notes-${customerVersion}`} orderId={order.id} />}
 
           {/* F39 : bon cadeau utilisé sur la commande (remettre un montant sur le bon). */}
           {order.id && !employee && Number(order.gift_card_amount) > 0 && <GiftCardOrderPanel orderId={order.id} />}
@@ -570,10 +574,24 @@ const AdminOrder = () => {
             {order.order_source && order.order_source !== "website" && (
               <DetailRow label={t("Source", "Source")} value={order.order_source} />
             )}
+            {/* 01.12.2026 : commande créée dans l'admin, payée ou non (pas annulée) : coordonnées modifiables ici. */}
+            {customerNotice && (
+              <p className="text-sm border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 py-2 mt-2" role="status" data-testid="customer-notice">{customerNotice}</p>
+            )}
+            {order.created_via === "admin" && !employee && !isCancelled && order.order_validation !== "rejected" && order.id && (
+              <CustomerDetailsEditor
+                order={order}
+                onSaved={(message) => {
+                  setCustomerNotice(message);
+                  setReloadKey((k) => k + 1);
+                  setCustomerVersion((v) => v + 1);
+                }}
+              />
+            )}
           </div>
 
           {/* Confirmation (F29) : e-mail de la commande, correction, envoi / renvoi — administratrices seulement */}
-          {isAdminEmail(user?.email) && <OrderConfirmationPanel orderId={order.id} onChanged={() => setReloadKey((k) => k + 1)} />}
+          {isAdminEmail(user?.email) && <OrderConfirmationPanel key={`confirmation-${customerVersion}`} orderId={order.id} onChanged={() => setReloadKey((k) => k + 1)} />}
 
           {/* Pickup / Delivery — physical products only */}
           {isMultiDate ? (
