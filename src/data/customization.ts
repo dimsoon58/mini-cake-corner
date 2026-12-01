@@ -257,7 +257,7 @@ export const extras = [
   { id: "glitter-in-the-air", name: "Glitter in the Air", price: { bento: 10, retro: 10, medium: 15, large: 20 } as Record<string, number>, image: designGlitterInAir },
   { id: "pearl-border", name: "Pearl Border (each)", price: { retro: 10, medium: 17, large: 25, rectangle: 60 } as Record<string, number>, image: designPearlBorders },
   { id: "retro", name: "Retro", price: { retro: 6, medium: 10, large: 15, rectangle: 30 } as Record<string, number>, image: extraRetro },
-  { id: "ribbons", name: "Ribbons", price: { retro: 5, medium: 8, large: 10, rectangle: 20 } as Record<string, number>, image: extraRibbons },
+  { id: "ribbons", name: "Ribbons", price: { bento: 5, retro: 5, medium: 8, large: 10, rectangle: 20 } as Record<string, number>, image: extraRibbons },
   { id: "drawing", name: "Drawing", price: { bento: 5, retro: 5, medium: 8, large: 10 } as Record<string, number>, image: extraDrawing },
   { id: "heart", name: "Heart", price: { bento: 3, retro: 5, medium: 10, large: 15 } as Record<string, number>, image: extraHeart },
   { id: "butterfly", name: "Butterfly", price: { retro: 6, medium: 8, large: 10, rectangle: 20 } as Record<string, number>, image: extraButterfly },
