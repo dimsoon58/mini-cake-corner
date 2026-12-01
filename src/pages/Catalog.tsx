@@ -311,6 +311,7 @@ const catalogExtras = [
   { id: "butterfly", name: "Butterfly", price: { retro: 6, medium: 8, large: 10, rectangle: 20 }, image: extraButterfly },
   { id: "sprinkles", name: "Sprinkles", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 }, image: extraSprinkles },
   { id: "printed-picture", name: "Printed picture", price: { bento: 15, retro: 15, medium: 15, large: 15 }, image: extraPrintedPicture },
+  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 }, image: designGemsWithoutBorder },
 ];
 
 const ribbonColors = [
@@ -730,6 +731,7 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
   },
   "gender-reveal": { showBase: false, secondaryLabel: null, hideExtras: true },
   "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1 },
+  "gems": { secondaryLabel: null },
 
   "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: 6 },
   "rainbow-cake": { secondaryLabel: null },
