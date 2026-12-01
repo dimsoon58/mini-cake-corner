@@ -2,6 +2,9 @@
 // paiement d'une commande manuelle. Même habillage que l'email « Commande
 // reçue » (_shared/order-received-email.ts) : fond bordeaux, carte crème,
 // logo, Montserrat, récapitulatif encadré. Rendu seul, aucun appel réseau.
+// 01.12.2026 (Mel) : détail complet de chaque gâteau (design et photo,
+// couleurs, texte, suppléments, bougies, remarque, images de référence),
+// mêmes cartes que l'email de confirmation d'une commande du site.
 // Texte client : aucun tiret long.
 
 import { getLogoEmailUrl } from "./site-config.ts";
@@ -9,6 +12,7 @@ import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "./email-darkmode.ts";
 import { EMAIL_ACCENT_COLOR, EMAIL_BODY_COLOR, EMAIL_BODY_SIZE, EMAIL_FONT_STACK, EMAIL_LABEL_COLOR, EMAIL_SMALL_SIZE } from "./email-styles.ts";
 import { itemSummaryLine } from "./order-received-email.ts";
 import { buildPaymentRecap } from "./payment-recap.ts";
+import { orderDetailsBlockHtml, referenceImagesBlockHtml } from "./cake-order-confirmation-email.ts";
 
 const STORE_ADDRESS = "Rue Prévost-Martin 8, 1205 Genève";
 
@@ -40,7 +44,9 @@ export function renderPaymentLinkEmail(order: any, items: any[], fulfillments: a
   const workshops = items.filter((it) => it.product === "workshop");
   const qty = (it: any) => (Number.isInteger(it.quantity) && it.quantity > 1 ? ` × ${it.quantity}` : "");
   const line = (it: any) => {
-    const parts = [esc(itemSummaryLine(it, lang)) + qty(it)];
+    // « Article N » comme le titre de sa carte dans les détails, s'il y en a plusieurs.
+    const num = physical.length > 1 ? `${tr("Item", "Article")} ${physical.indexOf(it) + 1} · ` : "";
+    const parts = [num + esc(itemSummaryLine(it, lang)) + qty(it)];
     if (String(it.cake_text ?? "").trim()) parts.push(`${tr("Text", "Texte")} : « ${esc(it.cake_text)} »`);
     // Prix de l'article, comme dans le panier (17.11.2026).
     return `${parts.join(" · ")} · <strong>${chf(it.total)}</strong>`;
@@ -82,6 +88,10 @@ export function renderPaymentLinkEmail(order: any, items: any[], fulfillments: a
   const extrasHtml = buildPaymentRecap(order, items, fulfillments).extras
     .map((l) => row(esc(l.label), l.amount < 0 ? `- ${chf(-l.amount)}` : chf(l.amount))).join("");
 
+  // Cartes de détail (comme l'email de confirmation du site). Texte client
+  // sans tiret long : « Article 1 — Bento Cake » devient « Article 1 · Bento Cake ».
+  const detailsHtml = (orderDetailsBlockHtml(physical, lang) + referenceImagesBlockHtml(physical, lang))
+    .replace(/ — /g, " · ").replace(/—/g, "-");
   const paidRow = a.paid > 0 ? row(tr("Already paid", "Déjà payé"), `- ${chf(a.paid)}`) : "";
   const logoUrl = getLogoEmailUrl();
   const supplement = a.kind === "supplement";
@@ -136,6 +146,8 @@ ${brandDarkModeStyle()}
           ${tr("Secure payment with PostFinance. If the button does not work, copy this link:", "Paiement sécurisé avec PostFinance. Si le bouton ne fonctionne pas, copiez ce lien :")}<br>
           <a href="${esc(a.url)}" style="color:${EMAIL_ACCENT_COLOR};word-break:break-all;">${esc(a.url)}</a>
         </p>
+
+        ${detailsHtml}
 
         <p class="bcs-title" style="color:${EMAIL_ACCENT_COLOR};font-family:${EMAIL_FONT_STACK};font-size:${EMAIL_BODY_SIZE};font-weight:700;letter-spacing:0.06em;text-transform:uppercase;margin:0 0 8px;">
           ${tr("Summary", "Récapitulatif")}
