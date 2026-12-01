@@ -26,7 +26,7 @@ import SettlementTab from "@/components/admin/compta/SettlementTab";
 import SalaryTab from "@/components/admin/compta/SalaryTab";
 import SalaryExpenseRows from "@/components/admin/compta/SalaryExpenseRows";
 import FiduciaryTab from "@/components/admin/compta/FiduciaryTab";
-import { MonthOrders, MonthTotals } from "@/components/admin/compta/MonthOrders";
+import { MonthTotals } from "@/components/admin/compta/MonthOrders";
 import { TreasuryOverview } from "@/components/admin/compta/TreasuryOverview";
 import { cn } from "@/lib/utils";
 
@@ -316,7 +316,7 @@ function SalesTab({ sales, salesError, finance, financeError, period, salary, ad
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />{issues.length} point(s) à compléter — voir « Voir le détail » plus bas.
         </p>
       )}
-      <MonthOrders sales={sales} orders={orders} />
+      {/* 01.12.2026 (Mel) : bloc « Commandes du mois » retiré de la Compta ; les commandes restent dans Admin › Commandes. */}
 
       <details className="border border-border/60" data-testid="month-details">
         <summary className="cursor-pointer px-3 py-2 text-sm font-medium">Voir le détail (encaissements ligne à ligne, sans date, points à compléter, état du dossier)</summary>
@@ -418,6 +418,11 @@ function ChargesSummary({ period, salary }: { period: ExpensePeriod | null; sala
 
 // ── Dépenses ─────────────────────────────────────────────────────────────
 type Reading = "all" | "engaged" | "paid";
+// 01.12.2026 (Mel) : tickets classés par date d'achat (un ticket ajouté le 23.11 pour un achat
+// du 01.11 se range au 01.11), puis par n° DEP ; sans date d'achat en tête (à compléter).
+const byPurchaseDate = (a: Expense, b: Expense) =>
+  (a.purchase_date ?? "").localeCompare(b.purchase_date ?? "") || a.code.localeCompare(b.code, "fr", { numeric: true });
+
 function ExpensesTab({ period, settings, from, to, onEdit, onSettings, salaryRows }: {
   period: ExpensePeriod; settings: ComptaSettings; from: string; to: string; onEdit: (e: Expense) => void; onSettings: () => void;
   salaryRows?: React.ReactNode;
@@ -454,7 +459,7 @@ function ExpensesTab({ period, settings, from, to, onEdit, onSettings, salaryRow
     if (!allMonths && reading === "engaged" && !inRange(e.purchase_date, from, to)) return false;
     if (!allMonths && reading === "paid" && !(e.status === "paid" && inRange(e.paid_at, from, to))) return false;
     return true;
-  });
+  }).sort(byPurchaseDate);
   const select = "h-9 border border-input bg-background px-2 text-sm min-w-0";
   // Salaire : une ligne par mois, en tête (pas dans la recherche « tous les mois » ni les filtres).
   const showSalary = !allMonths && !q && !payer && !status && reading !== "paid" && (!cat || settings.categories.find((c) => c.id === cat)?.name === "Salaires");
@@ -601,6 +606,8 @@ function ExpenseDialog({ expense, settings, defaultDate, onClose, onSaved }: {
 
   const save = async () => {
     if (inFlight.current) return;
+    // 01.12.2026 (Mel) : fournisseur obligatoire (magasin ou entreprise de l'achat).
+    if (!f.supplier.trim()) { setErr("Indiquez le fournisseur : le magasin ou l'entreprise chez qui l'achat a été fait."); return; }
     inFlight.current = true;
     setBusy(true);
     setErr(null);
@@ -769,8 +776,8 @@ function ExpenseDialog({ expense, settings, defaultDate, onClose, onSaved }: {
                 <Input type="date" value={f.purchaseDate} onChange={(e) => set("purchaseDate", e.target.value)} className={field} />
               </div>
               <div className="space-y-1 col-span-2 sm:col-span-1">
-                <Label className="text-xs">Fournisseur ou magasin</Label>
-                <Input value={f.supplier} onChange={(e) => set("supplier", e.target.value)} className={field} data-testid="supplier" />
+                <Label className="text-xs">Fournisseur ou magasin <span className="text-destructive">*</span></Label>
+                <Input value={f.supplier} onChange={(e) => set("supplier", e.target.value)} className={field} data-testid="supplier" required aria-required="true" placeholder="Ex. Migros, Coop, Aliexpress…" />
               </div>
               <div className="space-y-1 col-span-2">
                 <Label className="text-xs">Description</Label>

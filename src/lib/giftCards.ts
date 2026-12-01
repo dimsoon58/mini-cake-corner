@@ -12,10 +12,14 @@ export type AdminGiftCard = {
   buyerName: string; buyerEmail: string | null; recipientName: string | null; message: string | null; note: string | null;
   lang: "fr" | "en"; kind: "amount" | "workshop"; workshopType: string | null; workshopPlaces: number | null; paidAt: string | null; expiresAt: string; createdAt: string; createdBy: string | null;
   emailStatus: string; emailSentAt: string | null; expired: boolean; uses: GiftCardUse[]; events: GiftCardEvent[];
+  // F50 — bon fait à la main : true offert, false vendu, null pas encore précisé.
+  offered: boolean | null; paymentMethod: string | null;
 };
 export type GiftCardSummary = {
   from: string; to: string;
   sold: { count: number; amount: number }; manual: { count: number; amount: number };
+  // F50 — bons faits à la main séparés (absents tant que la migration n'est pas appliquée).
+  manualSold?: { count: number; amount: number }; offered?: { count: number; amount: number }; unspecified?: { count: number; amount: number };
   used: number; expiredUnused: number; outstanding: number; outstandingCount: number;
 };
 export type OrderGiftCard = {

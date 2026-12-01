@@ -17,3 +17,19 @@ export async function extractFunctionErrorMessage(error: unknown, fallback: stri
   }
   return (error as { message?: string })?.message || fallback;
 }
+
+// Corps JSON complet de la réponse d'erreur (01.12.2026, page Accepter /
+// Refuser : besoin de `status` « approved » / « rejected », pas seulement
+// du texte). null si absent ou illisible.
+export async function extractFunctionErrorBody(error: unknown): Promise<Record<string, unknown> | null> {
+  try {
+    const context = (error as { context?: Response })?.context;
+    if (context && typeof context.json === "function") {
+      const body = await context.json();
+      return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
+    }
+  } catch {
+    // Pas du JSON, ou déjà lu.
+  }
+  return null;
+}

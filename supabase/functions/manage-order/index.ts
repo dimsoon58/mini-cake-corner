@@ -860,7 +860,7 @@ serve(async (req) => {
     // Normalize: accept both "decline" and "reject"
     const action = rawAction === "decline" ? "reject" : rawAction;
 
-    if (action !== "approve" && action !== "reject" && action !== "mark_refunded" && action !== "record_manual_refund") {
+    if (action !== "approve" && action !== "reject" && action !== "mark_refunded" && action !== "record_manual_refund" && action !== "preview") {
       throw new Error("Action must be 'approve', 'reject', 'decline', 'mark_refunded', or 'record_manual_refund'");
     }
 
@@ -869,6 +869,40 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
       { auth: { persistSession: false } }
     );
+
+    // ── preview (01.12.2026) : page « Accepter / Refuser » de l'email admin.
+    //    LECTURE SEULE : ne touche ni au paiement, ni à la commande, ni au
+    //    jeton. Même jeton que l'email (secret de la commande). Donne le n°,
+    //    le client (prénom + initiale), le montant et l'état, pour afficher
+    //    « déjà acceptée le … » au lieu d'une erreur technique.
+    if (action === "preview") {
+      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), {
+        headers: { ...corsHeaders(req), "Content-Type": "application/json" }, status,
+      });
+      if (!token) return json({ error: "Missing token", reason: "invalid_token" }, 400);
+      const { data: tk } = await supabase
+        .from("order_action_tokens").select("used, used_at").eq("order_id", orderId).eq("token", token).maybeSingle();
+      if (!tk) return json({ error: "Invalid or unknown action token", reason: "invalid_token" }, 404);
+      const { data: o } = await supabase
+        .from("orders")
+        .select("order_number, first_name, last_name, total_amount, fulfillment_type, order_validation, physical_validation, physical_decided_at")
+        .eq("id", orderId).maybeSingle();
+      if (!o) return json({ error: "Order not found", reason: "not_found" }, 404);
+      const workshopOnly = o.fulfillment_type === "workshop_only";
+      const decision = workshopOnly ? o.order_validation : o.physical_validation;
+      const state = o.order_validation === "cancelled" ? "cancelled"
+        : decision === "approved" || decision === "rejected" || decision === "pending" ? decision
+        : (decision ?? "pending");
+      const initial = String(o.last_name ?? "").trim().charAt(0);
+      return json({
+        orderNumber: o.order_number,
+        customer: [String(o.first_name ?? "").trim(), initial ? `${initial.toUpperCase()}.` : ""].filter(Boolean).join(" "),
+        total: Number(o.total_amount ?? 0),
+        fulfillmentType: o.fulfillment_type,
+        state,
+        decidedAt: state === "pending" ? null : (o.physical_decided_at ?? tk.used_at ?? null),
+      });
+    }
 
     // ── mark_refunded: the admin has done the manual PostFinance refund and
     //    is recording it. PIN-only (admin page), no token, no e-mail.

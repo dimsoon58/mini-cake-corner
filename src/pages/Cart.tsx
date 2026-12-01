@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 // @ts-ignore
 import "@fontsource/dancing-script";
 import { Link } from "react-router-dom";
@@ -53,6 +54,8 @@ import {
   calculateCartItemTotal,
   getCartExcludedExtras,
   extraGroups,
+  ADMIN_ONLY_EXTRAS,
+  withoutInsideColour,
   extraDescriptions,
   getAvailableSizesForStyle,
   getFlavorCategoryExtra,
@@ -296,6 +299,16 @@ const Cart = () => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
     const merged = { ...item, ...updates };
+    // Option Gold (01.12.2026) : les suppléments dorés suivent le texte, sa
+    // couleur et les cœurs du Heart Bomb (ajoutés / retirés automatiquement).
+    if (merged.product === "bento_cake" || merged.product === "rectangle_cake") {
+      const synced = withGoldExtras(merged.extras, { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor });
+      if (synced.join(",") !== (merged.extras || []).join(",")) {
+        merged.extras = synced;
+        merged.extrasNames = synced.map((id: string) => extras.find(e => e.id === id)?.name || "");
+        updates = { ...updates, extras: merged.extras, extrasNames: merged.extrasNames };
+      }
+    }
     let newTotal: number;
     if (merged.product === "diy_kit") {
       const shapeExtra = DIY_KIT_SHAPE_EXTRA[merged.shape] ?? 0;
@@ -337,7 +350,7 @@ const Cart = () => {
   };
 
   const handleDecoColorChange = (itemId: string, colorId: string) => {
-    const colorObj = baseColors.find(c => c.id === colorId);
+    const colorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === colorId);
     recalcAndUpdate(itemId, { decorationColor: colorId, decorationColorName: colorObj?.name || "" });
   };
 
@@ -1191,7 +1204,7 @@ const RegularItemSummary = ({ item }: { item: any }) => {
         // splitComment(...).comment is null/empty for a tag-only value, and
         // the plain customer text otherwise (or unchanged if there's no tag).
         const displayComment = splitComment(item.comment).comment;
-        return (item.baseColorName || item.decorationColorName || item.cakeText || displayComment) && (
+        return (item.baseColorName || withoutInsideColour(item.decorationColorName) || item.cakeText || displayComment) && (
           <div className="border-t border-border/30 mt-5 pt-5 space-y-3">
             {item.baseColorName && (
               <div className="flex gap-2 text-sm">
@@ -1199,10 +1212,10 @@ const RegularItemSummary = ({ item }: { item: any }) => {
                 <span className="text-foreground">{item.baseColorName}</span>
               </div>
             )}
-            {item.decorationColorName && (
+            {withoutInsideColour(item.decorationColorName) && (
               <div className="flex gap-2 text-sm">
                 <span className="text-muted-foreground/70 shrink-0 w-28">{t("Decoration", "Décoration")}</span>
-                <span className="text-foreground">{item.decorationColorName}</span>
+                <span className="text-foreground">{withoutInsideColour(item.decorationColorName)}</span>
               </div>
             )}
             {item.cakeText && (
@@ -1266,7 +1279,7 @@ const CartItemEditor = ({
   onNumberCandleDigitChange, onRemoveNumberCandleDigit,
   onCandleSelectionCommit, onCandleSelectionRemove,
 }: CartItemEditorProps) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const showDecoColor = item.style !== "normal-without-border";
   const showText = item.style !== "printed-picture";
   // null = this design takes no extras (catalogue rule) — section hidden.
@@ -1378,7 +1391,10 @@ const CartItemEditor = ({
       {/* Decoration Colour */}
       {showDecoColor && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
-          <ColorPicker colors={baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          <ColorPicker colors={item.style === HEART_BOMB_STYLE ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (
+            <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_HEARTS_EXTRA, item.size)} CHF</span></p>
+          )}
         </EditSection>
       )}
 
@@ -1440,6 +1456,9 @@ const CartItemEditor = ({
             <div className="mt-2">
               <p className="text-xs font-medium text-muted-foreground mb-1">{t("Text Colour", "Couleur du texte")}</p>
               <ColorPicker colors={textColors} selected={item.textColor} onSelect={onTextColorChange} />
+              {goldExtraPrice(GOLD_TEXT_EXTRA, item.size) > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_TEXT_EXTRA, item.size)} CHF</span></p>
+              )}
             </div>
           )}
         </EditSection>
@@ -1455,6 +1474,7 @@ const CartItemEditor = ({
             .map(id => extras.find(e => e.id === id))
             .filter((extra): extra is typeof extras[0] => !!extra && !excludedExtras.includes(extra.id))
             .filter(extra => extra.id !== "printed-picture" || (item.extras || []).includes(extra.id))
+            .filter(extra => !ADMIN_ONLY_EXTRAS.includes(extra.id) || (item.extras || []).includes(extra.id))
             .filter(extra => {
               const price = extra.price[item.size as keyof typeof extra.price];
               return price !== undefined && price > 0;
@@ -1509,9 +1529,8 @@ const CartItemEditor = ({
             <p className="text-xs font-medium text-foreground">{t("Glitter Colour", "Couleur des paillettes")} <span className="text-destructive">*</span></p>
             <div className="flex flex-wrap gap-2">
               {(() => {
-                const isGlitterInTheAir = (item.extras || []).includes("glitter-in-the-air") || item.style === "retro-ribbons-glitter";
-                const availableColors = isGlitterInTheAir ? glitterColors.filter(c => c.id === "pink") : glitterColors;
-                return availableColors.map((color) => (
+                // Glitter in the Air : mêmes couleurs que les paillettes (26.11.2026).
+                return glitterColors.map((color) => (
                   <button
                     key={color.id}
                     onClick={() => onGlitterColorChange(color.id)}

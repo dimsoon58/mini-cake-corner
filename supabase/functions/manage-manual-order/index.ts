@@ -14,6 +14,8 @@ import { renderPaymentLinkEmail } from "../_shared/payment-link-email.ts";
 import { flavourIdsOf, lockReasonOf } from "../_shared/order-edit.ts";
 import { buildItemRow, editorItemOfRow, matchItemRows, sortItemRows, str, strOrNull, type EditorItem } from "./rows.ts";
 import { handlePlacedEdit, PLACED_ACTIONS, placedState } from "./placed-edit.ts";
+import { normaliseInstagram } from "./instagram.ts";
+import { applyCustomerEdit, planCustomerEdit } from "./customer-edit.ts";
 
 // Admin manual orders — writes. Same core tables as website orders (orders,
 // order_items, order_fulfillments); no second order system.
@@ -55,15 +57,8 @@ const json = (cors: Record<string, string>, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// F31 (13.10.2026) — pseudo Instagram : lettres, chiffres, point, tiret bas ;
-// stocké avec « @ » devant. Une valeur qui ne ressemble pas à un pseudo est refusée.
-const INSTAGRAM_RE = /^[A-Za-z0-9._]{1,30}$/;
-export function normaliseInstagram(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  let h = v.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@+/, "");
-  if (!h) return null;
-  return INSTAGRAM_RE.test(h) ? `@${h}` : `invalid:${h}`;
-}
+// F31 — pseudo Instagram : voir instagram.ts.
+export { normaliseInstagram };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const CHANNELS = ["phone", "instagram", "whatsapp", "email", "in_person", "other"];
 const REASONS = ["goodwill", "loyal_customer", "agreed_price", "b2b", "partner", "custom_supplement", "other"];
@@ -140,6 +135,20 @@ serve(async (req) => {
       if (error) throw new Error(`Failed to prepare upload: ${error.message}`);
       const { data: pub } = supabase.storage.from("order-images").getPublicUrl(path);
       return json(cors, { path, token: data.token, publicUrl: pub.publicUrl });
+    }
+
+    // ── update_customer (01.12.2026) ───────────────────────────────────
+    // Coordonnées du client d'une commande manuelle, payée ou non : voir
+    // customer-edit.ts. Rien d'autre ne change, aucun e-mail envoyé.
+    if (action === "update_customer") {
+      const orderId = String(body?.orderId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json(cors, { error: "Order not found" }, 404);
+      const { data: o, error } = await supabase.from("orders").select("*").eq("id", orderId).maybeSingle();
+      if (error) throw new Error(`Failed to load order: ${error.message}`);
+      const plan = planCustomerEdit(o, body);
+      if (!plan.ok) return json(cors, { error: plan.error, reason: plan.reason }, plan.status);
+      const res = await applyCustomerEdit(supabase, o, plan, admin.email);
+      return json(cors, { success: true, changed: plan.changed, ...res });
     }
 
     // ── get ────────────────────────────────────────────────────────────

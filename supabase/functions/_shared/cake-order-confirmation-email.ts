@@ -168,6 +168,128 @@ export function realComment(comment: string | null | undefined): string | null {
   return stripped || null;
 }
 
+// ── Cartes partagées (01.12.2026) ───────────────────────────────────
+// « Détails de la commande » (une carte par article physique : design et
+// sa photo, couleurs, texte, suppléments, bougies, remarque) et « Images de
+// référence ». Même rendu dans cet email de confirmation ET dans l'email du
+// lien de paiement (_shared/payment-link-email.ts) : un seul code, les deux
+// emails restent pareils.
+
+// « Article N — Bento Cake » ; sans numéro quand il n'y a qu'un article.
+export function physicalItemTitle(physicalItems: any[], i: number, lang: "en" | "fr"): string {
+  const name = productLabel(physicalItems[i].product, lang);
+  return physicalItems.length > 1 ? `${lang === "fr" ? "Article" : "Item"} ${i + 1} — ${name}` : name;
+}
+
+// physicalItems : articles hors workshop, dans l'ordre de la numérotation.
+export function orderDetailsBlockHtml(physicalItems: any[], lang: "en" | "fr"): string {
+  const tr = (en: string, fr: string) => (lang === "fr" ? fr : en);
+  const itemLabel = (i: number) => physicalItemTitle(physicalItems, i, lang);
+  const row = (label: string, value: string) =>
+    `<tr><td class="bcs-label bcs-row-label" style="padding:6px 8px;color:#7A6540;font-size:15px;width:40%;">${label}</td><td class="bcs-text bcs-row-value" style="padding:6px 8px;color:#351E13;font-size:15px;">${value}</td></tr>`;
+
+  // Physical items only — workshops render in their own block below.
+  const cakeDetailsRows = physicalItems.map((item: any, i: number) => {
+    const candleStr = item.candle_name
+      ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
+      : "";
+
+    // Edible Printing has none of a cake's own attributes (no size, shape,
+    // design, colours, text or candles — Printing.tsx never sets any of
+    // them to a real value). Shown as its own minimal card — title +
+    // pickup/delivery info + note — never the cake fields below, which
+    // stay completely untouched for every other product.
+    const isPrinting = item.product === "edible_printing";
+
+    // Date/time/mode/address are no longer repeated here — they live once
+    // each in the "Pickup & delivery" recap block above (pickupDeliveryBlock).
+    // This card only carries the product's own characteristics.
+    const rows: string[] = [];
+    if (!isPrinting) {
+      // diy_kit's size is always the same fixed "kit-bento" id — never a
+      // real choice, and resolving it would just repeat the product name
+      // ("DIY Kit — DIY Kit" in English). Dot Cakes' size IS meaningful
+      // (the pack count), kept.
+      if (item.product !== "diy_kit" && item.product !== "candles" && item.size) rows.push(row(tr("Size", "Taille"), sizeLabel(item.size, lang)));
+      if (item.flavors?.length) rows.push(row(tr("Flavour", "Parfum"), flavorsLabel(item.flavors)));
+      if (item.shape) rows.push(row(tr("Shape", "Forme"), shapeLabel(item.shape, lang)));
+      // Dot Cakes/DIY Kit/Candles: "design" is a fixed internal id, never a
+      // real customer choice — showing it would just repeat the product
+      // name for no new information (edible_printing is already excluded
+      // above via isPrinting).
+      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design)));
+      if (item.base_color) rows.push(row(tr("Base colour", "Couleur de base"), colourName(item.base_color, lang)));
+      if (item.decoration_color) rows.push(row(tr("Decoration colour", "Couleur de décoration"), colourListName(item.decoration_color, lang)));
+      if (item.text_color) rows.push(row(tr("Text colour", "Couleur du texte"), colourName(item.text_color, lang)));
+      // "normal" is the default text style, never a real customer choice —
+      // only show this row when they picked something else (e.g. uppercase).
+      if (item.text_style && item.text_style !== "normal") rows.push(row(tr("Text style", "Style du texte"), item.text_style));
+      if (item.cake_text) rows.push(row(tr("Text on cake", "Texte sur le gâteau"), item.cake_text));
+      if (item.extra) rows.push(row(tr("Extras", "Suppléments"), item.extra));
+      if (candleStr) rows.push(row(tr("Candles", "Bougies"), candleStr));
+    }
+    const cakeComment = realComment(item.item_comment);
+    if (cakeComment) {
+      rows.push(isPrinting
+        ? row(tr("Additional comment", "Commentaire complémentaire"), cakeComment)
+        : row(tr("Additional note", "Remarque complémentaire"), cakeComment));
+    }
+
+    // The exact design photo the customer picked on the site — never
+    // reconstructed from item.design (the slug/text), only order_items.
+    // design_image_url (already an absolute URL, set by Catalog.tsx at
+    // checkout). Shown only when present; kept entirely separate from
+    // reference_images (the client's own uploaded photos), which stay in
+    // orderImagesBlock below, unchanged. Same approach as the equivalent
+    // fix in notify-order/index.ts.
+    const designImageBlock = item.design_image_url
+      ? `<img src="${item.design_image_url}" alt="${tr("Chosen design", "Design choisi")}" style="max-width:220px;width:100%;height:auto;border:1px solid #78020C;display:block;margin:0 0 12px;" />`
+      : "";
+
+    return `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF9DB" class="bcs-card" style="${EMAIL_CARD_STYLE}">
+        <tr><td style="padding:20px;">
+        <h3 class="bcs-text" style="${EMAIL_PRODUCT_NAME_STYLE}">${itemLabel(i)}</h3>
+        ${designImageBlock}
+        <table style="border-collapse:collapse;width:100%;">
+          ${rows.join("")}
+        </table>
+        </td></tr>
+      </table>`;
+  }).join("");
+
+  // Section label + the cards above — only when the order actually has a
+  // physical/cake part.
+  const cakeDetailsBlock = physicalItems.length > 0
+    ? `
+        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
+          ${tr("Order details", "Détails de la commande")}
+        </p>
+        ${cakeDetailsRows}`
+    : "";
+  return cakeDetailsBlock;
+}
+
+export function referenceImagesBlockHtml(items: any[], lang: "en" | "fr"): string {
+  const tr = (en: string, fr: string) => (lang === "fr" ? fr : en);
+  // Reference images block, from order_items.reference_images
+  const orderImageUrls = getOrderImageUrls(items);
+  const orderImagesBlock = orderImageUrls.length
+    ? `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF9DB" class="bcs-card" style="${EMAIL_CARD_STYLE}">
+        <tr><td style="padding:20px;">
+        <h3 class="bcs-text" style="${EMAIL_PRODUCT_NAME_STYLE}">${tr("Reference images", "Images de référence")}</h3>
+        <table style="border-collapse:collapse;width:100%;">
+          ${orderImageUrls.map((url: string, j: number) =>
+            `<tr><td class="bcs-label bcs-row-label" style="padding:8px;color:#7A6540;font-size:${EMAIL_BODY_SIZE};vertical-align:top;">Image ${j + 1}</td><td class="bcs-row-value" style="padding:8px;"><a href="${url}" class="bcs-title" style="color:#78020C;font-size:${EMAIL_BODY_SIZE};display:inline-block;margin-bottom:6px;font-weight:700;text-decoration:underline;" target="_blank">${tr("Open image", "Ouvrir l’image")}</a><br/><img src="${url}" alt="${tr("Reference image", "Image de référence")} ${j + 1}" style="max-width:220px;width:100%;height:auto;border:1px solid #78020C;display:block;" /></td></tr>`
+          ).join("")}
+        </table>
+        </td></tr>
+      </table>`
+    : "";
+  return orderImagesBlock;
+}
+
 export interface RenderedEmail {
   subject: string;
   html: string;
@@ -264,11 +386,7 @@ export function renderCakeOrderConfirmationEmail(
   // sharing this one function keeps the recap's item references and the
   // card headers always in sync. No numbering at all when there's only one
   // physical item (nothing to disambiguate).
-  function itemLabel(i: number): string {
-    const item = physicalItems[i];
-    const name = productLabel(item.product, lang);
-    return physicalItems.length > 1 ? `${tr("Item", "Article")} ${i + 1} — ${name}` : name;
-  }
+  const itemLabel = (i: number) => physicalItemTitle(physicalItems, i, lang);
 
   // Bento identity: bordeaux #78020C (accents, section titles, borders,
   // banners) + cream #FFF9DB (main background). Running text uses the SAME
@@ -281,85 +399,7 @@ export function renderCakeOrderConfirmationEmail(
   const row = (label: string, value: string) =>
     `<tr><td class="bcs-label bcs-row-label" style="padding:6px 8px;color:#7A6540;font-size:15px;width:40%;">${label}</td><td class="bcs-text bcs-row-value" style="padding:6px 8px;color:#351E13;font-size:15px;">${value}</td></tr>`;
 
-  // Physical items only — workshops render in their own block below.
-  const cakeDetailsRows = physicalItems.map((item: any, i: number) => {
-    const candleStr = item.candle_name
-      ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-      : "";
-
-    // Edible Printing has none of a cake's own attributes (no size, shape,
-    // design, colours, text or candles — Printing.tsx never sets any of
-    // them to a real value). Shown as its own minimal card — title +
-    // pickup/delivery info + note — never the cake fields below, which
-    // stay completely untouched for every other product.
-    const isPrinting = item.product === "edible_printing";
-
-    // Date/time/mode/address are no longer repeated here — they live once
-    // each in the "Pickup & delivery" recap block above (pickupDeliveryBlock).
-    // This card only carries the product's own characteristics.
-    const rows: string[] = [];
-    if (!isPrinting) {
-      // diy_kit's size is always the same fixed "kit-bento" id — never a
-      // real choice, and resolving it would just repeat the product name
-      // ("DIY Kit — DIY Kit" in English). Dot Cakes' size IS meaningful
-      // (the pack count), kept.
-      if (item.product !== "diy_kit" && item.product !== "candles" && item.size) rows.push(row(tr("Size", "Taille"), sizeLabel(item.size, lang)));
-      if (item.flavors?.length) rows.push(row(tr("Flavour", "Parfum"), flavorsLabel(item.flavors)));
-      if (item.shape) rows.push(row(tr("Shape", "Forme"), shapeLabel(item.shape, lang)));
-      // Dot Cakes/DIY Kit/Candles: "design" is a fixed internal id, never a
-      // real customer choice — showing it would just repeat the product
-      // name for no new information (edible_printing is already excluded
-      // above via isPrinting).
-      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design)));
-      if (item.base_color) rows.push(row(tr("Base colour", "Couleur de base"), colourName(item.base_color, lang)));
-      if (item.decoration_color) rows.push(row(tr("Decoration colour", "Couleur de décoration"), colourListName(item.decoration_color, lang)));
-      if (item.text_color) rows.push(row(tr("Text colour", "Couleur du texte"), colourName(item.text_color, lang)));
-      // "normal" is the default text style, never a real customer choice —
-      // only show this row when they picked something else (e.g. uppercase).
-      if (item.text_style && item.text_style !== "normal") rows.push(row(tr("Text style", "Style du texte"), item.text_style));
-      if (item.cake_text) rows.push(row(tr("Text on cake", "Texte sur le gâteau"), item.cake_text));
-      if (item.extra) rows.push(row(tr("Extras", "Suppléments"), item.extra));
-      if (candleStr) rows.push(row(tr("Candles", "Bougies"), candleStr));
-    }
-    const cakeComment = realComment(item.item_comment);
-    if (cakeComment) {
-      rows.push(isPrinting
-        ? row(tr("Additional comment", "Commentaire complémentaire"), cakeComment)
-        : row(tr("Additional note", "Remarque complémentaire"), cakeComment));
-    }
-
-    // The exact design photo the customer picked on the site — never
-    // reconstructed from item.design (the slug/text), only order_items.
-    // design_image_url (already an absolute URL, set by Catalog.tsx at
-    // checkout). Shown only when present; kept entirely separate from
-    // reference_images (the client's own uploaded photos), which stay in
-    // orderImagesBlock below, unchanged. Same approach as the equivalent
-    // fix in notify-order/index.ts.
-    const designImageBlock = item.design_image_url
-      ? `<img src="${item.design_image_url}" alt="${tr("Chosen design", "Design choisi")}" style="max-width:220px;width:100%;height:auto;border:1px solid #78020C;display:block;margin:0 0 12px;" />`
-      : "";
-
-    return `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF9DB" class="bcs-card" style="${EMAIL_CARD_STYLE}">
-        <tr><td style="padding:20px;">
-        <h3 class="bcs-text" style="${EMAIL_PRODUCT_NAME_STYLE}">${itemLabel(i)}</h3>
-        ${designImageBlock}
-        <table style="border-collapse:collapse;width:100%;">
-          ${rows.join("")}
-        </table>
-        </td></tr>
-      </table>`;
-  }).join("");
-
-  // Section label + the cards above — only when the order actually has a
-  // physical/cake part.
-  const cakeDetailsBlock = physicalItems.length > 0
-    ? `
-        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
-          ${tr("Order details", "Détails de la commande")}
-        </p>
-        ${cakeDetailsRows}`
-    : "";
+  const cakeDetailsBlock = orderDetailsBlockHtml(physicalItems, lang);
 
   // One consolidated "Pickup & delivery" recap, shown once near the top of
   // the email, before the item cards. Items sharing the exact same date +
@@ -431,21 +471,7 @@ export function renderCakeOrderConfirmationEmail(
         ${workshopDetailsRows}`
     : "";
 
-  // Reference images block, from order_items.reference_images
-  const orderImageUrls = getOrderImageUrls(items);
-  const orderImagesBlock = orderImageUrls.length
-    ? `
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFF9DB" class="bcs-card" style="${EMAIL_CARD_STYLE}">
-        <tr><td style="padding:20px;">
-        <h3 class="bcs-text" style="${EMAIL_PRODUCT_NAME_STYLE}">${tr("Reference images", "Images de référence")}</h3>
-        <table style="border-collapse:collapse;width:100%;">
-          ${orderImageUrls.map((url: string, j: number) =>
-            `<tr><td class="bcs-label bcs-row-label" style="padding:8px;color:#7A6540;font-size:${EMAIL_BODY_SIZE};vertical-align:top;">Image ${j + 1}</td><td class="bcs-row-value" style="padding:8px;"><a href="${url}" class="bcs-title" style="color:#78020C;font-size:${EMAIL_BODY_SIZE};display:inline-block;margin-bottom:6px;font-weight:700;text-decoration:underline;" target="_blank">${tr("Open image", "Ouvrir l’image")}</a><br/><img src="${url}" alt="${tr("Reference image", "Image de référence")} ${j + 1}" style="max-width:220px;width:100%;height:auto;border:1px solid #78020C;display:block;" /></td></tr>`
-          ).join("")}
-        </table>
-        </td></tr>
-      </table>`
-    : "";
+  const orderImagesBlock = referenceImagesBlockHtml(items, lang);
 
   const itemSummaryRows = items.map((item: any) => {
     const label = item.product === "workshop"

@@ -15,6 +15,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { PRODUCT_LABELS, sizeLabel, shapeLabel, designLabel, splitComment, colourSwatches } from "@/lib/orderLabels";
 import { itemDisplayImage } from "@/lib/itemDisplayImage";
 import { ManualOrderPanel } from "@/components/admin/manual-order/ManualOrderPanel";
+import { CustomerDetailsEditor } from "@/components/admin/manual-order/CustomerDetailsEditor";
 import { ReferencePhotos } from "@/components/ReferencePhotos";
 import { ProductionSteps } from "@/components/admin/ProductionSteps";
 import { OrderRefundsPanel } from "@/components/admin/refunds/OrderRefundsPanel";
@@ -25,7 +26,7 @@ import { EditOrderItemDialog } from "@/components/admin/EditOrderItemDialog";
 import { OrderEditsPanel } from "@/components/admin/OrderEditsPanel";
 import { OrderItemChanges, type ItemChange } from "@/components/admin/OrderItemChanges";
 import { GiftCardOrderPanel } from "@/components/admin/GiftCardOrderPanel";
-import { CHANNEL_LABELS, MANUAL_STATUS_LABELS, manualStatusOf } from "@/lib/manualOrders";
+import { CHANNEL_LABELS, MANUAL_STATUS_LABELS, manualStatusOf, INSIDE_COLOURS } from "@/lib/manualOrders";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
 
@@ -143,6 +144,9 @@ const AdminOrder = () => {
   const [pin, setPin, pinBySession] = useSessionPin();
   // Bumped after a manual-order action (mark as paid, send confirmation) to reload the order.
   const [reloadKey, setReloadKey] = useState(0);
+  // 01.12.2026 : changé après « Modifier les coordonnées » pour relire les notes et l'e-mail affichés.
+  const [customerVersion, setCustomerVersion] = useState(0);
+  const [customerNotice, setCustomerNotice] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [result, setResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
@@ -527,7 +531,7 @@ const AdminOrder = () => {
           )}
 
           {/* F36 : notes internes de l'équipe (texte + photos), toutes les commandes. */}
-          {order.id && <OrderInternalNotes orderId={order.id} />}
+          {order.id && <OrderInternalNotes key={`notes-${customerVersion}`} orderId={order.id} />}
 
           {/* F39 : bon cadeau utilisé sur la commande (remettre un montant sur le bon). */}
           {order.id && !employee && Number(order.gift_card_amount) > 0 && <GiftCardOrderPanel orderId={order.id} />}
@@ -570,10 +574,24 @@ const AdminOrder = () => {
             {order.order_source && order.order_source !== "website" && (
               <DetailRow label={t("Source", "Source")} value={order.order_source} />
             )}
+            {/* 01.12.2026 : commande créée dans l'admin, payée ou non (pas annulée) : coordonnées modifiables ici. */}
+            {customerNotice && (
+              <p className="text-sm border border-emerald-200 bg-emerald-50 text-emerald-800 px-3 py-2 mt-2" role="status" data-testid="customer-notice">{customerNotice}</p>
+            )}
+            {order.created_via === "admin" && !employee && !isCancelled && order.order_validation !== "rejected" && order.id && (
+              <CustomerDetailsEditor
+                order={order}
+                onSaved={(message) => {
+                  setCustomerNotice(message);
+                  setReloadKey((k) => k + 1);
+                  setCustomerVersion((v) => v + 1);
+                }}
+              />
+            )}
           </div>
 
           {/* Confirmation (F29) : e-mail de la commande, correction, envoi / renvoi — administratrices seulement */}
-          {isAdminEmail(user?.email) && <OrderConfirmationPanel orderId={order.id} onChanged={() => setReloadKey((k) => k + 1)} />}
+          {isAdminEmail(user?.email) && <OrderConfirmationPanel key={`confirmation-${customerVersion}`} orderId={order.id} onChanged={() => setReloadKey((k) => k + 1)} />}
 
           {/* Pickup / Delivery — physical products only */}
           {isMultiDate ? (
@@ -715,6 +733,16 @@ const AdminOrder = () => {
                         )}
                         <ColourRow label={t("Base Colour", "Couleur de base")} items={colourSwatches(item.base_color, lang)} />
                         <ColourRow label={t("Decoration Colour", "Couleur de décoration")} items={colourSwatches(item.decoration_color, lang)} />
+                        {/* Gender Reveal: inside colour (stored "Rose" / "Bleu", site checkout and manual orders alike). */}
+                        {item.inside_color && (() => {
+                          const opt = INSIDE_COLOURS.find((c) => c.id === item.inside_color);
+                          return (
+                            <ColourRow
+                              label={t("Inside Colour", "Couleur intérieure")}
+                              items={[{ label: opt ? t(opt.name, opt.id) : item.inside_color, hex: opt?.color ?? null }]}
+                            />
+                          );
+                        })()}
                         {item.cake_text && (
                           <div className="flex flex-col sm:flex-row sm:gap-2 text-sm">
                             <span className="text-muted-foreground sm:min-w-[140px] sm:shrink-0">{t("Text on Cake", "Texte sur le gâteau")}:</span>
@@ -726,6 +754,15 @@ const AdminOrder = () => {
                         )}
                         {item.extra && (
                           <DetailRow label={t("Extras", "Extras")} value={item.extra} />
+                        )}
+                        {/* F49 — extras libres (compris dans le prix) ; l'employée voit le nom seul. */}
+                        {Array.isArray(item.custom_extras) && item.custom_extras.length > 0 && (
+                          <DetailRow
+                            label={t("Custom extras", "Extras libres")}
+                            value={item.custom_extras
+                              .map((e: { label?: string; amount?: number }) => (employee ? String(e?.label ?? "") : `${e?.label ?? ""} — CHF ${Number(e?.amount ?? 0).toFixed(2)}`))
+                              .join("\n") + (employee ? "" : ` (${t("included in the price", "compris dans le prix")})`)}
+                          />
                         )}
                         {Number(item.fruit_supplement) > 0 && (
                           <DetailRow

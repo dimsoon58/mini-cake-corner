@@ -177,6 +177,7 @@ import bentoGallery15 from "@/assets/bento-gallery-15.jpg";
 import bentoGallery16 from "@/assets/bento-gallery-16.jpg";
 import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
+import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
 import { useSeo } from "@/hooks/useSeo";
 
 const baseColors = [
@@ -729,6 +730,7 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
   },
   "gender-reveal": { showBase: false, secondaryLabel: null, hideExtras: true },
   "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1 },
+
   "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: 6 },
   "rainbow-cake": { secondaryLabel: null },
   "printed-picture": { secondaryLabel: "Border colour", secondaryMax: 1 },
@@ -1314,10 +1316,6 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       ? selections.extras.filter((e) => e !== extraId)
       : [...selections.extras, extraId];
     const updates: Partial<typeof selections> = { extras: newExtras };
-    // Auto-select pink glitter for "Glitter in the Air"
-    if (extraId === "glitter-in-the-air" && newExtras.includes("glitter-in-the-air")) {
-      updates.glitterColor = "pink";
-    }
     setSelections({ ...selections, ...updates });
   };
 
@@ -1420,8 +1418,27 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       const extra = catalogExtras.find(e => e.id === extraId);
       return acc + (extra?.price[sizeId as keyof typeof extra.price] || 0);
     }, 0);
+    // Option Gold : texte doré / cœurs dorés, selon la taille.
+    const goldTotal = getGoldExtras().reduce((acc, id) => acc + goldExtraPrice(id, sizeId), 0);
 
-    return basePrice + shapeExtra + flavorExtra + styleExtra + candlesTotal + extrasTotal;
+    return basePrice + shapeExtra + flavorExtra + styleExtra + candlesTotal + extrasTotal + goldTotal;
+  };
+
+  // Option Gold (01.12.2026) : suppléments automatiques qui suivent les
+  // couleurs choisies (texte doré s'il y a un texte, cœurs dorés du Heart Bomb).
+  function getGoldExtras(): string[] {
+    if (!selectedCake) return [];
+    return goldExtrasFor({
+      style: selectedCake.styleId,
+      textColor: selections.wantsText ? selections.textColor : "",
+      cakeText: selections.cakeText,
+      decorationColor: selections.decorationColors,
+    });
+  }
+  const goldLabel = (id: string) => (id === GOLD_TEXT_EXTRA ? t("Gold text", "Texte doré") : t("Gold hearts", "Cœurs dorés"));
+  const goldPriceTag = (id: string) => {
+    const p = goldExtraPrice(id, selections.size);
+    return p > 0 ? `+ ${p} CHF` : "";
   };
 
   // Design supplement alone, so it can be called out next to the size's
@@ -1464,6 +1481,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
         ? t("Full border of pearls", "Bordure complète de perles")
         : t(extra.name, extraNameFr[extra.id] ?? extra.name);
       lines.push({ key: `extra-${extra.id}`, label, price, onRemove: () => handleToggleExtra(extra.id) });
+    });
+    getGoldExtras().forEach((id) => {
+      const price = goldExtraPrice(id, selections.size);
+      if (price > 0) lines.push({ key: `extra-${id}`, label: goldLabel(id), price });
     });
     selections.candles.forEach((entry) => {
       const price = getCandleTotalPrice(entry.id);
@@ -1588,7 +1609,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     const flavorObj = flavors.find(f => f.id === selections.flavor);
     const genderWhite = selectedCake.styleId === "gender-reveal";
     const baseColorObj = baseColors.find(c => c.id === (genderWhite ? "white" : selections.baseColor));
-    const decoColorNames = selections.decorationColors.map(id => baseColors.find(c => c.id === id)?.name || "").filter(Boolean);
+    const decoColorNames = selections.decorationColors.map(id => [...baseColors, GOLD_COLOUR].find(c => c.id === id)?.name || "").filter(Boolean);
     if (selectedCake.styleId === "rainbow-cake") {
       const topName = baseColors.find(c => c.id === selections.borderTopColor)?.name;
       const botName = baseColors.find(c => c.id === selections.borderBottomColor)?.name;
@@ -1600,10 +1621,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       const borderName = baseColors.find(c => c.id === heartBombBorder)?.name;
       if (borderName) decoColorNames.push(`Border: ${borderName}`);
     }
-    if (selectedCake.styleId === "gender-reveal") {
-      const genderName = genderColors.find(c => c.id === selections.genderColor)?.name;
-      if (genderName) decoColorNames.push(`Inside: ${genderName}`);
-    }
+    // Gender Reveal : la couleur intérieure n'apparaît JAMAIS dans le
+    // récapitulatif de la cliente (27.11.2026) — seulement dans
+    // order_items.inside_color ci-dessous (admin, étiquettes).
     // Dedicated field for order_items.inside_color — deliberately NOT the
     // same value as decoColorNames above (that's cart-display-only text and
     // is never sent to the server; see order-whitelist.ts). Always French:
@@ -1615,7 +1635,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       : "";
     const roseColorName = selections.roseColor ? baseColors.find(c => c.id === selections.roseColor)?.name : "";
     if (roseColorName) decoColorNames.push(`Roses: ${roseColorName}`);
-    const textColorObj = baseColors.find(c => c.id === selections.textColor);
+    const textColorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === selections.textColor);
+    const goldExtras = getGoldExtras();
 
     // Format the cake text according to style
     let finalText = selections.cakeText;
@@ -1623,7 +1644,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       finalText = selections.cakeText.toUpperCase();
     }
     
-    const extrasNames = selections.extras.map(id => catalogExtras.find(e => e.id === id)?.name || "");
+    const extrasNames = [
+      ...selections.extras.map(id => catalogExtras.find(e => e.id === id)?.name || ""),
+      ...goldExtras.map((id) => (id === GOLD_TEXT_EXTRA ? "Gold text" : "Gold hearts")),
+    ];
     const selectedRibbonColor = ribbonColors.find(c => c.id === selections.ribbonColor);
     const selectedButterflyColor = butterflyColors.find(c => c.id === selections.butterflyColor);
     const candlesWithDigit = selections.candles.map((c) =>
@@ -1681,7 +1705,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       textColor: selections.textColor,
       textColorName: textColorObj?.name || "",
       textStyle: selections.textStyle,
-      extras: selections.extras,
+      extras: [...selections.extras, ...goldExtras],
       extrasNames,
       ribbonColor: selections.ribbonColor,
       ribbonColorName: selectedRibbonColor?.name || "",
@@ -2320,6 +2344,16 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             </span>
                           </SelectItem>
                         ))}
+                        {/* Option Gold (01.12.2026) : cœurs dorés du Heart Bomb, supplément selon la taille. */}
+                        {selectedCake.styleId === HEART_BOMB_STYLE && (
+                          <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="heart-colour-gold">
+                            <span className="flex items-center gap-2.5">
+                              <span className="w-4 h-4 rounded-full flex-shrink-0 border border-transparent" style={{ background: "linear-gradient(135deg,#F7E7A1,#D4AF37,#A67C00)" }} />
+                              <span>{goldOptionLabel(lang === "fr" ? "fr" : "en")}</span>
+                              <span className="text-primary font-medium">{goldPriceTag(GOLD_HEARTS_EXTRA)}</span>
+                            </span>
+                          </SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   ))}
@@ -2497,6 +2531,14 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             </span>
                           </SelectItem>
                         ))}
+                        {/* Option Gold (01.12.2026) : supplément selon la taille. */}
+                        <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="text-colour-gold">
+                          <span className="flex items-center gap-2.5">
+                            <span className="w-4 h-4 rounded-full flex-shrink-0 border border-transparent" style={{ background: "linear-gradient(135deg,#F7E7A1,#D4AF37,#A67C00)" }} />
+                            <span>{goldOptionLabel(lang === "fr" ? "fr" : "en")}</span>
+                            <span className="text-primary font-medium">{goldPriceTag(GOLD_TEXT_EXTRA)}</span>
+                          </span>
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -2590,9 +2632,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                           <p className="text-xs font-medium text-foreground">{t("Glitter Colour", "Couleur des paillettes")} <span className="text-destructive">*</span></p>
                           <div className="flex flex-wrap gap-2">
                             {(() => {
-                              const isGlitterInTheAir = selections.extras.includes("glitter-in-the-air");
-                              const availableColors = isGlitterInTheAir ? glitterColors.filter(c => c.id === "pink") : glitterColors;
-                              return availableColors.map((color) => (
+                              // Glitter in the Air : mêmes couleurs que les paillettes (26.11.2026).
+                              return glitterColors.map((color) => (
                                 <button
                                   key={color.id}
                                   onClick={() => setSelections({ ...selections, glitterColor: color.id })}
@@ -2668,9 +2709,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     <p className="text-xs font-medium text-foreground">{t("Glitter Colour", "Couleur des paillettes")} <span className="text-destructive">*</span></p>
                     <div className="flex flex-wrap gap-2">
                       {(() => {
-                        const isGlitterInTheAir = selections.extras.includes("glitter-in-the-air") || selectedCake?.styleId === "retro-ribbons-glitter";
-                        const availableColors = isGlitterInTheAir ? glitterColors.filter(c => c.id === "pink") : glitterColors;
-                        return availableColors.map((color) => (
+                        // Glitter in the Air : mêmes couleurs que les paillettes (26.11.2026).
+                        return glitterColors.map((color) => (
                           <button
                             key={color.id}
                             onClick={() => setSelections({ ...selections, glitterColor: color.id })}

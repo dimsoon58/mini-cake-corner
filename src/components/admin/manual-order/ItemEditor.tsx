@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
@@ -13,6 +14,8 @@ import {
   GLITTER_CHERRIES_COLOURS,
   glitterChoices,
   INSIDE_COLOURS,
+  MAX_CUSTOM_EXTRAS,
+  type CustomExtraEntry,
   RIBBON_COLOURS,
   type DateGroup,
   type EditorItem,
@@ -56,7 +59,25 @@ type Props = {
 export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, onRemove }: Props) => {
   const { t, lang } = useLang();
   const l = lang === "en" ? "en" : "fr";
-  const set = (patch: Partial<EditorItem>) => onChange({ ...item, ...patch });
+  // Option Gold (01.12.2026) : les suppléments dorés suivent toujours le texte,
+  // sa couleur et les cœurs du Heart Bomb (jamais cochés à la main).
+  const set = (patch: Partial<EditorItem>) => {
+    const next = { ...item, ...patch };
+    if (next.product === "bento_cake" || next.product === "rectangle_cake") {
+      next.extras = withGoldExtras(next.extras, { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color });
+    }
+    onChange(next);
+  };
+  // F49 — extras libres.
+  const setCustomExtra = (ci: number, patch: Partial<CustomExtraEntry>) =>
+    set({ custom_extras: item.custom_extras.map((e, i) => (i === ci ? { ...e, ...patch } : e)) });
+  // Les clés « Offert » d'un extra libre suivent sa position : on les retire
+  // toutes quand un extra est supprimé (à recocher si besoin).
+  const removeCustomExtra = (ci: number) =>
+    set({
+      custom_extras: item.custom_extras.filter((_, i) => i !== ci),
+      free_options: item.free_options.filter((k) => !k.startsWith("custom:")),
+    });
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -86,10 +107,12 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   // gâteau de Noël ne prend pas.
   const changeDesign = (design: string) => {
     if (!design.startsWith("noel-")) {
-      if (!noelCake) { set({ design }); return; }
+      // Design Gender Reveal : l'extra « Gender Reveal » est retiré (déjà compris).
+      const keepExtras = design === "gender-reveal" ? { extras: item.extras.filter((e) => e !== "gender-reveal") } : {};
+      if (!noelCake) { set({ design, ...keepExtras }); return; }
       const s = item.size ?? "bento";
       const okFlavours = (catalog.cake.flavours[s] ?? []).map((f) => f.id);
-      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f)) });
+      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f)), ...keepExtras });
       return;
     }
     const prices = noel?.cakes.find((c) => c.id === design)?.prices ?? {};
@@ -125,7 +148,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const shapes = isCake ? catalog.cake.shapes[size] ?? [] : item.product === "diy_kit" ? catalog.kit.shapes : [];
   const flavours = isCake ? catalog.cake.flavours[size] ?? [] : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
-  const extras = isCake ? catalog.cake.extras[size] ?? [] : [];
+  // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
+  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e)) : [];
   const pack = item.product === "dot_cakes" ? catalog.dotCakes.packs.find((p) => p.id === item.size) : undefined;
   const session = item.product === "workshop" ? catalog.workshops.find((s) => s.id === item.workshop_session_id) : undefined;
 
@@ -235,7 +259,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     const picked = parseColours(item.decoration_color);
     return (
       <div className="flex flex-wrap gap-1.5">
-        {COLOURS.map((c) => {
+        {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
+        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
           const on = picked.includes(c.id);
           return (
             <button
@@ -280,10 +305,11 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     </div>
   );
 
-  const renderColourSelect = (id: string, value: string, onPick: (v: string) => void) => (
+  const renderColourSelect = (id: string, value: string, onPick: (v: string) => void, gold?: string) => (
     <select id={id} value={value} onChange={(e) => onPick(e.target.value)} className={field}>
       <option value="">{t("—", "—")}</option>
       {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {gold && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
     </select>
   );
 
@@ -469,6 +495,57 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
             </div>
           </div>
         )}
+        {/* F49 — extras libres : l'admin écrit ce que c'est et le prix ; ajoutés au
+            prix de l'article (calculé par le serveur) et à la facture, une ligne chacun. */}
+        {item.product !== "workshop" && (
+          <div className="md:col-span-2">
+            <label className={label}>{t("Custom extras", "Extras libres")}</label>
+            <div className="space-y-2 text-sm">
+              {item.custom_extras.map((e, ci) => (
+                <div key={ci} className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={e.label}
+                    maxLength={80}
+                    onChange={(ev) => setCustomExtra(ci, { label: ev.target.value })}
+                    placeholder={t("What it is (e.g. Gold topper)", "Ce que c'est (ex. Topper doré)")}
+                    className={cn(field, "flex-1 min-w-[12rem] py-0.5")}
+                    aria-label={t(`Custom extra ${ci + 1} — name`, `Extra libre ${ci + 1} — nom`)}
+                  />
+                  <span className="inline-flex items-center gap-1.5">
+                    CHF
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={e.amount}
+                      onChange={(ev) => setCustomExtra(ci, { amount: ev.target.value })}
+                      placeholder="0.00"
+                      className={cn(field, "w-24 py-0.5")}
+                      aria-label={t(`Custom extra ${ci + 1} — price (CHF)`, `Extra libre ${ci + 1} — prix (CHF)`)}
+                    />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeCustomExtra(ci)}
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={t(`Remove custom extra ${ci + 1}`, `Retirer l'extra libre ${ci + 1}`)}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+              {item.custom_extras.length < MAX_CUSTOM_EXTRAS && (
+                <button
+                  type="button"
+                  onClick={() => set({ custom_extras: [...item.custom_extras, { label: "", amount: "" }] })}
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <Plus className="w-3.5 h-3.5" /> {t("Add an extra", "Ajouter un extra")}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {isCake && needs.ribbon && renderOptionColours(t("Ribbon colour", "Couleur des rubans"), RIBBON_COLOURS, item.ribbon_color, (v) => set({ ribbon_color: v }), true)}
         {isCake && needs.butterfly && renderOptionColours(t("Butterfly colour", "Couleur du papillon"), BUTTERFLY_COLOURS, item.butterfly_color, (v) => set({ butterfly_color: v }), true)}
         {isCake && needs.glitter && renderOptionColours(t("Glitter colour", "Couleur des paillettes"), glitterChoices(needs), item.glitter_color, (v) => set({ glitter_color: v }), true)}
@@ -491,7 +568,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className={label} htmlFor={`${item.key}-tc`}>{t("Text colour", "Couleur du texte")}</label>
-                {renderColourSelect(`${item.key}-tc`, item.text_color, (v) => set({ text_color: v }))}
+                {renderColourSelect(`${item.key}-tc`, item.text_color, (v) => set({ text_color: v }), GOLD_TEXT_EXTRA)}
               </div>
               <div>
                 <label className={label}>{t("Text style", "Style du texte")}</label>

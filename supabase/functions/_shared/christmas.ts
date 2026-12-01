@@ -19,10 +19,10 @@ export const CHRISTMAS_CAKE_PRICES: Record<string, Partial<Record<ChristmasSize,
   "noel-cirque": { retro: 55, medium: 110, large: 190 },
   "noel-royal": { retro: 55, medium: 105, large: 185 },
   "noel-gui": { retro: 55, medium: 105, large: 185 },
-  "noel-pere-noel": { bento: 50, medium: 100, large: 190 },
-  "noel-monsieur-neige": { bento: 50, medium: 100, large: 190 },
-  "noel-beau-sapin": { bento: 45, medium: 90, large: 175 },
-  "noel-rodolphe": { bento: 45, medium: 90, large: 175 },
+  "noel-pere-noel": { bento: 50, retro: 52, medium: 100, large: 190 },
+  "noel-monsieur-neige": { bento: 50, retro: 52, medium: 100, large: 190 },
+  "noel-beau-sapin": { bento: 45, retro: 47, medium: 90, large: 175 },
+  "noel-rodolphe": { bento: 45, retro: 47, medium: 90, large: 175 },
 };
 
 // Noms (français) affichés dans les emails, la facture et l'admin.

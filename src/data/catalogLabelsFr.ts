@@ -52,4 +52,7 @@ export const extraNameFr: Record<string, string> = {
   "sprinkles": "Vermicelles",
   "printed-picture": "Printed Picture",
   "gems": "Gems",
+  "gender-reveal": "Gender Reveal",
+  "gold-text": "Texte doré",
+  "gold-hearts": "Cœurs dorés",
 };

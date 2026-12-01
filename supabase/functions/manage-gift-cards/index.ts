@@ -10,11 +10,15 @@ import { WORKSHOP_PRICE } from "../_shared/workshops.ts";
 //          pdf (printable voucher, base64).
 //   Write (PIN) : create (voucher made by hand, email optional), set_status
 //          (deactivate / reactivate), set_expiry, recredit_order (put an
-//          amount back on the voucher of an order), resend_email.
+//          amount back on the voucher of an order), resend_email,
+//          set_offered (F50 : bon fait à la main offert ou vendu).
+// F50 (01.12.2026) : « create » exige Offert ou Vendu (+ moyen de paiement
+// pour un bon vendu). Un bon offert n'est pas de l'argent reçu.
 // A voucher bought online is never refunded: nothing here pays money out.
 
 const READ = new Set(["list", "summary", "order", "pdf"]);
-const WRITE = new Set(["create", "set_status", "set_expiry", "recredit_order", "resend_email"]);
+const WRITE = new Set(["create", "set_status", "set_expiry", "recredit_order", "resend_email", "set_offered"]);
+const PAYMENT_METHODS = new Set(["cash", "twint", "bank_transfer", "card", "other"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -35,6 +39,14 @@ const text = (v: unknown, max: number): string | null => {
   if (v == null) return null;
   const s = String(v).trim();
   return s ? s.slice(0, max) : null;
+};
+// F50 — « offered » / « sold » obligatoire ; moyen de paiement pour un bon vendu.
+const offeredChoice = (v: unknown, method: unknown): { offered: boolean; paymentMethod: string | null } => {
+  if (v !== "offered" && v !== "sold") throw new InputError("Choisissez Offert ou Vendu");
+  if (v === "offered") return { offered: true, paymentMethod: null };
+  const m = typeof method === "string" ? method : "";
+  if (!PAYMENT_METHODS.has(m)) throw new InputError("Choisissez comment le bon a été payé");
+  return { offered: false, paymentMethod: m };
 };
 const money = (v: unknown, field: string): number => {
   const n = Number(String(v ?? "").replace(/[’'\s]/g, "").replace(",", "."));
@@ -93,6 +105,7 @@ serve(async (req) => {
         if (kind === "workshop" && (!workshopType || !(workshopType in WORKSHOP_PRICE) || !Number.isInteger(places) || places! < 1 || places! > 6)) {
           throw new InputError("Choisissez un workshop et 1 à 6 places");
         }
+        const choice = offeredChoice(body.offered, body.paymentMethod);
         const amount = kind === "workshop" ? WORKSHOP_PRICE[workshopType as keyof typeof WORKSHOP_PRICE] * places! : money(body.amount, "Montant");
         let card: Record<string, unknown> | null = null;
         for (let attempt = 0; attempt < 5 && !card; attempt++) {
@@ -102,6 +115,7 @@ serve(async (req) => {
               p_buyer_email: email, p_recipient: text(body.recipientName, 80), p_message: text(body.message, 200),
               p_lang: body.lang === "en" ? "en" : "fr", p_months: Number.isInteger(months) ? months : 12, p_note: text(body.note, 500), p_by: by,
               p_kind: kind, p_workshop_type: workshopType, p_workshop_places: places,
+              p_offered: choice.offered, p_payment_method: choice.paymentMethod,
             }) as Record<string, unknown>;
           } catch (e) {
             // 23505 = this random code already exists: draw another one.
@@ -117,6 +131,10 @@ serve(async (req) => {
         return json(cors, { data: await rpc("gift_card_set_status", { p_id: uuid(body.id, "Bon cadeau"), p_active: body.active === true, p_by: by }) });
       case "set_expiry":
         return json(cors, { data: await rpc("gift_card_set_expiry", { p_id: uuid(body.id, "Bon cadeau"), p_expires: date(body.expires, "Date"), p_by: by }) });
+      case "set_offered": {
+        const choice = offeredChoice(body.offered, body.paymentMethod);
+        return json(cors, { data: await rpc("gift_card_set_offered", { p_id: uuid(body.id, "Bon cadeau"), p_offered: choice.offered, p_payment_method: choice.paymentMethod, p_by: by }) });
+      }
       case "recredit_order":
         return json(cors, { data: await rpc("gift_card_recredit_order", { p_order_id: uuid(body.orderId, "Commande"), p_amount: money(body.amount, "Montant"), p_by: by }) });
       case "resend_email": {
