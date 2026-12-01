@@ -18,22 +18,38 @@ import {
 } from "@/lib/giftCards";
 import { cn } from "@/lib/utils";
 import { WORKSHOP_PRICE_PER_PERSON } from "@/data/workshopSessions";
+import { PAYMENT_METHODS } from "@/lib/manualOrders";
 
 // Admin › Bons cadeaux (F39, 03.11.2026). Every voucher (bought online or
 // made by hand), its balance and the orders it paid; a voucher made by hand
 // (studio sale, giveaway, goodwill gesture); deactivate, change the expiry,
 // resend the email, download the PDF. A voucher is never refunded in cash.
+// F50 (01.12.2026) : un bon fait à la main est « Offert » (influenceuse,
+// geste commercial : pas de l'argent reçu) ou « Vendu » (payé au studio,
+// avec le moyen de paiement). Chiffres du mois séparés ; les anciens bons
+// sont « À préciser » jusqu'à ce qu'on choisisse sur le bon.
 
 type CreateForm = {
   kind: "amount" | "workshop"; workshopType: "signature" | "piping" | "paint"; places: string;
   amount: string; buyerName: string; buyerEmail: string; recipientName: string; message: string;
   months: string; lang: "fr" | "en"; note: string; sendEmail: boolean;
+  offered: "" | "offered" | "sold"; paymentMethod: string;
 };
 const emptyCreate = (): CreateForm => ({
   kind: "amount", workshopType: "signature", places: "1",
   amount: "", buyerName: "", buyerEmail: "", recipientName: "", message: "", months: "12", lang: "fr", note: "", sendEmail: true,
+  offered: "", paymentMethod: "",
 });
-type Editing = { id: string; kind: "expiry" | "email"; value: string } | null;
+// « offered » : value = "offered" ou "sold:<moyen de paiement>".
+type Editing = { id: string; kind: "expiry" | "email" | "offered"; value: string } | null;
+const paymentLabel = (id: string | null) => PAYMENT_METHODS.find((m) => m.id === id)?.fr ?? null;
+/** Badge Offert / Vendu d'un bon fait à la main. */
+const originBadge = (c: AdminGiftCard): { label: string; cls: string } | null => {
+  if (c.source !== "manual") return null;
+  if (c.offered === true) return { label: "Offert", cls: "border-violet-300 bg-violet-50 text-violet-900" };
+  if (c.offered === false) return { label: `Vendu${paymentLabel(c.paymentMethod) ? ` · ${paymentLabel(c.paymentMethod)}` : ""}`, cls: "border-border text-foreground" };
+  return { label: "Offert ou vendu ? À préciser", cls: "border-amber-300 bg-amber-50 text-amber-900" };
+};
 
 const zurichToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
 const monthRange = (ym: string) => {
@@ -44,7 +60,7 @@ const monthRange = (ym: string) => {
 const dateOf = (iso: string | null) => (iso ? formatDateCH(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date(iso))) : "—");
 const EVENT_LABELS: Record<string, string> = {
   create_manual: "Créé à la main", disable: "Désactivé", enable: "Réactivé", expiry: "Date changée",
-  recredit: "Remis sur le bon", email_resent: "Email renvoyé",
+  recredit: "Remis sur le bon", email_resent: "Email renvoyé", set_offered: "Offert / vendu précisé",
 };
 
 const AdminGiftCards = () => {
@@ -126,6 +142,8 @@ const AdminGiftCards = () => {
   const submitCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!create || needPin()) return;
+    if (!create.offered) { setError("Choisissez si le bon est offert ou vendu."); return; }
+    if (create.offered === "sold" && !create.paymentMethod) { setError("Choisissez comment le bon a été payé."); return; }
     void run("create", async () => {
       const res = await giftCardsApi<{ card: { code: string }; emailSent: boolean }>({ action: "create", pin, ...create, months: Number(create.months), places: Number(create.places) });
       setCreate(null);
@@ -152,6 +170,13 @@ const AdminGiftCards = () => {
         setEditing(null);
         await load();
         return `Bon ${c.code} valable jusqu'au ${formatDateCH(editing.value)}.`;
+      }
+      if (editing.kind === "offered") {
+        const [choice, method] = editing.value.split(":");
+        await giftCardsApi({ action: "set_offered", pin, id: c.id, offered: choice, paymentMethod: method || null });
+        setEditing(null);
+        await load();
+        return `Bon ${c.code} : ${choice === "offered" ? "offert" : "vendu"}.`;
       }
       const res = await giftCardsApi<{ sentTo: string }>({ action: "resend_email", pin, id: c.id, email: editing.value });
       setEditing(null);
@@ -202,9 +227,21 @@ const AdminGiftCards = () => {
             <Input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="rounded-none h-9 w-44" />
           </div>
           {summary && (
-            <div className="grid gap-2 grid-cols-2 md:grid-cols-5">
+            <div className="grid gap-2 grid-cols-2 md:grid-cols-3">
               {stat("Vendus en ligne", money(summary.sold.amount), `${summary.sold.count} bon${summary.sold.count > 1 ? "s" : ""}, encaissés par PostFinance`)}
-              {stat("Créés à la main", money(summary.manual.amount), `${summary.manual.count} bon${summary.manual.count > 1 ? "s" : ""}`)}
+              {summary.manualSold && summary.offered ? (
+                <>
+                  {stat("Vendus au studio", money(summary.manualSold.amount), `${summary.manualSold.count} bon${summary.manualSold.count > 1 ? "s" : ""} fait${summary.manualSold.count > 1 ? "s" : ""} à la main, payé${summary.manualSold.count > 1 ? "s" : ""}`)}
+                  {stat("Offerts", money(summary.offered.amount), `${summary.offered.count} bon${summary.offered.count > 1 ? "s" : ""}, pas de l'argent reçu`)}
+                  {summary.unspecified && summary.unspecified.count > 0 && (
+                    <div className="border border-amber-300 bg-amber-50 p-3">
+                      <p className="text-xs text-amber-900">À préciser</p>
+                      <p className="text-lg font-semibold tabular-nums text-amber-900">{money(summary.unspecified.amount)}</p>
+                      <p className="text-xs text-amber-900">{summary.unspecified.count} bon{summary.unspecified.count > 1 ? "s" : ""} fait{summary.unspecified.count > 1 ? "s" : ""} à la main : offert ou vendu ? Choisissez sur chaque bon.</p>
+                    </div>
+                  )}
+                </>
+              ) : stat("Créés à la main", money(summary.manual.amount), `${summary.manual.count} bon${summary.manual.count > 1 ? "s" : ""}`)}
               {stat("Utilisés sur des commandes", money(summary.used), "commandes acceptées ce mois")}
               {stat("Expirés non utilisés", money(summary.expiredUnused))}
               {stat("En circulation aujourd'hui", money(summary.outstanding), `${summary.outstandingCount} bon${summary.outstandingCount > 1 ? "s" : ""} avec un solde`)}
@@ -220,6 +257,19 @@ const AdminGiftCards = () => {
           <form onSubmit={submitCreate} className="border border-border p-4 space-y-4 bg-secondary/10">
             <h2 className="font-semibold">Nouveau bon (fait à la main)</h2>
             <p className="text-xs text-muted-foreground">Vente au studio, concours, geste commercial… Aucun paiement ne passe par le site.</p>
+            <fieldset className="space-y-2" data-testid="gift-offered-choice">
+              <legend className="text-xs font-medium mb-1">Ce bon est…</legend>
+              <div className="flex flex-wrap gap-4 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" name="offered" checked={create.offered === "offered"} onChange={() => setC({ offered: "offered", paymentMethod: "" })} /> Offert <span className="text-muted-foreground">(influenceuse, cliente pas contente, concours : pas d'argent reçu)</span></label>
+                <label className="flex items-center gap-2"><input type="radio" name="offered" checked={create.offered === "sold"} onChange={() => setC({ offered: "sold" })} /> Vendu <span className="text-muted-foreground">(payé au studio)</span></label>
+              </div>
+              {create.offered === "sold" && (
+                <select value={create.paymentMethod} onChange={(e) => setC({ paymentMethod: e.target.value })} className="h-10 border border-input bg-background px-2 text-sm" required aria-label="Payé par">
+                  <option value="">Payé par…</option>
+                  {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{m.fr}</option>)}
+                </select>
+              )}
+            </fieldset>
             <div className="flex gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="radio" checked={create.kind === "amount"} onChange={() => setC({ kind: "amount" })} /> Un montant (tout le site)</label>
               <label className="flex items-center gap-2"><input type="radio" checked={create.kind === "workshop"} onChange={() => setC({ kind: "workshop" })} /> Un workshop (workshops seulement)</label>
@@ -315,6 +365,12 @@ const AdminGiftCards = () => {
                     <span className="font-mono text-lg font-semibold tracking-wider">{c.code}</span>
                     <span className={cn("text-xs px-1.5 py-0.5 border", st.cls)}>{st.label}</span>
                     {c.source === "manual" && <span className="text-xs px-1.5 py-0.5 border border-border text-muted-foreground">Fait à la main</span>}
+                    {originBadge(c) && (
+                      <button type="button" title="Changer : offert ou vendu" onClick={() => setEditing({ id: c.id, kind: "offered", value: c.offered === true ? "offered" : c.offered === false ? `sold:${c.paymentMethod ?? ""}` : "" })}
+                        className={cn("text-xs px-1.5 py-0.5 border hover:underline", originBadge(c)!.cls)} data-testid="gift-origin-badge">
+                        {originBadge(c)!.label}
+                      </button>
+                    )}
                     {workshopVoucherLabel(c) && <span className="text-xs px-1.5 py-0.5 border border-primary/40 text-primary">{workshopVoucherLabel(c)}</span>}
                     <span className="text-sm tabular-nums"><strong>{money(c.balance)}</strong> restant sur {money(c.initialAmount)}</span>
                   </div>
@@ -345,11 +401,22 @@ const AdminGiftCards = () => {
 
                   {edit && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {edit.kind === "expiry"
+                      {edit.kind === "offered" ? (
+                        <>
+                          <label className="flex items-center gap-1 text-sm"><input type="radio" checked={edit.value === "offered"} onChange={() => setEditing({ ...edit, value: "offered" })} /> Offert</label>
+                          <label className="flex items-center gap-1 text-sm"><input type="radio" checked={edit.value.startsWith("sold")} onChange={() => setEditing({ ...edit, value: "sold:" })} /> Vendu</label>
+                          {edit.value.startsWith("sold") && (
+                            <select value={edit.value.slice(5)} onChange={(e) => setEditing({ ...edit, value: `sold:${e.target.value}` })} className="h-9 border border-input bg-background px-2 text-sm" aria-label="Payé par">
+                              <option value="">Payé par…</option>
+                              {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{m.fr}</option>)}
+                            </select>
+                          )}
+                        </>
+                      ) : edit.kind === "expiry"
                         ? <Input type="date" value={edit.value} onChange={(e) => setEditing({ ...edit, value: e.target.value })} className="rounded-none h-9 w-44" />
                         : <Input type="email" value={edit.value} onChange={(e) => setEditing({ ...edit, value: e.target.value })} placeholder="Adresse email" className="rounded-none h-9 w-64" />}
-                      <Button size="sm" className="rounded-none h-9" disabled={busy === c.id || !edit.value} onClick={saveEditing}>
-                        {busy === c.id && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}{edit.kind === "expiry" ? "Enregistrer la date" : "Envoyer"}
+                      <Button size="sm" className="rounded-none h-9" disabled={busy === c.id || !edit.value || edit.value === "sold:"} onClick={saveEditing}>
+                        {busy === c.id && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}{edit.kind === "expiry" ? "Enregistrer la date" : edit.kind === "offered" ? "Enregistrer" : "Envoyer"}
                       </Button>
                       <Button size="sm" variant="outline" className="rounded-none h-9" onClick={() => setEditing(null)}>Annuler</Button>
                     </div>
