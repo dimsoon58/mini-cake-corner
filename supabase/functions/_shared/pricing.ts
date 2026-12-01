@@ -257,7 +257,40 @@ export const INSPIRATION_DESIGNS: Record<string, SizePriceMap> = {
   "inspiration-83": { bento: 0, retro: 0, medium: 0, large: 0 },
 };
 
+// ── Option Gold (peinture dorée), 01.12.2026 (Mel) ─────────────────────
+// Suppléments automatiques : « gold-text » quand la couleur du texte est
+// « gold » (et qu'il y a un texte), « gold-hearts » quand un Heart Bomb a
+// les cœurs « gold ». Ils s'additionnent. Mêmes prix que le site :
+// src/lib/goldOptions.ts — garder les deux en phase.
+export const GOLD_COLOUR_ID = "gold";
+export const GOLD_TEXT_EXTRA = "gold-text";
+export const GOLD_HEARTS_EXTRA = "gold-hearts";
+export const GOLD_TEXT_PRICE: SizePriceMap = { bento: 2, retro: 2, medium: 3, large: 4, rectangle: 5 };
+export const GOLD_HEARTS_PRICE: SizePriceMap = { bento: 2, retro: 3, medium: 6, large: 8, rectangle: 20 };
+const GOLD_EXTRAS = [GOLD_TEXT_EXTRA, GOLD_HEARTS_EXTRA];
+
+/** Suppléments dorés dus pour ces couleurs (texte doré seulement s'il y a un texte). */
+export function goldExtrasExpected(c: { design?: string | null; text_color?: string | null; cake_text?: string | null; decoration_color?: string | null }): string[] {
+  const out: string[] = [];
+  if (String(c.text_color ?? "").trim().toLowerCase() === GOLD_COLOUR_ID && String(c.cake_text ?? "").trim()) out.push(GOLD_TEXT_EXTRA);
+  const deco = String(c.decoration_color ?? "").split(",").map((x) => x.trim().toLowerCase());
+  if (c.design === "heart-bomb" && deco.includes(GOLD_COLOUR_ID)) out.push(GOLD_HEARTS_EXTRA);
+  return out;
+}
+
+/**
+ * null si les suppléments dorés envoyés correspondent aux couleurs choisies,
+ * sinon la raison (or choisi sans supplément, ou supplément sans or).
+ */
+export function goldExtrasMismatch(extras: string[] | null | undefined, c: Parameters<typeof goldExtrasExpected>[0]): string | null {
+  const sent = (extras ?? []).filter((e) => GOLD_EXTRAS.includes(e)).sort().join(",");
+  const want = goldExtrasExpected(c).sort().join(",");
+  return sent === want ? null : `gold supplements do not match the colours (expected [${want}], got [${sent}])`;
+}
+
 export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
+  [GOLD_TEXT_EXTRA]: GOLD_TEXT_PRICE,
+  [GOLD_HEARTS_EXTRA]: GOLD_HEARTS_PRICE,
   "gold-leaves": { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 },
   cherries: { retro: 4, medium: 8, large: 12, rectangle: 20 },
   "glitter-cherries": { retro: 7, medium: 10, large: 15, rectangle: 25 },
@@ -468,6 +501,12 @@ function priceCakeFamily(input: PricingInput, product: "bento_cake" | "rectangle
   // catalogue design above keeps resolving exactly as before.
   const designPrice = (CAKE_DESIGNS[input.design] ?? INSPIRATION_DESIGNS[input.design])?.[size];
   if (designPrice === undefined) return fail(`design ${input.design} unavailable for size ${size}`);
+
+  // Option Gold : chaque supplément doré une seule fois ; cœurs dorés = Heart Bomb seulement.
+  for (const g of GOLD_EXTRAS) {
+    if (input.extras.filter((e) => e === g).length > 1) return fail(`extra ${g} can only be added once`);
+  }
+  if (input.extras.includes(GOLD_HEARTS_EXTRA) && input.design !== "heart-bomb") return fail("gold hearts are only for the Heart Bomb design");
 
   let extrasTotal = 0;
   for (const extraId of input.extras) {

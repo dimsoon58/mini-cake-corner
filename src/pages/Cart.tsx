@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 // @ts-ignore
 import "@fontsource/dancing-script";
 import { Link } from "react-router-dom";
@@ -298,6 +299,16 @@ const Cart = () => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
     const merged = { ...item, ...updates };
+    // Option Gold (01.12.2026) : les suppléments dorés suivent le texte, sa
+    // couleur et les cœurs du Heart Bomb (ajoutés / retirés automatiquement).
+    if (merged.product === "bento_cake" || merged.product === "rectangle_cake") {
+      const synced = withGoldExtras(merged.extras, { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor });
+      if (synced.join(",") !== (merged.extras || []).join(",")) {
+        merged.extras = synced;
+        merged.extrasNames = synced.map((id: string) => extras.find(e => e.id === id)?.name || "");
+        updates = { ...updates, extras: merged.extras, extrasNames: merged.extrasNames };
+      }
+    }
     let newTotal: number;
     if (merged.product === "diy_kit") {
       const shapeExtra = DIY_KIT_SHAPE_EXTRA[merged.shape] ?? 0;
@@ -339,7 +350,7 @@ const Cart = () => {
   };
 
   const handleDecoColorChange = (itemId: string, colorId: string) => {
-    const colorObj = baseColors.find(c => c.id === colorId);
+    const colorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === colorId);
     recalcAndUpdate(itemId, { decorationColor: colorId, decorationColorName: colorObj?.name || "" });
   };
 
@@ -1268,7 +1279,7 @@ const CartItemEditor = ({
   onNumberCandleDigitChange, onRemoveNumberCandleDigit,
   onCandleSelectionCommit, onCandleSelectionRemove,
 }: CartItemEditorProps) => {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const showDecoColor = item.style !== "normal-without-border";
   const showText = item.style !== "printed-picture";
   // null = this design takes no extras (catalogue rule) — section hidden.
@@ -1380,7 +1391,10 @@ const CartItemEditor = ({
       {/* Decoration Colour */}
       {showDecoColor && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
-          <ColorPicker colors={baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          <ColorPicker colors={item.style === HEART_BOMB_STYLE ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (
+            <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_HEARTS_EXTRA, item.size)} CHF</span></p>
+          )}
         </EditSection>
       )}
 
@@ -1442,6 +1456,9 @@ const CartItemEditor = ({
             <div className="mt-2">
               <p className="text-xs font-medium text-muted-foreground mb-1">{t("Text Colour", "Couleur du texte")}</p>
               <ColorPicker colors={textColors} selected={item.textColor} onSelect={onTextColorChange} />
+              {goldExtraPrice(GOLD_TEXT_EXTRA, item.size) > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_TEXT_EXTRA, item.size)} CHF</span></p>
+              )}
             </div>
           )}
         </EditSection>

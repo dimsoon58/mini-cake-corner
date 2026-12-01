@@ -17,7 +17,7 @@ import {
 import { recordPaymentAttempt } from "../_shared/payment-attempts.ts";
 import { alertTime, sendTechnicalAlert } from "../_shared/admin-alert.ts";
 import { ORDER_CLIENT_FIELDS, ORDER_ITEM_CLIENT_FIELDS, pickAllowed } from "../_shared/order-whitelist.ts";
-import { priceOrderItem, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
+import { goldExtrasMismatch, priceOrderItem, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
 import { resolvePartnerReferral, computePartnerLineAmounts, partnerBasePriceFor, partnerGivesDiscount, type ResolvedPartner } from "../_shared/partner-referral.ts";
 import {
   expressSurchargeRate,
@@ -1138,6 +1138,15 @@ serve(async (req) => {
         continue;
       }
 
+      // Option Gold (01.12.2026) : les suppléments dorés doivent suivre les
+      // couleurs réellement enregistrées (texte doré, cœurs dorés du Heart Bomb).
+      if (orderItems[i].product === "bento_cake" || orderItems[i].product === "rectangle_cake") {
+        const goldErr = goldExtrasMismatch(pricingItems[i].extras, {
+          design: pricingItems[i].design, text_color: orderItems[i].text_color,
+          cake_text: orderItems[i].cake_text, decoration_color: orderItems[i].decoration_color,
+        });
+        if (goldErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${goldErr}`);
+      }
       const result = priceOrderItem(pricingItems[i]);
       if (!result.ok) {
         throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${result.reason}`);

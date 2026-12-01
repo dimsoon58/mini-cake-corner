@@ -34,6 +34,7 @@ import {
   DOT_CAKES_PACKS,
   EDIBLE_PRINTING_PRICE,
   INSPIRATION_DESIGNS,
+  goldExtrasMismatch,
   priceCandle,
   priceOrderItem,
   roundToCents,
@@ -61,6 +62,10 @@ export interface QuoteItemInput {
   design?: string | null;      // style id / inspiration-N
   extras?: string[];
   candles?: CandleInput[];
+  // Option Gold (01.12.2026) : couleurs lues pour vérifier les suppléments dorés.
+  text_color?: string | null;
+  cake_text?: string | null;
+  decoration_color?: string | null;
   // Supplément fruits (commandes manuelles uniquement, 02.11.2026) : fruits
   // frais en décoration sur un gâteau, montant en CHF choisi par l'admin
   // (pas de tarif fixe). null = pas de fruits.
@@ -426,6 +431,13 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
       return { index, product, total: null, error: "The Gender Reveal design already includes the inside colour" };
     }
 
+    // Option Gold (01.12.2026) : suppléments dorés = couleurs dorées choisies.
+    if (product === "bento_cake" || product === "rectangle_cake") {
+      const goldErr = goldExtrasMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        design: it.design ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null, decoration_color: it.decoration_color ?? null,
+      });
+      if (goldErr) return { index, product, total: null, error: goldErr };
+    }
     const priced = priceOrderItem({
       product,
       size: it.size ?? null,

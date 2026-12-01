@@ -86,6 +86,7 @@ import candleRedCar from "@/assets/candle-red-car-new.png";
 import candleBlueCar from "@/assets/candle-blue-car-new.png";
 import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
+import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
 
 export const baseColors = [
   { id: "white", name: "White", color: "#FFFFFF" },
@@ -113,7 +114,8 @@ export const baseColors = [
   { id: "black", name: "Black", color: "#000000" },
 ];
 
-export const textColors = baseColors;
+// Couleur du texte : couleurs du site + Gold (peinture dorée, supplément selon la taille).
+export const textColors = [...baseColors, GOLD_COLOUR];
 
 export const sizes = [
   { id: "bento", name: "Bento", description: "Perfect for up to 4 people", price: 40, image: boxBento },
@@ -263,7 +265,15 @@ export const extras = [
   { id: "gems", name: "Gems", price: { retro: 8, medium: 15, large: 25 } as Record<string, number> },
   // Commandes manuelles seulement (27.11.2026) : intérieur Gender Reveal sur n'importe quel design.
   { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 } as Record<string, number> },
+  // Option Gold (01.12.2026) : suppléments AUTOMATIQUES (jamais cochés à la
+  // main), ajoutés quand le texte ou les cœurs du Heart Bomb sont dorés —
+  // voir src/lib/goldOptions.ts.
+  { id: GOLD_TEXT_EXTRA, name: "Gold text", price: GOLD_TEXT_PRICE },
+  { id: GOLD_HEARTS_EXTRA, name: "Gold hearts", price: GOLD_HEARTS_PRICE },
 ];
+
+// Suppléments qui suivent une couleur (Gold) : jamais proposés comme case à cocher.
+export const AUTO_EXTRAS = GOLD_EXTRA_IDS;
 
 // Extras réservés aux commandes manuelles de l'admin : jamais proposés au
 // panier public (le catalogue public a sa propre liste).

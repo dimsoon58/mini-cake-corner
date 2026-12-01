@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
@@ -58,7 +59,15 @@ type Props = {
 export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, onRemove }: Props) => {
   const { t, lang } = useLang();
   const l = lang === "en" ? "en" : "fr";
-  const set = (patch: Partial<EditorItem>) => onChange({ ...item, ...patch });
+  // Option Gold (01.12.2026) : les suppléments dorés suivent toujours le texte,
+  // sa couleur et les cœurs du Heart Bomb (jamais cochés à la main).
+  const set = (patch: Partial<EditorItem>) => {
+    const next = { ...item, ...patch };
+    if (next.product === "bento_cake" || next.product === "rectangle_cake") {
+      next.extras = withGoldExtras(next.extras, { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color });
+    }
+    onChange(next);
+  };
   // F49 — extras libres.
   const setCustomExtra = (ci: number, patch: Partial<CustomExtraEntry>) =>
     set({ custom_extras: item.custom_extras.map((e, i) => (i === ci ? { ...e, ...patch } : e)) });
@@ -140,7 +149,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const flavours = isCake ? catalog.cake.flavours[size] ?? [] : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
   // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
-  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal")) : [];
+  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e)) : [];
   const pack = item.product === "dot_cakes" ? catalog.dotCakes.packs.find((p) => p.id === item.size) : undefined;
   const session = item.product === "workshop" ? catalog.workshops.find((s) => s.id === item.workshop_session_id) : undefined;
 
@@ -250,7 +259,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     const picked = parseColours(item.decoration_color);
     return (
       <div className="flex flex-wrap gap-1.5">
-        {COLOURS.map((c) => {
+        {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
+        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
           const on = picked.includes(c.id);
           return (
             <button
@@ -295,10 +305,11 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     </div>
   );
 
-  const renderColourSelect = (id: string, value: string, onPick: (v: string) => void) => (
+  const renderColourSelect = (id: string, value: string, onPick: (v: string) => void, gold?: string) => (
     <select id={id} value={value} onChange={(e) => onPick(e.target.value)} className={field}>
       <option value="">{t("—", "—")}</option>
       {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {gold && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
     </select>
   );
 
@@ -557,7 +568,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className={label} htmlFor={`${item.key}-tc`}>{t("Text colour", "Couleur du texte")}</label>
-                {renderColourSelect(`${item.key}-tc`, item.text_color, (v) => set({ text_color: v }))}
+                {renderColourSelect(`${item.key}-tc`, item.text_color, (v) => set({ text_color: v }), GOLD_TEXT_EXTRA)}
               </div>
               <div>
                 <label className={label}>{t("Text style", "Style du texte")}</label>
