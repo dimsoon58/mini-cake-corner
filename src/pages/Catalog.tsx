@@ -306,7 +306,7 @@ const catalogExtras = [
   { id: "glitter-in-the-air", name: "Glitter in the air", price: { bento: 10, retro: 10, medium: 15, large: 20 }, image: designGlitterInAir },
   { id: "pearl-border", name: "Pearl border (each)", price: { retro: 10, medium: 17, large: 25, rectangle: 60 }, image: designPearlBorders },
   { id: "retro", name: "Retro", price: { retro: 6, medium: 10, large: 15, rectangle: 30 }, image: extraRetro },
-  { id: "ribbons", name: "Ribbons", price: { retro: 5, medium: 8, large: 10, rectangle: 20 }, image: extraRibbons },
+  { id: "ribbons", name: "Ribbons", price: { bento: 5, retro: 5, medium: 8, large: 10, rectangle: 20 }, image: extraRibbons },
   { id: "pearl-number", name: "Pearl number", price: { bento: 6, retro: 6, medium: 6, large: 6, rectangle: 10 }, image: designPearlNumber },
   { id: "butterfly", name: "Butterfly", price: { retro: 6, medium: 8, large: 10, rectangle: 20 }, image: extraButterfly },
   { id: "sprinkles", name: "Sprinkles", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 }, image: extraSprinkles },
@@ -1143,7 +1143,7 @@ const CakeCardImage = ({ images, name, index, onIndexChange, cardBg }: { images:
           key={i}
           src={src}
           alt={name}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"}`}
+          className={`absolute inset-0 w-full h-full ${cardBg ? "object-contain" : "object-cover"} transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"}`}
         />
       ))}
       {images.length > 1 && (
