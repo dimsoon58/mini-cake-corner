@@ -1144,7 +1144,6 @@ const CakeCardImage = ({ images, name, index, onIndexChange, cardBg }: { images:
           src={src}
           alt={name}
           className={`absolute inset-0 w-full h-full ${cardBg ? "object-contain" : "object-cover"} transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"}`}
-          style={cardBg ? { mixBlendMode: "multiply" } : undefined}
         />
       ))}
       {images.length > 1 && (
