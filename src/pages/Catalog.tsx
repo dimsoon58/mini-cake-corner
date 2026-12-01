@@ -87,6 +87,8 @@ import designRetroGlitter from "@/assets/design-retro-glitter-new.jpg";
 import designRainbowCake from "@/assets/design-rainbow-cake-new.jpg";
 import designShagCake from "@/assets/design-shag-cake-new.jpg";
 import designShagCake2 from "@/assets/design-shag-cake-2.jpg";
+import designGemsWithoutBorder from "@/assets/design-gems-without-border.png";
+import designGemsWithBorder from "@/assets/design-gems-with-border.png";
 import shagCake1 from "@/assets/shag-cake-1.jpg";
 import shagCake2 from "@/assets/shag-cake-2.jpg";
 import shagCake3 from "@/assets/shag-cake-3.jpg";
@@ -525,7 +527,8 @@ const catalog = [
     id: "gems",
     name: "Gems",
     description: "A delicate cake adorned with shimmering gem decorations",
-    image: designShagCake, // TODO: replace with real Gems photo
+    image: designGemsWithoutBorder,
+    images: [designGemsWithoutBorder, designGemsWithBorder],
     styleId: "gems",
     styleName: "Gems",
     priceRange: "CHF 45 – 195",
@@ -725,12 +728,7 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
     secondaryOptional: true,
   },
   "gender-reveal": { showBase: false, secondaryLabel: null, hideExtras: true },
-<<<<<<< HEAD
-  "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1, hideExtras: true },
-  "gems": { hideExtras: true },
-=======
   "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1 },
->>>>>>> bc980a7aceb3941723536867d2ca3ad8018b3f64
   "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: 6 },
   "rainbow-cake": { secondaryLabel: null },
   "printed-picture": { secondaryLabel: "Border colour", secondaryMax: 1 },
@@ -1033,6 +1031,7 @@ const extraDescFr: Record<string, string> = {
   "glitter-in-the-air": "Soufflez sur le gâteau et les paillettes s'envolent.",
   "drawing": "Un dessin réalisé à la main sur le gâteau.",
   "printed-picture": "Une image imprimée comestible posée sur le gâteau.",
+  "gems": "Des décorations façon gemmes sur le gâteau. Non comestibles — à retirer avant dégustation.",
 };
 
 interface CatalogProps {
@@ -1277,7 +1276,11 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   };
 
   const colorCfg = getColorConfig(selectedCake?.styleId);
-  const allowedExtras = selectedCake ? designAllowedExtras[selectedCake.styleId] : undefined;
+  const allowedExtras = selectedCake
+    ? selectedCake.styleId === "gems"
+      ? (selections.shagDesignPreference === 1 ? ["ribbons"] : [])
+      : designAllowedExtras[selectedCake.styleId]
+    : undefined;
   // Rectangle further restricts whatever the design already allows below —
   // on top of, never instead of, the per-design exclusion/allow-list: an
   // extra with no "rectangle" key in catalogExtras[].price is unavailable
@@ -2147,7 +2150,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     {selectedCake.images.map((img, i) => (
                       <button
                         key={i}
-                        onClick={() => setSelections(prev => ({ ...prev, shagDesignPreference: i, ...(selectedCake.styleId === "heart-bomb" && i !== 1 ? { borderColor: "" } : {}) }))}
+                        onClick={() => setSelections(prev => ({ ...prev, shagDesignPreference: i, ...(selectedCake.styleId === "heart-bomb" && i !== 1 ? { borderColor: "" } : {}), ...(selectedCake.styleId === "gems" && i === 0 ? { extras: prev.extras.filter(e => e !== "ribbons"), ribbonColor: "" } : {}) }))}
                         className={cn(
                           "rounded-none overflow-hidden border-2 transition-all aspect-square",
                           selections.shagDesignPreference === i
@@ -2159,6 +2162,19 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                       </button>
                     ))}
                   </div>
+                  {/* Variant labels */}
+                  {selectedCake.styleId === "gems" && (
+                    <div className="grid grid-cols-2 gap-3 text-xs text-center text-muted-foreground">
+                      <span>{t("Without borders", "Sans bordures")}</span>
+                      <span>{t("With borders", "Avec bordures")}</span>
+                    </div>
+                  )}
+                  {/* Non-comestibles notice for Gems design */}
+                  {selectedCake.styleId === "gems" && (
+                    <p className="text-xs text-muted-foreground italic">
+                      {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                    </p>
+                  )}
                   {/* Heart Bomb : photo 2 = avec bordures → couleur de la bordure */}
                   {selectedCake.styleId === "heart-bomb" && (
                     <>
@@ -2635,6 +2651,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                           </div>
                           <RibbonStainNotice colorId={selections.ribbonColor} />
                         </div>
+                      )}
+                      {/* Non-comestibles notice for Gems extra */}
+                      {visibleExtras.some(e => e.id === "gems") && (
+                        <p className="text-xs text-muted-foreground italic mt-1">
+                          {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                        </p>
                       )}
                     </div>
                   );

@@ -38,6 +38,8 @@ import designRainbowCake from "@/assets/design-rainbow-cake-new.jpg";
 import designRosesPlease from "@/assets/design-roses-please-new.jpg";
 import designShagCake from "@/assets/design-shag-cake-new.jpg";
 import designShagCake2 from "@/assets/design-shag-cake-2.jpg";
+import designGemsWithoutBorder from "@/assets/design-gems-without-border.png";
+import designGemsWithBorder from "@/assets/design-gems-with-border.png";
 import designRetroCake from "@/assets/design-retro-cake-new.jpg";
 import designButterflyGarden from "@/assets/design-butterfly-garden-new.jpg";
 import designDrawing from "@/assets/design-drawing-new.jpg";
@@ -204,7 +206,7 @@ export const styles = [
   { id: "roses-please", name: "Roses Please", price: { bento: 3, retro: 8, medium: 15, large: 20, rectangle: 40 } as Record<string, number>, image: designRosesPlease },
   { id: "retro-glitter-cake", name: "Retro Glitter Cake", price: { retro: 11, medium: 20, large: 27, rectangle: 55 } as Record<string, number>, image: designRetroGlitter },
   { id: "printed-picture", name: "Printed Picture", price: { bento: 15, retro: 15, medium: 15, large: 15 } as Record<string, number>, image: designPrintedPicture },
-  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designShagCake },
+  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designGemsWithoutBorder },
   { id: "shag-cake", name: "Shag Cake", price: { retro: 12, medium: 20, large: 30, rectangle: 50 } as Record<string, number>, image: designShagCake, secondImage: designShagCake2 },
   { id: "rainbow-cake", name: "Rainbow Cake", price: { retro: 15, medium: 20, large: 30, rectangle: 50 } as Record<string, number>, image: designRainbowCake },
   { id: "custom-drawing", name: "Custom Drawing", price: { bento: 8, retro: 10, medium: 10, large: 15 } as Record<string, number>, image: designDrawing },
@@ -240,6 +242,7 @@ export const extraDescriptions: Record<string, string> = {
   "glitter-in-the-air": "Blow on the cake and the glitter flies.",
   "drawing": "Hand-drawn design on the cake.",
   "printed-picture": "Edible printed image placed on top of the cake.",
+  "gems": "Crystal-like gem decorations on the cake. Non-edible — remove before serving.",
 };
 
 export const extras = [
@@ -259,8 +262,7 @@ export const extras = [
   { id: "pearl-number", name: "Pearl Number", price: { bento: 6, retro: 6, medium: 6, large: 6, rectangle: 10 } as Record<string, number>, image: designPearlNumber },
   { id: "printed-picture", name: "Printed Picture", price: { bento: 15, retro: 15, medium: 15, large: 15 } as Record<string, number>, image: extraPrintedPicture },
   { id: "sprinkles", name: "Sprinkles", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 } as Record<string, number>, image: extraSprinkles },
-  // Commandes manuelles de l'admin seulement (aucune page publique ne lit cette liste pour proposer les extras).
-  { id: "gems", name: "Gems", price: { retro: 8, medium: 15, large: 25 } as Record<string, number> },
+  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designGemsWithoutBorder },
 ];
 
 export const candles = [
@@ -451,15 +453,13 @@ export const designAllowedExtras: Record<string, string[]> = {
   "custom-drawing": ["gold-leaves", "printed-picture"],
   // 21.11.2026 (Mel) : Heart Bomb peut avoir des rubans (prix de l'extra Rubans).
   "heart-bomb": ["ribbons"],
+  // Gems: rubans only available with "Avec bordures" variant (index 1); handled dynamically in Catalog.tsx
+  "gems": ["ribbons"],
 };
 
 // Designs whose catalogue sheet hides the extras section entirely (same as
 // hideExtras in Catalog.tsx's colour config, plus every Inspiration photo).
-<<<<<<< HEAD
-const EXTRAS_HIDDEN_DESIGNS = new Set(["gender-reveal", "heart-bomb", "gems"]);
-=======
 const EXTRAS_HIDDEN_DESIGNS = new Set(["gender-reveal"]);
->>>>>>> bc980a7aceb3941723536867d2ca3ad8018b3f64
 
 /**
  * Extras excluded when a cake already in the cart is edited — the same rule
