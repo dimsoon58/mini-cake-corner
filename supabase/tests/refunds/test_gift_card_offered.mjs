@@ -30,7 +30,7 @@ await db.query(`select public.gift_card_create_manual('BCS-QLDM-AAAA', 45, 'Dian
 await db.query(`insert into public.gift_cards (code, initial_amount, balance, status, source, buyer_name, buyer_email, paid_at, expires_at)
   values ('BCS-QNLX-AAAA', 130, 130, 'active', 'online', 'Sylvie', 's@x.ch', now(), now() + interval '12 months')`);
 
-const F50 = fs.readFileSync(`${M}/20261201120000_f50_gift_card_offered.sql`, "utf8");
+const F50 = fs.readFileSync(`${M}/20261201102951_f50_gift_card_offered.sql`, "utf8");
 await db.exec(F50);
 {
   let replay = null;
