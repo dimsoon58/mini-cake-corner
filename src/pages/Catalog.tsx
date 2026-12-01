@@ -531,6 +531,7 @@ const catalog = [
     description: "A delicate cake adorned with shimmering gem decorations",
     image: designGemsWithoutBorder,
     images: [designGemsWithoutBorder, designGemsWithBorder],
+    cardBg: "#FDF8E2",
     styleId: "gems",
     styleName: "Gems",
     priceRange: "CHF 45 – 195",
@@ -1106,14 +1107,15 @@ const BentoGallery = () => {
 // Controlled: the active carousel index lives in the parent (keyed per
 // design) so it survives re-renders AND is the exact image handed to
 // handleSelectCake when the customer clicks "Choose this style".
-const CakeCardImage = ({ images, name, index, onIndexChange }: { images: string[]; name: string; index: number; onIndexChange: (i: number) => void }) => {
+const CakeCardImage = ({ images, name, index, onIndexChange, cardBg }: { images: string[]; name: string; index: number; onIndexChange: (i: number) => void; cardBg?: string }) => {
   const idx = Math.min(Math.max(index, 0), images.length - 1);
   const setIdx = (n: number) => onIndexChange(((n % images.length) + images.length) % images.length);
   const prev = (e: React.MouseEvent) => { e.stopPropagation(); setIdx(idx - 1); };
   const next = (e: React.MouseEvent) => { e.stopPropagation(); setIdx(idx + 1); };
   return (
     <div
-      className="aspect-square overflow-hidden bg-muted/30 relative cursor-pointer"
+      className={"aspect-square overflow-hidden relative cursor-pointer" + (!cardBg ? " bg-muted/30" : "")}
+      style={cardBg ? { background: cardBg } : undefined}
     >
       {images.map((src, i) => (
         <img
@@ -3129,6 +3131,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                           name={cake.name}
                           index={cardImageIndex[cake.id] ?? 0}
                           onIndexChange={(i) => setCardImageIndex((prev) => ({ ...prev, [cake.id]: i }))}
+                          cardBg={(cake as any).cardBg}
                         />
                       ) : (
                         <div className="aspect-square overflow-hidden bg-muted/30">
