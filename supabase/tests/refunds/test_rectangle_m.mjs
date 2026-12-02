@@ -135,7 +135,7 @@ ok(m.designLabel("retro-vintage") === "Retro Cake" && m.designLabel("custom-draw
 
 // 8. Production : génoise Rectangle M à part.
 ok(m.productionCategory("rectangle_cake", M, "round") === "rectangle_m" && m.productionCategory("rectangle_cake", "rectangle", "round") === "rectangle", "Génoise : rectangle_m (M) / rectangle (L)");
-const mig = fs.readFileSync(path.join(REPO, "supabase/migrations/20261202120000_rectangle_m_sponge_category.sql"), "utf8");
+const mig = fs.readFileSync(path.join(REPO, "supabase/migrations/20261202061529_rectangle_m_sponge_category.sql"), "utf8");
 ok((mig.match(/'rectangle_m'/g) || []).length === 2, "Migration : rectangle_m dans la contrainte et dans production_units_list");
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
