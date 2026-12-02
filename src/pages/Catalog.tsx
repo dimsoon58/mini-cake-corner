@@ -2221,7 +2221,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   {/* Non-comestibles notice for Gems design */}
                   {selectedCake.styleId === "gems" && (
                     <p className="text-xs text-muted-foreground italic">
-                      {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                      {t("Gem decorations are non-edible — remove before serving.", "Les décorations en gemmes ne sont pas comestibles — à retirer avant dégustation.")}
                     </p>
                   )}
                   {/* Heart Bomb : photo 2 = avec bordures → couleur de la bordure */}
@@ -2723,12 +2723,13 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             ))}
                           </div>
                           <RibbonStainNotice colorId={selections.ribbonColor} />
+                          <p className="text-xs text-muted-foreground italic">{t("Satin ribbons are non-edible — remove before serving.", "Les rubans satin ne sont pas comestibles — à retirer avant dégustation.")}</p>
                         </div>
                       )}
                       {/* Non-comestibles notice for Gems extra */}
-                      {visibleExtras.some(e => e.id === "gems") && (
+                      {visibleExtras.some(e => e.id === "gems") && selections.extras.includes("gems") && (
                         <p className="text-xs text-muted-foreground italic mt-1">
-                          {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                          {t("Gem decorations are non-edible — remove before serving.", "Les décorations en gemmes ne sont pas comestibles — à retirer avant dégustation.")}
                         </p>
                       )}
                     </div>
@@ -2809,6 +2810,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                       ))}
                     </div>
                     <RibbonStainNotice colorId={selections.ribbonColor} />
+                    <p className="text-xs text-muted-foreground italic">{t("Satin ribbons are non-edible — remove before serving.", "Les rubans satin ne sont pas comestibles — à retirer avant dégustation.")}</p>
                   </div>
                 )}
 
