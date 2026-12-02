@@ -37,6 +37,7 @@ function humanize(value: unknown): string {
     medium: "Medium",
     large: "Large",
     rectangle: "Rectangle",
+    "rectangle-40": "Rectangle M · 40 parts",
     round: "Round",
     heart: "Heart",
   };

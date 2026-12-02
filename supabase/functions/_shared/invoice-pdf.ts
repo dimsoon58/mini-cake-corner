@@ -1,4 +1,5 @@
 // Invoice PDF generation.
+import { RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { getLogoEmailUrl } from "./site-config.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
 
@@ -57,10 +58,10 @@ const PRODUCT_LABELS: Record<string, { en: string; fr: string }> = {
   workshop: { en: "Workshop", fr: "Atelier" },
 };
 const SIZE_LABELS_FR: Record<string, string> = {
-  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "kit-bento": "Kit Bento", buche: "Bûche",
+  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "rectangle-40": RECTANGLE_M_LABEL_FR, "kit-bento": "Kit Bento", buche: "Bûche",
 };
 const SIZE_LABELS_EN: Record<string, string> = {
-  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "kit-bento": "DIY Kit", buche: "Log",
+  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "rectangle-40": RECTANGLE_M_LABEL_EN, "kit-bento": "DIY Kit", buche: "Log",
 };
 const SHAPE_LABELS_FR: Record<string, string> = { round: "Rond", heart: "Cœur" };
 const SHAPE_LABELS_EN: Record<string, string> = { round: "Round", heart: "Heart" };
@@ -103,7 +104,8 @@ function physicalItemDescription(item: any, lang: "en" | "fr"): string {
   // Noël : le nom du gâteau ou de la bûche d'abord (« Le Sapin de Noël — Medium — Marron »), comme les e-mails.
   const christmasName = item.design ? CHRISTMAS_DESIGN_NAMES[item.design] : undefined;
   if (christmasName) return `${christmasName} — ${sizePart}${flavourPart}`.trim();
-  return `${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  // Rectangle M : « Retro Cake – Rectangle M · 40 parts — Red Velvet ».
+  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 function formatInvoicePrice(amount: number | string): string {
   const n = typeof amount === "string" ? parseFloat(amount) : amount;

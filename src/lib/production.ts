@@ -1,7 +1,7 @@
 // Génoises de production : bases et catégories (taille + forme), partagées
 // par la page Production et la case « Fait » (lien stock ↔ production).
 export type SpongeBase = "vanilla" | "chocolate" | "red_velvet" | "vanilla_gf" | "chocolate_gf" | "red_velvet_gf";
-export type Category = "bento_round" | "bento_heart" | "medium_round" | "medium_heart" | "large_round" | "large_heart" | "rectangle" | "dot_cake";
+export type Category = "bento_round" | "bento_heart" | "medium_round" | "medium_heart" | "large_round" | "large_heart" | "rectangle" | "rectangle_m" | "dot_cake";
 
 export const BASE_LABELS: Record<SpongeBase, { en: string; fr: string }> = {
   vanilla: { en: "Vanilla", fr: "Vanille" },
@@ -12,7 +12,7 @@ export const BASE_LABELS: Record<SpongeBase, { en: string; fr: string }> = {
   red_velvet_gf: { en: "Red Velvet GF", fr: "Red Velvet sans gluten" },
 };
 
-export const CATEGORY_ORDER: Category[] = ["bento_round", "bento_heart", "medium_round", "medium_heart", "large_round", "large_heart", "rectangle", "dot_cake"];
+export const CATEGORY_ORDER: Category[] = ["bento_round", "bento_heart", "medium_round", "medium_heart", "large_round", "large_heart", "rectangle", "rectangle_m", "dot_cake"];
 export const CATEGORY_LABELS: Record<Category, { en: string; fr: string }> = {
   bento_round: { en: "Round Bento", fr: "Bento rond" },
   bento_heart: { en: "Heart Bento", fr: "Bento cœur" },
@@ -20,7 +20,8 @@ export const CATEGORY_LABELS: Record<Category, { en: string; fr: string }> = {
   medium_heart: { en: "Heart Medium", fr: "Medium cœur" },
   large_round: { en: "Round Large", fr: "Large rond" },
   large_heart: { en: "Heart Large", fr: "Large cœur" },
-  rectangle: { en: "Rectangle", fr: "Rectangle" },
+  rectangle: { en: "Rectangle L", fr: "Rectangle L" },
+  rectangle_m: { en: "Rectangle M", fr: "Rectangle M" },
   dot_cake: { en: "Dot Cake", fr: "Dot Cake" },
 };
 

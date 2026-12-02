@@ -51,3 +51,7 @@ export function withGoldExtras(extras: string[] | null | undefined, c: GoldConte
 
 export const goldExtraPrice = (extraId: string, size: string | null | undefined): number =>
   (extraId === GOLD_TEXT_EXTRA ? GOLD_TEXT_PRICE : extraId === GOLD_HEARTS_EXTRA ? GOLD_HEARTS_PRICE : {})[String(size ?? "")] ?? 0;
+
+/** Le doré existe-t-il dans cette taille ? (Rectangle M : pas de tarif validé → non proposé.) */
+export const goldAvailableFor = (extraId: string, size: string | null | undefined): boolean =>
+  (extraId === GOLD_TEXT_EXTRA ? GOLD_TEXT_PRICE : extraId === GOLD_HEARTS_EXTRA ? GOLD_HEARTS_PRICE : {})[String(size ?? "")] !== undefined;

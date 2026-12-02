@@ -177,7 +177,8 @@ import bentoGallery15 from "@/assets/bento-gallery-15.jpg";
 import bentoGallery16 from "@/assets/bento-gallery-16.jpg";
 import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
-import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
+import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
+import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { useSeo } from "@/hooks/useSeo";
 
 const baseColors = [
@@ -218,28 +219,30 @@ const sizes = [
   { id: "retro", name: "Retro Box", price: 40, image: boxRetro },
   { id: "medium", name: "Medium", price: 85, image: boxMedium },
   { id: "large", name: "Large", price: 165, image: boxLarge },
-  { id: "rectangle", name: "Rectangle", price: 450, image: rectangleCake },
+  // The Rectangle Cake : M (02.12.2026) et L (le grand rectangle, id "rectangle" inchangé).
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", price: RECTANGLE_M_BASE_PRICE, image: rectangleCake },
+  { id: "rectangle", name: "Rectangle L · 60 servings", price: 450, image: rectangleCake },
 ];
 
 const shapes = [
-  { id: "round", name: "Round", extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 } },
+  { id: "round", name: "Round", extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } },
   { id: "heart", name: "Heart", extraPrice: { bento: 3, retro: 3, medium: 5, large: 5 } },
 ];
 
 const flavors = [
-  { id: "vanilla", name: "Vanilla", image: flavorVanilla, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 } },
-  { id: "red-velvet", name: "Red Velvet", image: flavorRedVelvet, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 } },
-  { id: "chocolate", name: "Chocolate", image: flavorChocolate, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 } },
-  { id: "chocolate-lovers", name: "Chocolate Lovers", image: flavorChocolateLovers, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 } },
-  { id: "chocolate-lover-berrylicious", name: "Chocolate Lover x Berrylicious", image: flavorChocolateLoverBerrylicious, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
-  { id: "dark-berrylicious", name: "Dark Berrylicious", image: flavorDarkBerrylicious, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 } },
-  { id: "white-berrylicious", name: "White Berrylicious", image: flavorWhiteBerrylicious, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 } },
-  { id: "salted-caramel", name: "Salted Butter Caramel", image: flavorSaltedCaramel, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 } },
-  { id: "lemon-curd", name: "Lemon Curd", image: flavorLemonCurd, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 } },
-  { id: "tiramisu", name: "Tiramisu", image: flavorTiramisu, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
-  { id: "praline", name: "Praline Obsession", image: flavorPraline, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
+  { id: "vanilla", name: "Vanilla", image: flavorVanilla, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } },
+  { id: "red-velvet", name: "Red Velvet", image: flavorRedVelvet, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } },
+  { id: "chocolate", name: "Chocolate", image: flavorChocolate, extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } },
+  { id: "chocolate-lovers", name: "Chocolate Lovers", image: flavorChocolateLovers, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, [RECTANGLE_M_SIZE]: 15 } },
+  { id: "chocolate-lover-berrylicious", name: "Chocolate Lover x Berrylicious", image: flavorChocolateLoverBerrylicious, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, [RECTANGLE_M_SIZE]: 20 } },
+  { id: "dark-berrylicious", name: "Dark Berrylicious", image: flavorDarkBerrylicious, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, [RECTANGLE_M_SIZE]: 15 } },
+  { id: "white-berrylicious", name: "White Berrylicious", image: flavorWhiteBerrylicious, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, [RECTANGLE_M_SIZE]: 15 } },
+  { id: "salted-caramel", name: "Salted Butter Caramel", image: flavorSaltedCaramel, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, [RECTANGLE_M_SIZE]: 15 } },
+  { id: "lemon-curd", name: "Lemon Curd", image: flavorLemonCurd, extraPrice: { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, [RECTANGLE_M_SIZE]: 15 } },
+  { id: "tiramisu", name: "Tiramisu", image: flavorTiramisu, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, [RECTANGLE_M_SIZE]: 20 } },
+  { id: "praline", name: "Praline Obsession", image: flavorPraline, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, [RECTANGLE_M_SIZE]: 20 } },
   { id: "pistachio-lovers", name: "Pistachio Lovers", image: flavorPistachio, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
-  { id: "passion-fruit", name: "Passion Fruit", image: flavorPassionFruit, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
+  { id: "passion-fruit", name: "Passion Fruit", image: flavorPassionFruit, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, [RECTANGLE_M_SIZE]: 20 } },
   { id: "vanilla-gf", name: "Vanilla Gluten-Free", image: flavorVanilla, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
   { id: "red-velvet-gf", name: "Red Velvet Gluten-Free", image: flavorRedVelvet, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
   { id: "chocolate-gf", name: "Chocolate Gluten-Free", image: flavorChocolate, extraPrice: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 } },
@@ -426,7 +429,7 @@ const catalog = [
     images: [styleNormalWithoutBorder, styleNormalWithoutBorder2],
     styleId: "normal-without-border",
     styleName: "Normal without border",
-    stylePrice: { bento: 0, retro: 2, medium: 0, large: 0 },
+    stylePrice: { bento: 0, retro: 2, medium: 0, large: 0, [RECTANGLE_M_SIZE]: 0 },
     disableText: false,
   },
   {
@@ -438,7 +441,7 @@ const catalog = [
     images: [styleNormalWithBorder, styleNormalWithBorder2],
     styleId: "normal-with-border",
     styleName: "Normal with border",
-    stylePrice: { bento: 0, retro: 3, medium: 0, large: 0 },
+    stylePrice: { bento: 0, retro: 3, medium: 0, large: 0, [RECTANGLE_M_SIZE]: 0 },
     disableText: false,
   },
   {
@@ -452,7 +455,7 @@ const catalog = [
     styleId: "heart-bomb",
     styleName: "Heart Bomb",
     priceRange: "CHF 43 – 185",
-    stylePrice: { bento: 3, retro: 5, medium: 10, large: 15 },
+    stylePrice: { bento: 3, retro: 5, medium: 10, large: 15, [RECTANGLE_M_SIZE]: 25 },
     disableText: false,
   },
   {
@@ -464,7 +467,7 @@ const catalog = [
     styleId: "retro-vintage",
     styleName: "Retro / Vintage",
     priceRange: "CHF 51 – 185",
-    stylePrice: { retro: 6, medium: 10, large: 15 },
+    stylePrice: { retro: 6, medium: 10, large: 15, [RECTANGLE_M_SIZE]: 30 },
     disableText: false,
   },
   {
@@ -486,7 +489,7 @@ const catalog = [
     styleId: "pearl-border-retro",
     styleName: "Pearl Border × Retro Decoration",
     priceRange: "CHF 85 – 268",
-    stylePrice: { retro: 40, medium: 67, large: 98 },
+    stylePrice: { retro: 40, medium: 67, large: 98, [RECTANGLE_M_SIZE]: 140 },
     disableText: false,
   },
   {
@@ -509,7 +512,7 @@ const catalog = [
     styleId: "roses-please",
     styleName: "Roses Please",
     priceRange: "CHF 46 – 190",
-    stylePrice: { bento: 3, retro: 8, medium: 15, large: 20 },
+    stylePrice: { bento: 3, retro: 8, medium: 15, large: 20, [RECTANGLE_M_SIZE]: 35 },
     disableText: false,
   },
   {
@@ -531,7 +534,7 @@ const catalog = [
     styleId: "printed-picture",
     styleName: "Printed Picture",
     priceRange: "CHF 55 – 185",
-    stylePrice: { bento: 15, retro: 15, medium: 15, large: 15 },
+    stylePrice: { bento: 15, retro: 15, medium: 15, large: 15, [RECTANGLE_M_SIZE]: 15 },
     disableText: true,
   },
   {
@@ -543,7 +546,7 @@ const catalog = [
     styleId: "shag-cake",
     styleName: "Shag Cake",
     priceRange: "CHF 57 – 200",
-    stylePrice: { retro: 12, medium: 20, large: 30 },
+    stylePrice: { retro: 12, medium: 20, large: 30, [RECTANGLE_M_SIZE]: 45 },
     disableText: false,
   },
   {
@@ -556,7 +559,7 @@ const catalog = [
     styleId: "gems",
     styleName: "Gems",
     priceRange: "CHF 45 – 195",
-    stylePrice: { bento: 5, retro: 8, medium: 15, large: 25 },
+    stylePrice: { bento: 5, retro: 8, medium: 15, large: 25, [RECTANGLE_M_SIZE]: 35 },
     disableText: false,
   },
   {
@@ -567,7 +570,7 @@ const catalog = [
     styleId: "rainbow-cake",
     styleName: "Rainbow Cake",
     priceRange: "CHF 60 – 200",
-    stylePrice: { retro: 15, medium: 20, large: 30 },
+    stylePrice: { retro: 15, medium: 20, large: 30, [RECTANGLE_M_SIZE]: 40 },
     disableText: false,
   },
   {
@@ -579,7 +582,7 @@ const catalog = [
     styleId: "custom-drawing",
     styleName: "Custom Drawing",
     priceRange: "CHF 48 – 185",
-    stylePrice: { bento: 8, retro: 10, medium: 10, large: 15 },
+    stylePrice: { bento: 8, retro: 10, medium: 10, large: 15, [RECTANGLE_M_SIZE]: 20 },
     disableText: false,
   },
   {
@@ -621,7 +624,7 @@ const catalog = [
     styleId: "golden-cake",
     styleName: "Golden Cake",
     priceRange: "CHF 60 – 210",
-    stylePrice: { retro: 15, medium: 25, large: 40 },
+    stylePrice: { retro: 15, medium: 25, large: 40, [RECTANGLE_M_SIZE]: 50 },
     disableText: false,
   },
   {
@@ -642,7 +645,7 @@ const catalog = [
     styleId: "retro-ribbons-glitter",
     styleName: "Retro × Glitter in the Air",
     priceRange: "CHF 66 – 215",
-    stylePrice: { retro: 21, medium: 33, large: 45 },
+    stylePrice: { retro: 21, medium: 33, large: 45, [RECTANGLE_M_SIZE]: 55 },
     disableText: true,
   },
   {
@@ -653,7 +656,7 @@ const catalog = [
     image: rectangleSignature,
     styleId: "rectangle-signature",
     styleName: "Signature Rectangle Cake",
-    stylePrice: { rectangle: 30 },
+    stylePrice: { rectangle: 30, [RECTANGLE_M_SIZE]: 30 },
     disableText: false,
   },
   {
@@ -664,7 +667,7 @@ const catalog = [
     image: rectangleRaspberries,
     styleId: "rectangle-raspberries",
     styleName: "Raspberries Rectangle Cake",
-    stylePrice: { rectangle: 60 },
+    stylePrice: { rectangle: 60, [RECTANGLE_M_SIZE]: 60 },
     disableText: false,
   },
   {
@@ -675,7 +678,7 @@ const catalog = [
     image: rectangleFlowers,
     styleId: "rectangle-flowers",
     styleName: "Flowers Rectangle Cake",
-    stylePrice: { rectangle: 45 },
+    stylePrice: { rectangle: 45, [RECTANGLE_M_SIZE]: 45 },
     disableText: false,
   },
   {
@@ -687,7 +690,7 @@ const catalog = [
     styleId: "butterfly-garden",
     styleName: "Butterfly Garden",
     priceRange: "CHF 55 – 190",
-    stylePrice: { retro: 10, medium: 15, large: 20 },
+    stylePrice: { retro: 10, medium: 15, large: 20, [RECTANGLE_M_SIZE]: 30 },
     disableText: false,
   },
   {
@@ -709,7 +712,7 @@ const catalog = [
     styleId: "gender-reveal",
     styleName: "Gender Reveal",
     priceRange: "CHF 45 – 185",
-    stylePrice: { bento: 5, retro: 7, medium: 10, large: 15 },
+    stylePrice: { bento: 5, retro: 7, medium: 10, large: 15, [RECTANGLE_M_SIZE]: 15 },
     disableText: false,
   },
   {
@@ -961,7 +964,7 @@ const SMALL_BOX_IDS = ["bento", "retro"];
 const SMALL_SIZE_VALUE = "small";
 
 const sizeNameFr: Record<string, string> = {
-  bento: "Bento Box", retro: "Retro Box", medium: "Moyen", large: "Large", rectangle: "Rectangle",
+  bento: "Bento Box", retro: "Retro Box", medium: "Moyen", large: "Large", [RECTANGLE_M_SIZE]: "Rectangle M · 40 parts", rectangle: "Rectangle L · 60 parts",
 };
 
 /* Courte explication affichee sous chaque boite */
@@ -1286,6 +1289,32 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     setSheetOpen(true);
   };
 
+  // Changement de taille : retire tout ce qui n'existe pas dans la nouvelle
+  // taille — forme (et son supplément), extras, doré — pour que le total
+  // affiché soit celui que le serveur recalcule. Un parfum indisponible
+  // (ex. sans gluten en Rectangle M) est vidé : la cliente en choisit un autre.
+  const changeSize = (size: string) => {
+    setSelections((prev) => {
+      const shapeOk = shapes.some((sh) => sh.id === prev.shape && size in sh.extraPrice) && !isRectangleSize(size);
+      const flavourOk = flavors.some((f) => f.id === prev.flavor && size in f.extraPrice);
+      const extras = prev.extras.filter((id) => {
+        const extra = catalogExtras.find((e) => e.id === id);
+        return !!extra && size in extra.price;
+      });
+      const dropGoldText = prev.textColor === GOLD_COLOUR.id && !goldAvailableFor(GOLD_TEXT_EXTRA, size);
+      const dropGoldHearts = selectedCake?.styleId === HEART_BOMB_STYLE && !goldAvailableFor(GOLD_HEARTS_EXTRA, size);
+      return {
+        ...prev,
+        size,
+        shape: shapeOk ? prev.shape : "round",
+        flavor: flavourOk ? prev.flavor : "",
+        extras,
+        textColor: dropGoldText ? "" : prev.textColor,
+        decorationColors: dropGoldHearts ? prev.decorationColors.filter((c) => c !== GOLD_COLOUR.id) : prev.decorationColors,
+      };
+    });
+  };
+
   // Candle helpers
   const handleCandleQuantityChange = (candleId: string, delta: number) =>
     setSelections((prev) => ({ ...prev, candles: changeSimpleCandleQty(prev.candles, candleId, delta) }));
@@ -1312,8 +1341,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   // on top of, never instead of, the per-design exclusion/allow-list: an
   // extra with no "rectangle" key in catalogExtras[].price is unavailable
   // for that size regardless of what the design itself would otherwise permit.
-  const rectangleIncompatibleExtras = selections.size === "rectangle"
-    ? catalogExtras.filter((e) => !("rectangle" in e.price)).map((e) => e.id)
+  // Rectangle M : aucun extra n'a de tarif "rectangle-40" → tous masqués.
+  const rectangleIncompatibleExtras = isRectangleSize(selections.size)
+    ? catalogExtras.filter((e) => !(selections.size in e.price)).map((e) => e.id)
     : [];
   const excludedExtras = colorCfg.hideExtras || (allowedExtras && allowedExtras.length === 0)
     ? catalogExtras.map((e) => e.id)
@@ -1553,6 +1583,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return;
     }
 
+    // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
+    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice)) {
+      toast({ title: t("Flavour required", "Parfum requis"), description: t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."), variant: "destructive" });
+      return;
+    }
+
     if (cfg.showBase && !selections.baseColor) {
       toast({ title: t("Base colour required", "Couleur de base requise"), description: t("Please select a base colour for your cake.", "Veuillez sélectionner une couleur de base pour votre gâteau."), variant: "destructive" });
       return;
@@ -1698,7 +1734,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
     const added = addItem({
       id: "",
-      product: selections.size === "rectangle" ? "rectangle_cake" : "bento_cake",
+      product: isRectangleSize(selections.size) ? "rectangle_cake" : "bento_cake",
       orderDate: selections.orderDate ? format(selections.orderDate, "yyyy-MM-dd") : "",
       orderTime: "",
       size: selections.size,
@@ -1989,9 +2025,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         value={isSmall ? SMALL_SIZE_VALUE : selections.size}
                         onValueChange={(value) => {
                           if (value === SMALL_SIZE_VALUE) {
-                            if (!isSmall) setSelections({ ...selections, size: smallBoxes[0].id });
+                            if (!isSmall) changeSize(smallBoxes[0].id);
                           } else {
-                            setSelections({ ...selections, size: value });
+                            changeSize(value);
                           }
                         }}
                       >
@@ -2021,6 +2057,13 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         </SelectContent>
                       </Select>
 
+                      {/* Rectangle M / L : parts (et dimensions du M) rappelées une fois la taille choisie. */}
+                      {isRectangleSize(selections.size) && sizeInfo[selections.size] && (
+                        <p className="text-xs text-primary/80 mt-1" data-testid="rectangle-size-details">
+                          {t(sizeInfo[selections.size].en, sizeInfo[selections.size].fr)}
+                        </p>
+                      )}
+
                       {/* Box choice — only for Small, and only when the design
                           comes in both boxes; otherwise just name the box. */}
                       {isSmall && smallBoxes.length > 1 && (
@@ -2030,7 +2073,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                           </label>
                           <Select
                             value={selections.size}
-                            onValueChange={(value) => setSelections({ ...selections, size: value })}
+                            onValueChange={(value) => changeSize(value)}
                           >
                             <SelectTrigger>
                               <SelectValue />
@@ -2085,7 +2128,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
               </div>
 
               {/* Shape Selection */}
-              {!["rectangle-signature","rectangle-raspberries","rectangle-flowers"].includes(selectedCake?.styleId ?? "") && shapes.filter(s => selections.size in s.extraPrice).length > 0 && <div className="space-y-2">
+              {!["rectangle-signature","rectangle-raspberries","rectangle-flowers"].includes(selectedCake?.styleId ?? "") && !isRectangleSize(selections.size) && shapes.filter(s => selections.size in s.extraPrice).length > 0 && <div className="space-y-2">
                 <label className="text-[14px] font-semibold text-foreground flex items-center gap-1">
                   {t("Shape", "Forme")} <span className="text-destructive">*</span>
                   <Tooltip>
@@ -2161,6 +2204,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         { label: t("Premium", "Premium"), items: premiumFlavors },
                         { label: t("Deluxe", "Deluxe"), items: deluxeFlavors },
                       ];
+                  // Rectangle M : seulement les parfums qui ont un tarif dans cette taille (pas de sans gluten).
+                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice);
+                  const sizeGroups = groups.map((g) => ({ ...g, items: forSize(g.items) })).filter((g) => g.items.length > 0);
+                  const glutenFreeOffered = forSize([...glutenFreeStandardFlavors, ...glutenFreePremiumFlavors, ...glutenFreeDeluxeFlavors]).length > 0;
                   return (
                     <>
                     <Select
@@ -2171,7 +2218,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         <SelectValue placeholder={t("Select flavour", "Choisir un parfum")} />
                       </SelectTrigger>
                       <SelectContent nativeScroll className="w-[min(90vw,420px)]">
-                        {groups.map((group) => (
+                        {sizeGroups.map((group) => (
                           <SelectGroup key={group.label}>
                             <SelectLabel>{group.label}</SelectLabel>
                             {group.items.map(renderFlavorOption)}
@@ -2179,10 +2226,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         ))}
                       </SelectContent>
                     </Select>
-                    <GlutenFreeToggle
+                    {glutenFreeOffered && <GlutenFreeToggle
                       value={glutenFree}
                       onChange={(gf) => setSelections({ ...selections, flavor: gf ? GF_STANDARD_FLAVOR_IDS[0] : STANDARD_FLAVOR_IDS[0] })}
-                    />
+                    />}
                     </>
                   );
                 })()}
@@ -2370,7 +2417,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                           </SelectItem>
                         ))}
                         {/* Option Gold (01.12.2026) : cœurs dorés du Heart Bomb, supplément selon la taille. */}
-                        {selectedCake.styleId === HEART_BOMB_STYLE && (
+                        {selectedCake.styleId === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, selections.size) && (
                           <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="heart-colour-gold">
                             <span className="flex items-center gap-2.5">
                               <span className="w-4 h-4 rounded-full flex-shrink-0 border border-transparent" style={{ background: "linear-gradient(135deg,#F7E7A1,#D4AF37,#A67C00)" }} />
@@ -2556,7 +2603,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             </span>
                           </SelectItem>
                         ))}
-                        {/* Option Gold (01.12.2026) : supplément selon la taille. */}
+                        {/* Option Gold (01.12.2026) : supplément selon la taille (pas en Rectangle M, tarif non validé). */}
+                        {goldAvailableFor(GOLD_TEXT_EXTRA, selections.size) && (
                         <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="text-colour-gold">
                           <span className="flex items-center gap-2.5">
                             <span className="w-4 h-4 rounded-full flex-shrink-0 border border-transparent" style={{ background: "linear-gradient(135deg,#F7E7A1,#D4AF37,#A67C00)" }} />
@@ -2564,6 +2612,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             <span className="text-primary font-medium">{goldPriceTag(GOLD_TEXT_EXTRA)}</span>
                           </span>
                         </SelectItem>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>

@@ -1,3 +1,4 @@
+import { CAKE_DESIGN_NAMES, RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "./email-darkmode.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
 
@@ -74,10 +75,10 @@ const PRODUCT_LABELS: Record<string, { en: string; fr: string }> = {
   workshop: { en: "Workshop", fr: "Atelier" },
 };
 const SIZE_LABELS_FR: Record<string, string> = {
-  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "kit-bento": "Kit Bento", buche: "Bûche",
+  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "rectangle-40": RECTANGLE_M_LABEL_FR, "kit-bento": "Kit Bento", buche: "Bûche",
 };
 const SIZE_LABELS_EN: Record<string, string> = {
-  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "kit-bento": "DIY Kit", buche: "Log",
+  bento: "Bento", retro: "Retro Box", medium: "Medium", large: "Large", rectangle: "Rectangle", "rectangle-40": RECTANGLE_M_LABEL_EN, "kit-bento": "DIY Kit", buche: "Log",
 };
 const SHAPE_LABELS_FR: Record<string, string> = { round: "Rond", heart: "Cœur" };
 const SHAPE_LABELS_EN: Record<string, string> = { round: "Round", heart: "Heart" };
@@ -100,7 +101,7 @@ export function shapeLabel(shapeId: string, lang: "en" | "fr"): string {
   return table[shapeId] || prettifyId(shapeId);
 }
 export function designLabel(designId: string): string {
-  return CHRISTMAS_DESIGN_NAMES[designId] ?? prettifyId(designId);
+  return CHRISTMAS_DESIGN_NAMES[designId] ?? CAKE_DESIGN_NAMES[designId] ?? prettifyId(designId);
 }
 // Dot Cakes/DIY Kit/Printing/Candles: "design" is a fixed internal id,
 // never a real customer choice — showing it would just repeat the product
@@ -127,7 +128,7 @@ export function physicalItemDescription(item: any, lang: "en" | "fr"): string {
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
   const flavourPart = item.flavors?.length ? ` — ${flavorsLabel(item.flavors)}` : "";
-  return `${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 
 export function customerName(order: any): string {

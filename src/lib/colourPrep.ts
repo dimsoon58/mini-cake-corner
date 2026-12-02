@@ -49,7 +49,7 @@ export type ColourPrep = {
 };
 
 // Cuillères (à soupe) de crème colorée par gâteau, selon la taille.
-export const CREAM_SPOONS: Record<string, number> = { bento: 1, retro: 1.5, medium: 2, large: 3, rectangle: 3 };
+export const CREAM_SPOONS: Record<string, number> = { bento: 1, retro: 1.5, medium: 2, large: 3, rectangle: 3, "rectangle-40": 2.5 };
 // « 4,5 cuill. » (fr) / « 4.5 tbsp » (en) ; jamais plus d'une décimale.
 export const formatSpoons = (n: number, lang: "en" | "fr") => {
   const v = Math.round(n * 10) / 10;

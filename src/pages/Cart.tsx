@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
+import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
+import { isRectangleSize } from "@/lib/rectangleM";
 // @ts-ignore
 import "@fontsource/dancing-script";
 import { Link } from "react-router-dom";
@@ -42,6 +43,7 @@ import {
   allFlavors,
   flavorCategories,
   isOrderableFlavor,
+  flavorAvailableForSize,
   styles,
   extras,
   candles as customisationCandles,
@@ -336,7 +338,23 @@ const Cart = () => {
 
   const handleSizeChange = (itemId: string, sizeId: string) => {
     const sizeObj = sizes.find(s => s.id === sizeId);
-    recalcAndUpdate(itemId, { size: sizeId, sizeName: sizeObj?.name || "" });
+    const item = items.find(i => i.id === itemId);
+    const updates: Record<string, unknown> = { size: sizeId, sizeName: sizeObj?.name || "" };
+    // Rectangle M (02.12.2026) : forme imposée (supplément cœur retiré) et
+    // extras sans tarif dans la nouvelle taille retirés, comme sur la fiche.
+    if (item && (item.product === "bento_cake" || item.product === "rectangle_cake")) {
+      const shapeObj = shapes.find(s => s.id === item.shape);
+      if (isRectangleSize(sizeId) || !shapeObj || !(sizeId in shapeObj.extraPrice)) {
+        updates.shape = "round";
+        updates.shapeName = shapes.find(s => s.id === "round")?.name || "Round";
+      }
+      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
+      if (kept.length !== (item.extras || []).length) {
+        updates.extras = kept;
+        updates.extrasNames = kept.map((id: string) => extras.find(e => e.id === id)?.name || "");
+      }
+    }
+    recalcAndUpdate(itemId, updates);
   };
 
   const handleFlavorChange = (itemId: string, flavorId: string) => {
@@ -1284,7 +1302,16 @@ const CartItemEditor = ({
   const showText = item.style !== "printed-picture";
   // null = this design takes no extras (catalogue rule) — section hidden.
   const excludedExtras = getCartExcludedExtras(item.style || "");
-  const availableSizeIds = getAvailableSizesForStyle(item.style);
+  // Même famille de produit (Bento ↔ Bento, Rectangle M ↔ L), et seulement
+  // les tailles où le parfum et le doré choisis existent (Rectangle M : ni
+  // sans gluten, ni doré) — le panier ne construit jamais ce que le serveur refuse.
+  const itemGold = goldExtrasFor({ style: item.style, textColor: item.textColor, cakeText: item.cakeText, decorationColor: item.decorationColor });
+  const availableSizeIds = getAvailableSizesForStyle(item.style).filter((id) =>
+    id === item.size || (
+      isRectangleSize(id) === (item.product === "rectangle_cake")
+      && flavorAvailableForSize(item.flavor, id)
+      && itemGold.every((g) => goldAvailableFor(g, id))
+    ));
   const commentFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleCommentImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1352,7 +1379,7 @@ const CartItemEditor = ({
       {/* Flavor with images */}
       <EditSection label={t("Flavor", "Parfum")} tooltip={t("Please select the flavour of your cake.", "Veuillez sélectionner le parfum de votre gâteau.")} required>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {flavorCategories.map(cat => cat.flavors.filter(f => isOrderableFlavor(f.id) || f.id === item.flavor).map(flavor => (
+          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size)) || f.id === item.flavor).map(flavor => (
             <button
               key={flavor.id}
               onClick={() => onFlavorChange(flavor.id)}
@@ -1391,7 +1418,7 @@ const CartItemEditor = ({
       {/* Decoration Colour */}
       {showDecoColor && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
-          <ColorPicker colors={item.style === HEART_BOMB_STYLE ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          <ColorPicker colors={item.style === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, item.size) ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
           {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (
             <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_HEARTS_EXTRA, item.size)} CHF</span></p>
           )}
@@ -1455,7 +1482,7 @@ const CartItemEditor = ({
           {item.cakeText && (
             <div className="mt-2">
               <p className="text-xs font-medium text-muted-foreground mb-1">{t("Text Colour", "Couleur du texte")}</p>
-              <ColorPicker colors={textColors} selected={item.textColor} onSelect={onTextColorChange} />
+              <ColorPicker colors={goldAvailableFor(GOLD_TEXT_EXTRA, item.size) ? textColors : baseColors} selected={item.textColor} onSelect={onTextColorChange} />
               {goldExtraPrice(GOLD_TEXT_EXTRA, item.size) > 0 && (
                 <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_TEXT_EXTRA, item.size)} CHF</span></p>
               )}

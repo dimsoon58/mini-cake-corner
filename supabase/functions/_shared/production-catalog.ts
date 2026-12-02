@@ -15,7 +15,7 @@ export type SpongeBase =
 
 export type ProductionCategory =
   | "bento_round" | "bento_heart" | "medium_round" | "medium_heart"
-  | "large_round" | "large_heart" | "rectangle" | "dot_cake";
+  | "large_round" | "large_heart" | "rectangle" | "rectangle_m" | "dot_cake";
 
 export type Ingredient =
   | "raspberry" | "ganache" | "salted_caramel" | "lemon" | "coffee"
@@ -27,7 +27,7 @@ export const SPONGE_BASES: SpongeBase[] = [
 
 export const PRODUCTION_CATEGORIES: ProductionCategory[] = [
   "bento_round", "bento_heart", "medium_round", "medium_heart",
-  "large_round", "large_heart", "rectangle", "dot_cake",
+  "large_round", "large_heart", "rectangle", "rectangle_m", "dot_cake",
 ];
 
 export interface FlavourDef {
@@ -129,7 +129,8 @@ export function productionCategory(
     case "christmas_log": // roulé, pas une génoise en boîte : hors stock et hors comptage des boîtes
       return "skip";
     case "rectangle_cake":
-      return "rectangle";
+      // Rectangle M (02.12.2026) : génoise 25 × 30 cm, comptée à part du L.
+      return size === "rectangle-40" ? "rectangle_m" : "rectangle";
     case "dot_cakes":
       return "dot_cake";
     case "workshop":
@@ -138,6 +139,7 @@ export function productionCategory(
       return round ? "bento_round" : heart ? "bento_heart" : null;
     case "bento_cake":
       if (size === "rectangle") return "rectangle";
+      if (size === "rectangle-40") return "rectangle_m";
       if (size === "bento" || size === "retro") return round ? "bento_round" : heart ? "bento_heart" : null;
       if (size === "medium") return round ? "medium_round" : heart ? "medium_heart" : null;
       if (size === "large") return round ? "large_round" : heart ? "large_heart" : null;

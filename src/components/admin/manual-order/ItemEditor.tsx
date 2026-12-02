@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
+import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
+import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
@@ -165,6 +166,10 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
       flavors: item.flavors.filter((f) => okFlavours.includes(f)),
       design: item.design && okDesigns.includes(item.design) ? item.design : okDesigns[0] ?? null,
       extras: item.extras.filter((e) => okExtras.includes(e)),
+      // Rectangle M : pas de doré (tarif non validé) → couleur dorée retirée.
+      ...(item.text_color === GOLD_COLOUR.id && !goldAvailableFor(GOLD_TEXT_EXTRA, s) ? { text_color: "" } : {}),
+      ...(!goldAvailableFor(GOLD_HEARTS_EXTRA, s) && parseColours(item.decoration_color).includes(GOLD_COLOUR.id)
+        ? { decoration_color: joinColours(parseColours(item.decoration_color).filter((c) => c !== GOLD_COLOUR.id)) } : {}),
     });
   };
 
@@ -260,7 +265,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     return (
       <div className="flex flex-wrap gap-1.5">
         {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
-        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
+        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
           const on = picked.includes(c.id);
           return (
             <button
@@ -309,7 +314,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     <select id={id} value={value} onChange={(e) => onPick(e.target.value)} className={field}>
       <option value="">{t("—", "—")}</option>
       {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      {gold && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
+      {gold && goldAvailableFor(gold, size) && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
     </select>
   );
 
@@ -392,7 +397,17 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
           <div>
             <label className={label}>{t("Size", "Taille")}</label>
             <select value={size} onChange={(e) => changeCakeSize(e.target.value)} className={field}>
-              {catalog.cake.sizes.filter((s) => s.id !== "rectangle").map((s) => <option key={s.id} value={s.id}>{labelSize(s.id, l)}</option>)}
+              {catalog.cake.sizes.filter((s) => !isRectangleSize(s.id)).map((s) => <option key={s.id} value={s.id}>{labelSize(s.id, l)}</option>)}
+            </select>
+          </div>
+        )}
+        {item.product === "rectangle_cake" && (
+          <div>
+            <label className={label}>{t("Size", "Taille")}</label>
+            <select value={size} onChange={(e) => changeCakeSize(e.target.value)} className={field} data-testid="rectangle-size">
+              {[RECTANGLE_M_SIZE, RECTANGLE_L_SIZE].filter((id) => catalog.cake.sizes.some((s) => s.id === id)).map((id) => (
+                <option key={id} value={id}>{id === RECTANGLE_M_SIZE ? t("Rectangle M · 40 servings", "Rectangle M · 40 parts") : t("Rectangle L · 60 servings", "Rectangle L · 60 parts")}</option>
+              ))}
             </select>
           </div>
         )}

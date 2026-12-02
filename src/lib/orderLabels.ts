@@ -6,6 +6,7 @@
 // catalogues already used at checkout (sizes/shapes/styles from
 // @/data/customization) — no new data source, no raw id ever shown to
 // either audience when a real catalogue name exists for it.
+import { isRectangleSize } from "@/lib/rectangleM";
 import { sizes, shapes, styles, baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { christmasDesignName } from "@/data/christmas";
 import { colourFr } from "@/data/catalogLabelsFr";
@@ -58,6 +59,7 @@ const SIZE_LABELS_FR: Record<string, string> = {
   medium: "Medium",
   large: "Large",
   rectangle: "Rectangle",
+  "rectangle-40": "Rectangle M · 40 parts",
   "kit-bento": "Kit Bento",
   buche: "Bûche",
 };
@@ -81,7 +83,7 @@ export function sizeLabel(sizeId: string, lang: "en" | "fr" = "en"): string {
 export function shapeLabel(shapeId: string, lang: "en" | "fr" = "en", size?: string | null): string {
   // Un gâteau rectangle est enregistré avec la forme technique « round »
   // (prix 0, comme sur le site) : on affiche toujours « Rectangle ».
-  if (size === "rectangle") return "Rectangle";
+  if (isRectangleSize(size)) return "Rectangle";
   if (lang === "fr" && SHAPE_LABELS_FR[shapeId]) return SHAPE_LABELS_FR[shapeId];
   return shapes.find((s) => s.id === shapeId)?.name || prettifyId(shapeId);
 }
