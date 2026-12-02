@@ -1,3 +1,4 @@
+import { RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { allFlavors, baseColors, candles as catalogCandles, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { FAMILY_CANDLE_COLORS } from "@/components/ColorFamilyCandleCard";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
@@ -271,12 +272,14 @@ function productLine(item: LabelSourceItem): string {
   const product = item.product ? (PRODUCT_LABELS[item.product]?.fr ?? item.product) : "";
   const size = item.size ? sizeLabel(item.size, "fr") : "";
   // Rectangle : « Gâteau Rectangle » suffit, pas de forme en plus.
-  const shape = item.shape && item.size !== "rectangle" ? shapeLabel(item.shape, "fr") : "";
+  const shape = item.shape && !isRectangleSize(item.size) ? shapeLabel(item.shape, "fr") : "";
   const low = (s: string) => s.toLowerCase();
   let head: string[];
   // « Dot Cakes 12 pièces » contient déjà le produit ; « Bento Kit » / « Bento
   // Kit », « Gâteau Rectangle » / « Rectangle » se répètent : un seul libellé.
   if (product && size && low(size).includes(low(product))) head = [size];
+  // « Rectangle M · 40 parts » se suffit (distinct du « Gâteau Rectangle » L).
+  else if (item.product === "rectangle_cake" && item.size === RECTANGLE_M_SIZE) head = [size];
   else if (product && size && (low(product) === low(size) || item.product === "rectangle_cake" && item.size === "rectangle")) head = [product];
   else head = [product, size];
   return [...head, shape].filter(Boolean).join(" · ");

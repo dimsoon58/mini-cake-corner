@@ -22,7 +22,7 @@ import type { Profile } from "@/context/AuthContext";
 // Catalog.tsx today).
 export const WELCOME_VOUCHER_BASE: Record<string, Record<string, number>> = {
   bento_cake: { bento: 40, retro: 40, medium: 85, large: 160 },
-  rectangle_cake: { rectangle: 450 },
+  rectangle_cake: { rectangle: 450, "rectangle-40": 350 },
   diy_kit: { "kit-bento": 40 },
   edible_printing: { printing: 15 },
   dot_cakes: {

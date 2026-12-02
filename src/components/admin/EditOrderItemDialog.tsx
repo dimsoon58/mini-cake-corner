@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { extractFunctionErrorMessage } from "@/lib/functionErrors";
-import { flavorCategories } from "@/data/customization";
+import { flavorCategories, flavorAvailableForSize } from "@/data/customization";
 import { CHRISTMAS_CAKES, CLASSIC_CAKE_FLAVOURS, LOG_FLAVOURS } from "@/data/christmas";
 import { COLOURS, RIBBON_COLOURS, BUTTERFLY_COLOURS } from "@/lib/manualOrders";
 import { splitComment } from "@/lib/orderLabels";
@@ -33,7 +33,7 @@ function parseTokens(raw: string | null | undefined): string[] {
 }
 
 // Goûts proposés selon le produit (le serveur refuse tout autre goût).
-function flavourOptions(item: { product: string; design: string | null }): Flavour[] | null {
+function flavourOptions(item: { product: string; design: string | null; size?: string | null }): Flavour[] | null {
   if (item.product === "christmas_log") return LOG_FLAVOURS.map((f) => ({ id: f.id, name: f.nameFr }));
   if (item.product === "bento_cake" && CHRISTMAS_CAKES.some((c) => c.id === item.design)) {
     return [
@@ -42,7 +42,7 @@ function flavourOptions(item: { product: string; design: string | null }): Flavo
     ];
   }
   if (item.product === "bento_cake" || item.product === "rectangle_cake") {
-    return flavorCategories.flatMap((c) => c.flavors).filter((f) => !f.id.startsWith("pistachio")).map((f) => ({ id: f.id, name: f.name }));
+    return flavorCategories.flatMap((c) => c.flavors).filter((f) => !f.id.startsWith("pistachio") && flavorAvailableForSize(f.id, String(item.size ?? ""))).map((f) => ({ id: f.id, name: f.name }));
   }
   return null;
 }

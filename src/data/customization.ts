@@ -1,4 +1,5 @@
 // Shared customisation data used by Customise page, Cart, and Checkout
+import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_FLAVOR_PRICES, RECTANGLE_M_SIZE } from "@/lib/rectangleM";
 import type { CandleSelection } from "@/context/CartContext";
 import { NUMBER_CANDLE_ID, priceCandleSelection } from "@/lib/candleCartHelpers";
 
@@ -124,11 +125,13 @@ export const sizes = [
   { id: "retro", name: "Retro Box", description: "Perfect for up to 4 people", price: 40, image: boxRetro },
   { id: "medium", name: "Medium", description: "Great for up to 8 people", price: 85, image: boxMedium },
   { id: "large", name: "Large", description: "Ideal for up to 16 people", price: 165, image: boxLarge },
+  // The Rectangle Cake M (02.12.2026) — le L garde l'id et le nom "Rectangle" (commandes passées inchangées).
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", description: "Approx. 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangle },
   { id: "rectangle", name: "Rectangle", description: "Perfect for larger gatherings", price: 450, image: boxRectangle },
 ];
 
 export const shapes = [
-  { id: "round", name: "Round", extraPrice: { bento: 0, retro: 0, medium: 0, large: 0 } },
+  { id: "round", name: "Round", extraPrice: { bento: 0, retro: 0, medium: 0, large: 0, [RECTANGLE_M_SIZE]: 0 } },
   { id: "heart", name: "Heart", extraPrice: { bento: 3, retro: 3, medium: 5, large: 5 } },
 ];
 
@@ -198,33 +201,33 @@ export const HIDDEN_FLAVOR_IDS = ["pistachio-lovers", "pistachio-gf"];
 export const isOrderableFlavor = (id: string) => !HIDDEN_FLAVOR_IDS.includes(id);
 
 export const styles = [
-  { id: "normal-without-border", name: "Normal without border", price: { bento: 0, retro: 2, medium: 0, large: 0, rectangle: 0 } as Record<string, number>, image: styleNormalWithoutBorder, secondImage: styleNormalWithoutBorder2 },
-  { id: "normal-with-border", name: "Normal with border", price: { bento: 0, retro: 3, medium: 0, large: 0, rectangle: 0 } as Record<string, number>, image: styleNormalWithBorder },
-  { id: "heart-bomb", name: "Heart Bomb", price: { bento: 3, retro: 5, medium: 10, large: 15, rectangle: 20 } as Record<string, number>, image: designHeartBomb },
-  { id: "retro-vintage", name: "Retro / Vintage", price: { retro: 6, medium: 10, large: 15, rectangle: 30 } as Record<string, number>, image: designRetroCake },
+  { id: "normal-without-border", name: "Normal without border", price: { bento: 0, retro: 2, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } as Record<string, number>, image: styleNormalWithoutBorder, secondImage: styleNormalWithoutBorder2 },
+  { id: "normal-with-border", name: "Normal with border", price: { bento: 0, retro: 3, medium: 0, large: 0, rectangle: 0, [RECTANGLE_M_SIZE]: 0 } as Record<string, number>, image: styleNormalWithBorder },
+  { id: "heart-bomb", name: "Heart Bomb", price: { bento: 3, retro: 5, medium: 10, large: 15, rectangle: 20, [RECTANGLE_M_SIZE]: 25 } as Record<string, number>, image: designHeartBomb },
+  { id: "retro-vintage", name: "Retro / Vintage", price: { retro: 6, medium: 10, large: 15, rectangle: 30, [RECTANGLE_M_SIZE]: 30 } as Record<string, number>, image: designRetroCake },
   { id: "glitter-cherries-retro", name: "Glitter Cherries × Retro", price: { retro: 13, medium: 20, large: 30, rectangle: 55 } as Record<string, number>, image: designGlitterCherries },
-  { id: "pearl-border-retro", name: "Pearl Border × Retro", price: { retro: 40, medium: 67, large: 98, rectangle: 225 } as Record<string, number>, image: designPearlBorders },
+  { id: "pearl-border-retro", name: "Pearl Border × Retro", price: { retro: 40, medium: 67, large: 98, rectangle: 225, [RECTANGLE_M_SIZE]: 140 } as Record<string, number>, image: designPearlBorders },
   { id: "retro-ribbons", name: "Retro × Ribbons", price: { retro: 11, medium: 18, large: 25, rectangle: 50 } as Record<string, number>, image: designRibbons },
-  { id: "roses-please", name: "Roses Please", price: { bento: 3, retro: 8, medium: 15, large: 20, rectangle: 40 } as Record<string, number>, image: designRosesPlease },
+  { id: "roses-please", name: "Roses Please", price: { bento: 3, retro: 8, medium: 15, large: 20, rectangle: 40, [RECTANGLE_M_SIZE]: 35 } as Record<string, number>, image: designRosesPlease },
   { id: "retro-glitter-cake", name: "Retro Glitter Cake", price: { retro: 11, medium: 20, large: 27, rectangle: 55 } as Record<string, number>, image: designRetroGlitter },
-  { id: "printed-picture", name: "Printed Picture", price: { bento: 15, retro: 15, medium: 15, large: 15 } as Record<string, number>, image: designPrintedPicture },
-  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designGemsWithoutBorder },
-  { id: "shag-cake", name: "Shag Cake", price: { retro: 12, medium: 20, large: 30, rectangle: 50 } as Record<string, number>, image: designShagCake, secondImage: designShagCake2 },
-  { id: "rainbow-cake", name: "Rainbow Cake", price: { retro: 15, medium: 20, large: 30, rectangle: 50 } as Record<string, number>, image: designRainbowCake },
-  { id: "custom-drawing", name: "Custom Drawing", price: { bento: 8, retro: 10, medium: 10, large: 15 } as Record<string, number>, image: designDrawing },
+  { id: "printed-picture", name: "Printed Picture", price: { bento: 15, retro: 15, medium: 15, large: 15, [RECTANGLE_M_SIZE]: 15 } as Record<string, number>, image: designPrintedPicture },
+  { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25, [RECTANGLE_M_SIZE]: 35 } as Record<string, number>, image: designGemsWithoutBorder },
+  { id: "shag-cake", name: "Shag Cake", price: { retro: 12, medium: 20, large: 30, rectangle: 50, [RECTANGLE_M_SIZE]: 45 } as Record<string, number>, image: designShagCake, secondImage: designShagCake2 },
+  { id: "rainbow-cake", name: "Rainbow Cake", price: { retro: 15, medium: 20, large: 30, rectangle: 50, [RECTANGLE_M_SIZE]: 40 } as Record<string, number>, image: designRainbowCake },
+  { id: "custom-drawing", name: "Custom Drawing", price: { bento: 8, retro: 10, medium: 10, large: 15, [RECTANGLE_M_SIZE]: 20 } as Record<string, number>, image: designDrawing },
   { id: "cherries-retro", name: "Cherries × Retro", price: { retro: 10, medium: 18, large: 27, rectangle: 50 } as Record<string, number>, image: designCherries },
   { id: "scattered-retro-pearls", name: "Scattered Retro Pearls", price: { retro: 10, medium: 16, large: 23, rectangle: 45 } as Record<string, number>, image: designScatteredPearls },
   { id: "gold-leaves-style", name: "Gold Leaves", price: { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 } as Record<string, number>, image: designGoldLeaves },
-  { id: "golden-cake", name: "Golden Cake", price: { retro: 15, medium: 25, large: 40, rectangle: 70 } as Record<string, number>, image: designGoldenCake },
+  { id: "golden-cake", name: "Golden Cake", price: { retro: 15, medium: 25, large: 40, rectangle: 70, [RECTANGLE_M_SIZE]: 50 } as Record<string, number>, image: designGoldenCake },
   { id: "pearl-number", name: "Pearl Number", price: { bento: 6, retro: 6, medium: 6, large: 6, rectangle: 10 } as Record<string, number>, image: designPearlNumber },
-  { id: "retro-ribbons-glitter", name: "Retro × Ribbons Glitter in the Air", price: { retro: 21, medium: 33, large: 45 } as Record<string, number>, image: designGlitterInAir },
-  { id: "butterfly-garden", name: "Butterfly Garden", price: { retro: 10, medium: 15, large: 20, rectangle: 35 } as Record<string, number>, image: designButterflyGarden },
+  { id: "retro-ribbons-glitter", name: "Retro × Ribbons Glitter in the Air", price: { retro: 21, medium: 33, large: 45, [RECTANGLE_M_SIZE]: 55 } as Record<string, number>, image: designGlitterInAir },
+  { id: "butterfly-garden", name: "Butterfly Garden", price: { retro: 10, medium: 15, large: 20, rectangle: 35, [RECTANGLE_M_SIZE]: 30 } as Record<string, number>, image: designButterflyGarden },
   { id: "glitter-base", name: "Glitter Base", price: { bento: 8, retro: 8, medium: 10, large: 12, rectangle: 25 } as Record<string, number>, image: designGlitterCake },
-  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 } as Record<string, number>, image: designGenderReveal },
+  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, [RECTANGLE_M_SIZE]: 15 } as Record<string, number>, image: designGenderReveal },
   { id: "sprinkles-with-border", name: "Sprinkles with Border", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 } as Record<string, number>, image: designSprinklesWithBorder },
-  { id: "rectangle-signature", name: "Signature Rectangle Cake", price: { rectangle: 30 } as Record<string, number>, image: rectangleSignature },
-  { id: "rectangle-raspberries", name: "Raspberries Rectangle Cake", price: { rectangle: 60 } as Record<string, number>, image: rectangleRaspberries },
-  { id: "rectangle-flowers", name: "Flowers Rectangle Cake", price: { rectangle: 45 } as Record<string, number>, image: rectangleFlowers },
+  { id: "rectangle-signature", name: "Signature Rectangle Cake", price: { rectangle: 30, [RECTANGLE_M_SIZE]: 30 } as Record<string, number>, image: rectangleSignature },
+  { id: "rectangle-raspberries", name: "Raspberries Rectangle Cake", price: { rectangle: 60, [RECTANGLE_M_SIZE]: 60 } as Record<string, number>, image: rectangleRaspberries },
+  { id: "rectangle-flowers", name: "Flowers Rectangle Cake", price: { rectangle: 45, [RECTANGLE_M_SIZE]: 45 } as Record<string, number>, image: rectangleFlowers },
 ];
 
 export const extraDescriptions: Record<string, string> = {
@@ -393,6 +396,8 @@ export const getFlavorCategoryExtra = (flavorId: string, sizeId: string): number
   // actually charges (computed entirely separately from this function).
   // Display-only — never affects the real charge.
   const normalizedSizeId = sizeId === "kit-bento" ? "bento" : sizeId;
+  // Rectangle M : tarif par parfum (pas par catégorie — les sans gluten n'y existent pas).
+  if (normalizedSizeId === RECTANGLE_M_SIZE) return RECTANGLE_M_FLAVOR_PRICES[flavorId] ?? 0;
   const category = flavorCategories.find(cat =>
     cat.flavors.some(f => f.id === flavorId)
   );
@@ -425,6 +430,10 @@ export const calculateCartItemTotal = (
   const candlesPrice = candleSelections.reduce((acc, entry) => acc + getCandleTotalPrice(entry.id, candleSelections), 0);
   return sizePrice + shapeExtra + flavorExtra + styleExtra + extrasPrice + candlesPrice;
 };
+
+/** Le parfum existe-t-il dans cette taille ? (Rectangle M : pas de sans gluten.) Autres tailles : inchangé. */
+export const flavorAvailableForSize = (flavorId: string, sizeId: string): boolean =>
+  sizeId === RECTANGLE_M_SIZE ? flavorId in RECTANGLE_M_FLAVOR_PRICES : true;
 
 // Helper to get available size IDs for a given style
 export const getAvailableSizesForStyle = (styleId: string): string[] => {

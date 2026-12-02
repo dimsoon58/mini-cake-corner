@@ -77,35 +77,37 @@ export function roundToCents(amount: number): number {
 // diverge on 3 rectangle designs — data/customization.ts has since been
 // corrected to match, and this table follows that corrected version.
 
-type SizeKey = "bento" | "retro" | "medium" | "large" | "rectangle";
+type SizeKey = "bento" | "retro" | "medium" | "large" | "rectangle" | "rectangle-40";
 type SizePriceMap = Partial<Record<SizeKey, number>>;
 
 export const CAKE_SIZES: Record<SizeKey, number> = {
   bento: 40, retro: 40, medium: 85, large: 165, rectangle: 450,
+  // The Rectangle Cake M (02.12.2026, Mel) : 40 parts, 25 × 30 cm. Le L reste "rectangle".
+  "rectangle-40": 350,
 };
 
 export const CAKE_SHAPES: Record<string, SizePriceMap> = {
-  round: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 },
+  round: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
   heart: { bento: 3, retro: 3, medium: 5, large: 5 },
 };
 
 export const CAKE_FLAVORS: Record<string, SizePriceMap> = {
   // Standard
-  vanilla: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 },
-  "red-velvet": { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 },
-  chocolate: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0 },
+  vanilla: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
+  "red-velvet": { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
+  chocolate: { bento: 0, retro: 0, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
   // Special
-  "chocolate-lovers": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 },
-  "dark-berrylicious": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 },
-  "white-berrylicious": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 },
-  "salted-caramel": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 },
-  "lemon-curd": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20 },
+  "chocolate-lovers": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, "rectangle-40": 15 },
+  "dark-berrylicious": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, "rectangle-40": 15 },
+  "white-berrylicious": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, "rectangle-40": 15 },
+  "salted-caramel": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, "rectangle-40": 15 },
+  "lemon-curd": { bento: 2, retro: 2, medium: 5, large: 10, rectangle: 20, "rectangle-40": 15 },
   // Deluxe
-  "chocolate-lover-berrylicious": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
-  tiramisu: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
-  praline: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
+  "chocolate-lover-berrylicious": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, "rectangle-40": 20 },
+  tiramisu: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, "rectangle-40": 20 },
+  praline: { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, "rectangle-40": 20 },
   "pistachio-lovers": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
-  "passion-fruit": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
+  "passion-fruit": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30, "rectangle-40": 20 },
   "vanilla-gf": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
   "red-velvet-gf": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
   "chocolate-gf": { bento: 4, retro: 4, medium: 10, large: 15, rectangle: 30 },
@@ -123,33 +125,33 @@ export const CAKE_FLAVORS: Record<string, SizePriceMap> = {
 };
 
 export const CAKE_DESIGNS: Record<string, SizePriceMap> = {
-  "normal-without-border": { bento: 0, retro: 2, medium: 0, large: 0, rectangle: 0 },
-  "normal-with-border": { bento: 0, retro: 3, medium: 0, large: 0, rectangle: 0 },
-  "heart-bomb": { bento: 3, retro: 5, medium: 10, large: 15, rectangle: 20 },
-  "retro-vintage": { retro: 6, medium: 10, large: 15, rectangle: 30 },
+  "normal-without-border": { bento: 0, retro: 2, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
+  "normal-with-border": { bento: 0, retro: 3, medium: 0, large: 0, rectangle: 0, "rectangle-40": 0 },
+  "heart-bomb": { bento: 3, retro: 5, medium: 10, large: 15, rectangle: 20, "rectangle-40": 25 },
+  "retro-vintage": { retro: 6, medium: 10, large: 15, rectangle: 30, "rectangle-40": 30 },
   "glitter-cherries-retro": { retro: 13, medium: 20, large: 30, rectangle: 55 },
-  "pearl-border-retro": { retro: 40, medium: 67, large: 98, rectangle: 225 },
+  "pearl-border-retro": { retro: 40, medium: 67, large: 98, rectangle: 225, "rectangle-40": 140 },
   "retro-ribbons": { retro: 11, medium: 18, large: 25, rectangle: 50 },
-  "roses-please": { bento: 3, retro: 8, medium: 15, large: 20, rectangle: 40 },
+  "roses-please": { bento: 3, retro: 8, medium: 15, large: 20, rectangle: 40, "rectangle-40": 35 },
   "retro-glitter-cake": { retro: 11, medium: 20, large: 27, rectangle: 55 },
-  "printed-picture": { bento: 15, retro: 15, medium: 15, large: 15 },
-  "shag-cake": { retro: 12, medium: 20, large: 30, rectangle: 50 },
-  "rainbow-cake": { retro: 15, medium: 20, large: 30, rectangle: 50 },
-  "custom-drawing": { bento: 8, retro: 10, medium: 10, large: 15 },
+  "printed-picture": { bento: 15, retro: 15, medium: 15, large: 15, "rectangle-40": 15 },
+  "shag-cake": { retro: 12, medium: 20, large: 30, rectangle: 50, "rectangle-40": 45 },
+  "rainbow-cake": { retro: 15, medium: 20, large: 30, rectangle: 50, "rectangle-40": 40 },
+  "custom-drawing": { bento: 8, retro: 10, medium: 10, large: 15, "rectangle-40": 20 },
   "cherries-retro": { retro: 10, medium: 18, large: 27, rectangle: 50 },
   "scattered-retro-pearls": { retro: 10, medium: 16, large: 23, rectangle: 45 },
   "gold-leaves-style": { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 },
-  "golden-cake": { retro: 15, medium: 25, large: 40, rectangle: 70 },
+  "golden-cake": { retro: 15, medium: 25, large: 40, rectangle: 70, "rectangle-40": 50 },
   "pearl-number": { bento: 6, retro: 6, medium: 6, large: 6, rectangle: 10 },
-  "retro-ribbons-glitter": { retro: 21, medium: 33, large: 45 },
-  "butterfly-garden": { retro: 10, medium: 15, large: 20, rectangle: 35 },
+  "retro-ribbons-glitter": { retro: 21, medium: 33, large: 45, "rectangle-40": 55 },
+  "butterfly-garden": { retro: 10, medium: 15, large: 20, rectangle: 35, "rectangle-40": 30 },
   "glitter-base": { bento: 8, retro: 8, medium: 10, large: 12, rectangle: 25 },
-  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 },
-  "gems": { bento: 5, retro: 8, medium: 15, large: 25 },
+  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 },
+  "gems": { bento: 5, retro: 8, medium: 15, large: 25, "rectangle-40": 35 },
   "sprinkles-with-border": { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 },
-  "rectangle-signature": { rectangle: 30 },
-  "rectangle-raspberries": { rectangle: 60 },
-  "rectangle-flowers": { rectangle: 45 },
+  "rectangle-signature": { rectangle: 30, "rectangle-40": 30 },
+  "rectangle-raspberries": { rectangle: 60, "rectangle-40": 60 },
+  "rectangle-flowers": { rectangle: 45, "rectangle-40": 45 },
 };
 
 // -- Inspirations gallery --------------------------------------------------
@@ -300,7 +302,7 @@ export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
   "glitter-in-the-air": { bento: 10, retro: 10, medium: 15, large: 20 },
   "pearl-border": { retro: 10, medium: 17, large: 25, rectangle: 60 },
   retro: { retro: 6, medium: 10, large: 15, rectangle: 30 },
-  ribbons: { retro: 5, medium: 8, large: 10, rectangle: 20 },
+  ribbons: { bento: 5, retro: 5, medium: 8, large: 10, rectangle: 20 },
   "pearl-number": { bento: 6, retro: 6, medium: 6, large: 6, rectangle: 10 },
   butterfly: { retro: 6, medium: 8, large: 10, rectangle: 20 },
   sprinkles: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 },
@@ -475,7 +477,7 @@ export const EDIBLE_PRINTING_PRICE = 15;
 // ── Per-product recompute ───────────────────────────────────────────────
 
 function priceCakeFamily(input: PricingInput, product: "bento_cake" | "rectangle_cake"): PricingResult {
-  const validSizes = product === "rectangle_cake" ? ["rectangle"] : ["bento", "retro", "medium", "large"];
+  const validSizes = product === "rectangle_cake" ? ["rectangle", "rectangle-40"] : ["bento", "retro", "medium", "large"];
   if (!input.size || !validSizes.includes(input.size)) return fail(`invalid size ${input.size} for ${product}`);
   const size = input.size as SizeKey;
 

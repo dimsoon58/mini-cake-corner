@@ -14,6 +14,7 @@
 // à contact@, rien en base, aucun paiement. Mel crée ensuite la commande
 // dans l'admin et envoie le lien de paiement (F41/F43).
 
+import { isRectangleSize } from "@/lib/rectangleM";
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { CalendarIcon, Minus, Plus } from "lucide-react";
@@ -40,7 +41,7 @@ const MAX_QUANTITY = 200;
 // Bento, Retro, Medium, Large — prix = taille + image imprimée (même
 // catalogue que le site, rien de recopié à la main).
 const GIFT_SIZES = sizes
-  .filter((s) => s.id !== "rectangle")
+  .filter((s) => !isRectangleSize(s.id))
   .map((s) => ({ ...s, unitPrice: s.price + getStylePrice("printed-picture", s.id) }));
 
 type Fulfillment = "pickup" | "delivery";
