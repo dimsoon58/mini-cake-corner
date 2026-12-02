@@ -1143,7 +1143,7 @@ const CakeCardImage = ({ images, name, index, onIndexChange, cardBg }: { images:
           key={i}
           src={src}
           alt={name}
-          className={`absolute inset-0 w-full h-full ${cardBg ? "object-contain" : "object-cover"} transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"}`}
+          className={`absolute transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"} ${cardBg ? "inset-[6%] w-[88%] h-[88%] object-contain" : "inset-0 w-full h-full object-cover"}`}
         />
       ))}
       {images.length > 1 && (
