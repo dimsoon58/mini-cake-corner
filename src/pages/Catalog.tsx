@@ -117,6 +117,7 @@ import designRosesPlease from "@/assets/design-roses-please-new.jpg";
 import rectangleCake from "@/assets/home-cat-rectangle.jpg";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
+import rectangleRaspberries2 from "@/assets/rectangle-raspberries-2.png";
 import rectangleFlowers from "@/assets/rectangle-flowers.jpg";
 import designRosesPlease2 from "@/assets/design-roses-please-2.jpg";
 import designRosesPlease3 from "@/assets/design-roses-please-3.jpg";
@@ -662,6 +663,7 @@ const catalog = [
     description: "A rectangle cake covered with fresh raspberries.",
     priceRange: "CHF 510",
     image: rectangleRaspberries,
+    images: [rectangleRaspberries, rectangleRaspberries2],
     styleId: "rectangle-raspberries",
     styleName: "Raspberries Rectangle Cake",
     stylePrice: { rectangle: 60 },
