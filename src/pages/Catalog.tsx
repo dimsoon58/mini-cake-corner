@@ -664,6 +664,7 @@ const catalog = [
     priceRange: "CHF 510",
     image: rectangleRaspberries,
     images: [rectangleRaspberries, rectangleRaspberries2],
+    cardBg: "#FFFFFF",
     styleId: "rectangle-raspberries",
     styleName: "Raspberries Rectangle Cake",
     stylePrice: { rectangle: 60 },
