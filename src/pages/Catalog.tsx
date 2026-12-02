@@ -315,31 +315,31 @@ const catalogExtras = [
 ];
 
 const ribbonColors = [
-  // Satin
+  // Satin — blanc/neutres → roses → rouges/violets → oranges/jaunes → verts → bleus → bruns → noir
+  { id: "white", name: "Blanc", color: "#FFFFFF", material: "satin" },
+  { id: "beige-creme", name: "Beige / crème", color: "#F7F0E2", material: "satin" },
   { id: "baby-pink", name: "Baby Pink", color: "#F4C2C2", material: "satin" },
   { id: "pink", name: "Pink", color: "#FFC0CB", material: "satin" },
-  { id: "orange", name: "Orange", color: "#FFA500", material: "satin" },
+  { id: "rose-fuchsia", name: "Rose fuchsia", color: "#D40064", material: "satin" },
+  { id: "violet-rose", name: "Violet rosé", color: "#AA3878", material: "satin" },
+  { id: "violet", name: "Violet", color: "#6B28A0", material: "satin" },
   { id: "rouge", name: "Rouge", color: "#CC0000", material: "satin" },
   { id: "wine-red", name: "Wine Red", color: "#5C1A2A", material: "satin" },
-  { id: "white", name: "Blanc", color: "#FFFFFF", material: "satin" },
-  { id: "sky-blue", name: "Sky Blue", color: "#87CEEB", material: "satin" },
-  { id: "midnight-blue", name: "Midnight Blue", color: "#191970", material: "satin" },
-  { id: "noir", name: "Noir", color: "#0A0A0A", material: "satin" },
-  { id: "brun", name: "Brun", color: "#4D2010", material: "satin" },
-  { id: "violet", name: "Violet", color: "#6B28A0", material: "satin" },
+  { id: "orange", name: "Orange", color: "#FFA500", material: "satin" },
   { id: "jaune", name: "Jaune", color: "#F5E000", material: "satin" },
   { id: "vert-clair", name: "Vert clair", color: "#90EE90", material: "satin" },
-  { id: "vert-sapin", name: "Vert sapin", color: "#17301E", material: "satin" },
-  { id: "rose-fuchsia", name: "Rose fuchsia", color: "#D40064", material: "satin" },
-  { id: "beige-creme", name: "Beige / crème", color: "#F7F0E2", material: "satin" },
   { id: "army-green", name: "Army green", color: "#7D8C30", material: "satin" },
-  { id: "violet-rose", name: "Violet rosé", color: "#AA3878", material: "satin" },
-  { id: "royal-blue", name: "Royal blue", color: "#2850A8", material: "satin" },
+  { id: "vert-sapin", name: "Vert sapin", color: "#17301E", material: "satin" },
+  { id: "sky-blue", name: "Sky Blue", color: "#87CEEB", material: "satin" },
   { id: "middle-blue", name: "Middle blue", color: "#3878C8", material: "satin" },
+  { id: "royal-blue", name: "Royal blue", color: "#2850A8", material: "satin" },
+  { id: "midnight-blue", name: "Midnight Blue", color: "#191970", material: "satin" },
   { id: "light-brown", name: "Light brown", color: "#B8956A", material: "satin" },
+  { id: "brun", name: "Brun", color: "#4D2010", material: "satin" },
+  { id: "noir", name: "Noir", color: "#0A0A0A", material: "satin" },
   // Velours
-  { id: "noir-velours", name: "Noir", color: "#0A0A0A", material: "velours" },
   { id: "bordeaux-velours", name: "Bordeaux", color: "#800020", material: "velours" },
+  { id: "noir-velours", name: "Noir", color: "#0A0A0A", material: "velours" },
   { id: "vert-sapin-velours", name: "Vert sapin", color: "#17301E", material: "velours" },
 ];
 
