@@ -117,6 +117,7 @@ import designRosesPlease from "@/assets/design-roses-please-new.jpg";
 import rectangleCake from "@/assets/home-cat-rectangle.jpg";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
+import rectangleRaspberries2 from "@/assets/rectangle-raspberries-2.png";
 import rectangleFlowers from "@/assets/rectangle-flowers.jpg";
 import designRosesPlease2 from "@/assets/design-roses-please-2.jpg";
 import designRosesPlease3 from "@/assets/design-roses-please-3.jpg";
@@ -318,31 +319,31 @@ const catalogExtras = [
 ];
 
 const ribbonColors = [
-  // Satin
+  // Satin — blanc/neutres → roses → rouges/violets → oranges/jaunes → verts → bleus → bruns → noir
+  { id: "white", name: "Blanc", color: "#FFFFFF", material: "satin" },
+  { id: "beige-creme", name: "Beige / crème", color: "#F7F0E2", material: "satin" },
   { id: "baby-pink", name: "Baby Pink", color: "#F4C2C2", material: "satin" },
   { id: "pink", name: "Pink", color: "#FFC0CB", material: "satin" },
-  { id: "orange", name: "Orange", color: "#FFA500", material: "satin" },
+  { id: "rose-fuchsia", name: "Rose fuchsia", color: "#D40064", material: "satin" },
+  { id: "violet-rose", name: "Violet rosé", color: "#AA3878", material: "satin" },
+  { id: "violet", name: "Violet", color: "#6B28A0", material: "satin" },
   { id: "rouge", name: "Rouge", color: "#CC0000", material: "satin" },
   { id: "wine-red", name: "Wine Red", color: "#5C1A2A", material: "satin" },
-  { id: "white", name: "Blanc", color: "#FFFFFF", material: "satin" },
-  { id: "sky-blue", name: "Sky Blue", color: "#87CEEB", material: "satin" },
-  { id: "midnight-blue", name: "Midnight Blue", color: "#191970", material: "satin" },
-  { id: "noir", name: "Noir", color: "#0A0A0A", material: "satin" },
-  { id: "brun", name: "Brun", color: "#4D2010", material: "satin" },
-  { id: "violet", name: "Violet", color: "#6B28A0", material: "satin" },
+  { id: "orange", name: "Orange", color: "#FFA500", material: "satin" },
   { id: "jaune", name: "Jaune", color: "#F5E000", material: "satin" },
   { id: "vert-clair", name: "Vert clair", color: "#90EE90", material: "satin" },
-  { id: "vert-sapin", name: "Vert sapin", color: "#17301E", material: "satin" },
-  { id: "rose-fuchsia", name: "Rose fuchsia", color: "#D40064", material: "satin" },
-  { id: "beige-creme", name: "Beige / crème", color: "#F7F0E2", material: "satin" },
   { id: "army-green", name: "Army green", color: "#7D8C30", material: "satin" },
-  { id: "violet-rose", name: "Violet rosé", color: "#AA3878", material: "satin" },
-  { id: "royal-blue", name: "Royal blue", color: "#2850A8", material: "satin" },
+  { id: "vert-sapin", name: "Vert sapin", color: "#17301E", material: "satin" },
+  { id: "sky-blue", name: "Sky Blue", color: "#87CEEB", material: "satin" },
   { id: "middle-blue", name: "Middle blue", color: "#3878C8", material: "satin" },
+  { id: "royal-blue", name: "Royal blue", color: "#2850A8", material: "satin" },
+  { id: "midnight-blue", name: "Midnight Blue", color: "#191970", material: "satin" },
   { id: "light-brown", name: "Light brown", color: "#B8956A", material: "satin" },
+  { id: "brun", name: "Brun", color: "#4D2010", material: "satin" },
+  { id: "noir", name: "Noir", color: "#0A0A0A", material: "satin" },
   // Velours
-  { id: "noir-velours", name: "Noir", color: "#0A0A0A", material: "velours" },
   { id: "bordeaux-velours", name: "Bordeaux", color: "#800020", material: "velours" },
+  { id: "noir-velours", name: "Noir", color: "#0A0A0A", material: "velours" },
   { id: "vert-sapin-velours", name: "Vert sapin", color: "#17301E", material: "velours" },
 ];
 
@@ -665,6 +666,8 @@ const catalog = [
     description: "A rectangle cake covered with fresh raspberries.",
     priceRange: "CHF 510",
     image: rectangleRaspberries,
+    images: [rectangleRaspberries, rectangleRaspberries2],
+    cardBg: "#FFFFFF",
     styleId: "rectangle-raspberries",
     styleName: "Raspberries Rectangle Cake",
     stylePrice: { rectangle: 60, [RECTANGLE_M_SIZE]: 60 },
@@ -1146,7 +1149,7 @@ const CakeCardImage = ({ images, name, index, onIndexChange, cardBg }: { images:
           key={i}
           src={src}
           alt={name}
-          className={`absolute inset-0 w-full h-full ${cardBg ? "object-contain" : "object-cover"} transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"}`}
+          className={`absolute transition-opacity duration-500 ${i === idx ? "opacity-100" : "opacity-0"} ${cardBg ? "inset-[6%] w-[88%] h-[88%] object-contain" : "inset-0 w-full h-full object-cover"}`}
         />
       ))}
       {images.length > 1 && (
@@ -2268,7 +2271,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   {/* Non-comestibles notice for Gems design */}
                   {selectedCake.styleId === "gems" && (
                     <p className="text-xs text-muted-foreground italic">
-                      {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                      {t("Gem decorations are non-edible — remove before serving.", "Les décorations en gemmes ne sont pas comestibles — à retirer avant dégustation.")}
                     </p>
                   )}
                   {/* Heart Bomb : photo 2 = avec bordures → couleur de la bordure */}
@@ -2772,12 +2775,13 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             ))}
                           </div>
                           <RibbonStainNotice colorId={selections.ribbonColor} />
+                          <p className="text-xs text-muted-foreground italic">{t("Satin ribbons are non-edible — remove before serving.", "Les rubans satin ne sont pas comestibles — à retirer avant dégustation.")}</p>
                         </div>
                       )}
                       {/* Non-comestibles notice for Gems extra */}
-                      {visibleExtras.some(e => e.id === "gems") && (
+                      {visibleExtras.some(e => e.id === "gems") && selections.extras.includes("gems") && (
                         <p className="text-xs text-muted-foreground italic mt-1">
-                          {t("Non-edible decorations — remove before serving.", "Décorations non comestibles, à retirer avant dégustation.")}
+                          {t("Gem decorations are non-edible — remove before serving.", "Les décorations en gemmes ne sont pas comestibles — à retirer avant dégustation.")}
                         </p>
                       )}
                     </div>
@@ -2858,6 +2862,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                       ))}
                     </div>
                     <RibbonStainNotice colorId={selections.ribbonColor} />
+                    <p className="text-xs text-muted-foreground italic">{t("Satin ribbons are non-edible — remove before serving.", "Les rubans satin ne sont pas comestibles — à retirer avant dégustation.")}</p>
                   </div>
                 )}
 
