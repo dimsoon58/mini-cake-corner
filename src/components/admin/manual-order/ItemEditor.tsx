@@ -1,3 +1,4 @@
+import { NUMBER_CANDLE_SOLD_OUT_UNTIL, SOLD_OUT_NUMBER_DIGITS } from "@/lib/numberCandleStock";
 import { useRef, useState } from "react";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
@@ -218,6 +219,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
               {catalog.candles.catalogue.map((cc) => <option key={cc.id} value={cc.id}>{labelCandle(cc.id, l)}</option>)}
             </select>
             {isNumber ? (
+              <>
               <input
                 value={(c.digits ?? []).join("")}
                 onChange={(e) => {
@@ -229,6 +231,14 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                 placeholder={t("Digits, e.g. 30", "Chiffres, ex. 30")}
                 className={cn(field, "w-28")}
               />
+              {/* Bougies chiffres épuisées (03.12.2026) : avertissement seulement en commande manuelle. */}
+              {(c.digits ?? []).some((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)) && (
+                <span className="text-xs text-amber-800" data-testid="number-candle-sold-out-warning">
+                  {t(`Sold out until ${NUMBER_CANDLE_SOLD_OUT_UNTIL.split("-").reverse().join(".")}: ${(c.digits ?? []).filter((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)).join(", ")}`,
+                    `Épuisé jusqu'au ${NUMBER_CANDLE_SOLD_OUT_UNTIL.split("-").reverse().join(".")} : ${(c.digits ?? []).filter((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)).join(", ")}`)}
+                </span>
+              )}
+              </>
             ) : (
               <input
                 type="number"

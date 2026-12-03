@@ -1,3 +1,4 @@
+import { digitOptionLabel, digitSoldOut, soldOutDigitsNotice } from "@/lib/numberCandleStock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -221,6 +222,8 @@ const DotCakes = () => {
 
   const handleOrder = () => {
     if (!orderDate || !pack || selectedFlavours.length === 0) return;
+    // Bougies chiffres épuisées (03.12.2026) pour une commande de ce mois-ci.
+    if (numberCandleDigits.some((d) => digitSoldOut(d, orderDate))) { toast.error(t("Number candle sold out for this date: choose another digit or a later date.", "Bougie chiffre épuisée pour cette date : choisissez un autre chiffre ou une date plus tardive.")); return; }
     // A flavour can be removed from the price recap at any step, including
     // this last one — send the customer back to fill the empty slot.
     if (selectedFlavours.length < pack.flavours) {
@@ -622,6 +625,7 @@ const DotCakes = () => {
                   <CardContent className="p-2 text-center space-y-1.5">
                     <h3 className="font-sans tracking-[0.105em] font-semibold uppercase text-foreground text-[11px]">{t("Number Candle","Bougie chiffre")}</h3>
                     <p className="text-[10px] text-muted-foreground">CHF {NUMBER_CANDLE_PRICE} / {t("piece","pièce")}</p>
+                    {soldOutDigitsNotice(lang === "fr" ? "fr" : "en") && <p className="text-[9px] text-amber-800 leading-tight" data-testid="number-candle-sold-out">{soldOutDigitsNotice(lang === "fr" ? "fr" : "en")}</p>}
                     {numberCandleDigits.length > 0 && (
                       <div className="space-y-1 text-left">
                         {numberCandleDigits.map((d, i) => (
@@ -629,7 +633,7 @@ const DotCakes = () => {
                             <span className="text-[9px] text-muted-foreground shrink-0 w-12">{t(`Candle ${i+1}`,`Bougie ${i+1}`)}</span>
                             <Select value={d} onValueChange={(v) => { const next=[...numberCandleDigits]; next[i]=v; setNumberCandleDigits(next); setNumberCandlePreview(v); }}>
                               <SelectTrigger className="h-5 text-xs flex-1 px-1"><SelectValue /></SelectTrigger>
-                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit}>{digit}</SelectItem>)}</SelectContent>
+                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit} disabled={digitSoldOut(digit, orderDate)}>{digitOptionLabel(digit, orderDate, lang === "fr" ? "fr" : "en")}</SelectItem>)}</SelectContent>
                             </Select>
                             <button onClick={() => setNumberCandleDigits(numberCandleDigits.filter((_,idx)=>idx!==i))} className="text-muted-foreground hover:text-foreground text-xs leading-none px-0.5 shrink-0">×</button>
                           </div>

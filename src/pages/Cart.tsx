@@ -1,3 +1,4 @@
+import { digitSoldOut } from "@/lib/numberCandleStock";
 import { useState, useRef, useEffect } from "react";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
@@ -1794,10 +1795,13 @@ const CartItemEditor = ({
                       className="flex items-center gap-0.5 text-[10px] bg-background border border-border rounded-none px-1.5 py-0.5 text-foreground hover:border-destructive hover:text-destructive transition-colors"
                       aria-label={t(`Remove digit ${d}`, `Retirer le chiffre ${d}`)}
                     >
-                      {d}<X className="w-2.5 h-2.5" />
+                      {d}{digitSoldOut(d, item.orderDate) && <span className="text-amber-800"> · {t("sold out", "épuisé")}</span>}<X className="w-2.5 h-2.5" />
                     </button>
                   ))}
                 </div>
+                {digits.some((d) => digitSoldOut(d, item.orderDate)) && (
+                  <p className="text-[10px] text-amber-800 text-center mt-1">{t("Sold out for this date: remove it or choose a later date.", "Épuisé pour cette date : retirez-le ou choisissez une date plus tardive.")}</p>
+                )}
                 {digits.length > 1 && (
                   <button
                     type="button"

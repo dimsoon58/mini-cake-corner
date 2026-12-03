@@ -1,3 +1,4 @@
+import { soldOutDigitsIn } from "@/lib/numberCandleStock";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -1005,6 +1006,21 @@ const Checkout = () => {
       toast({
         title: t("Empty cart", "Panier vide"),
         description: t("Please add at least one cake before proceeding to payment.", "Ajoutez au moins un gâteau avant de procéder au paiement."),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Bougies chiffres épuisées (03.12.2026) : refusées pour une commande de
+    // ce mois-ci (même règle que create-postfinance-payment).
+    const soldOutDigits = [...new Set(items.flatMap((it) => soldOutDigitsIn(it.candles, deliveryDate ?? it.orderDate)))];
+    if (soldOutDigits.length > 0) {
+      toast({
+        title: t("Number candle sold out", "Bougie chiffre épuisée"),
+        description: t(
+          `Number candle ${soldOutDigits.join(", ")} is sold out for this date. Please remove it from your cart or choose a later date.`,
+          `La bougie chiffre ${soldOutDigits.join(", ")} est épuisée pour cette date. Merci de la retirer du panier ou de choisir une date plus tardive.`,
+        ),
         variant: "destructive",
       });
       return;

@@ -1,3 +1,4 @@
+import { digitOptionLabel, digitSoldOut, soldOutDigitsNotice } from "@/lib/numberCandleStock";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import CustomRequestForm from "@/components/CustomRequestForm";
@@ -1586,6 +1587,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return;
     }
 
+    // Bougies chiffres épuisées (03.12.2026) pour une commande de ce mois-ci.
+    if (numberCandleDigits.some((d) => digitSoldOut(d, selections.orderDate))) {
+      toast({ title: t("Number candle sold out", "Bougie chiffre épuisée"), description: t("Number candle sold out for this date: choose another digit or a later date.", "Bougie chiffre épuisée pour cette date : choisissez un autre chiffre ou une date plus tardive."), variant: "destructive" });
+      return;
+    }
+
     // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
     if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice)) {
       toast({ title: t("Flavour required", "Parfum requis"), description: t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."), variant: "destructive" });
@@ -3056,6 +3063,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   <div className="p-2 text-center">
                     <p className="text-xs font-medium text-foreground">{t("Number Candle", "Bougie chiffre")}</p>
                     <p className="text-[10px] text-muted-foreground mb-1.5">CHF {NUMBER_CANDLE_PRICE} {t("each", "/ pièce")}</p>
+                    {soldOutDigitsNotice(lang === "fr" ? "fr" : "en") && <p className="text-[9px] text-amber-800 leading-tight mb-1.5" data-testid="number-candle-sold-out">{soldOutDigitsNotice(lang === "fr" ? "fr" : "en")}</p>}
                     {numberCandleDigits.length > 0 && (
                       <div className="space-y-1 text-left mb-1.5">
                         {numberCandleDigits.map((d, i) => (
@@ -3063,7 +3071,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             <span className="text-[9px] text-muted-foreground shrink-0 w-12">{t(`Candle ${i+1}`,`Bougie ${i+1}`)}</span>
                             <Select value={d} onValueChange={(v) => { const next=[...numberCandleDigits]; next[i]=v; setNumberCandleDigits(next); setNumberCandlePreview(v); }}>
                               <SelectTrigger className="h-5 text-xs flex-1 px-1" aria-label={t("Choose a digit","Choisir un chiffre")}><SelectValue /></SelectTrigger>
-                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit}>{digit}</SelectItem>)}</SelectContent>
+                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit} disabled={digitSoldOut(digit, selections.orderDate)}>{digitOptionLabel(digit, selections.orderDate, lang === "fr" ? "fr" : "en")}</SelectItem>)}</SelectContent>
                             </Select>
                             <button onClick={() => setNumberCandleDigits(numberCandleDigits.filter((_,idx)=>idx!==i))} className="text-muted-foreground hover:text-foreground text-xs leading-none px-0.5 shrink-0">×</button>
                           </div>

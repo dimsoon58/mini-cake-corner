@@ -28,6 +28,7 @@ import {
 import { workshopTitle, formatWorkshopDate, type WorkshopType } from "../_shared/workshops.ts";
 import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { CHRISTMAS_CAKE_PRICES, CHRISTMAS_LAST_DATE, isChristmasCakeDesign, isChristmasItem } from "../_shared/christmas.ts";
+import { soldOutNumberDigits } from "../_shared/number-candle-stock.ts";
 
 
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
@@ -1267,6 +1268,11 @@ serve(async (req) => {
         // Articles de Noël : retrait / livraison au plus tard le 24.12.
         if (f.date > CHRISTMAS_LAST_DATE && f.itemIndexes.some((idx) => isChristmasItem(orderItems[idx]))) {
           throw new Error(`CHRISTMAS_DATE: fulfillment ${f.date} — Christmas cakes and logs are available until ${CHRISTMAS_LAST_DATE}.`);
+        }
+        // Bougies chiffres épuisées (03.12.2026, Mel) pour une commande de ce mois-ci.
+        const soldOutDigits = [...new Set(f.itemIndexes.flatMap((idx) => soldOutNumberDigits(orderItems[idx].candles, f.date)))];
+        if (soldOutDigits.length > 0) {
+          throw new Error(`NUMBER_CANDLE_SOLD_OUT: number candle ${soldOutDigits.join(", ")} sold out for ${f.date}.`);
         }
         resolvedFulfillments.push(await resolveOneFulfillment(f, groupExpressEligibleTotal));
       }
