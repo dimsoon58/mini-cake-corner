@@ -1,4 +1,5 @@
 import { soldOutDigitsIn } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -1020,6 +1021,22 @@ const Checkout = () => {
         description: t(
           `Number candle ${soldOutDigits.join(", ")} is sold out for this date. Please remove it from your cart or choose a later date.`,
           `La bougie chiffre ${soldOutDigits.join(", ")} est épuisée pour cette date. Merci de la retirer du panier ou de choisir une date plus tardive.`,
+        ),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Gender Reveal (05.12.2026) : Vanille, Red Velvet ou Chocolat (normal ou
+    // sans gluten) seulement — même règle que create-postfinance-payment.
+    const genderRevealBadFlavour = items.find((it) =>
+      (it.product === "bento_cake" || it.product === "rectangle_cake") && !!it.flavor && !flavourAllowedForDesign(it.flavor, it.style, it.extras));
+    if (genderRevealBadFlavour) {
+      toast({
+        title: t("Flavour not available", "Parfum non disponible"),
+        description: t(
+          "The Gender Reveal cake is only available in Vanilla, Red Velvet or Chocolate (also gluten-free). Please change the flavour in your cart.",
+          "Le Gender Reveal existe seulement en Vanille, Red Velvet ou Chocolat (aussi sans gluten). Merci de changer le parfum dans le panier.",
         ),
         variant: "destructive",
       });

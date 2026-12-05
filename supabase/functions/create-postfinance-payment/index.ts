@@ -29,6 +29,7 @@ import { workshopTitle, formatWorkshopDate, type WorkshopType } from "../_shared
 import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { CHRISTMAS_CAKE_PRICES, CHRISTMAS_LAST_DATE, isChristmasCakeDesign, isChristmasItem } from "../_shared/christmas.ts";
 import { soldOutNumberDigits } from "../_shared/number-candle-stock.ts";
+import { genderRevealFlavourError } from "../_shared/gender-reveal.ts";
 
 
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
@@ -1147,6 +1148,9 @@ serve(async (req) => {
           cake_text: orderItems[i].cake_text, decoration_color: orderItems[i].decoration_color,
         });
         if (goldErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${goldErr}`);
+        // Gender Reveal (05.12.2026) : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.
+        const grErr = genderRevealFlavourError(pricingItems[i]);
+        if (grErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${grErr}`);
       }
       const result = priceOrderItem(pricingItems[i]);
       if (!result.ok) {

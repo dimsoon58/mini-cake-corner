@@ -1,4 +1,5 @@
 import { digitOptionLabel, digitSoldOut, soldOutDigitsNotice } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import CustomRequestForm from "@/components/CustomRequestForm";
@@ -1594,7 +1595,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     }
 
     // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
-    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice)) {
+    // Gender Reveal : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.
+    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake.styleId))) {
       toast({ title: t("Flavour required", "Parfum requis"), description: t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."), variant: "destructive" });
       return;
     }
@@ -2215,7 +2217,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         { label: t("Deluxe", "Deluxe"), items: deluxeFlavors },
                       ];
                   // Rectangle M : seulement les parfums qui ont un tarif dans cette taille (pas de sans gluten).
-                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice);
+                  // Gender Reveal : seulement Vanille, Red Velvet, Chocolat (normal ou sans gluten).
+                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake?.styleId));
                   const sizeGroups = groups.map((g) => ({ ...g, items: forSize(g.items) })).filter((g) => g.items.length > 0);
                   const glutenFreeOffered = forSize([...glutenFreeStandardFlavors, ...glutenFreePremiumFlavors, ...glutenFreeDeluxeFlavors]).length > 0;
                   return (

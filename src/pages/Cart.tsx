@@ -1,4 +1,5 @@
 import { digitSoldOut } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useRef, useEffect } from "react";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
@@ -1380,7 +1381,7 @@ const CartItemEditor = ({
       {/* Flavor with images */}
       <EditSection label={t("Flavor", "Parfum")} tooltip={t("Please select the flavour of your cake.", "Veuillez sélectionner le parfum de votre gâteau.")} required>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size)) || f.id === item.flavor).map(flavor => (
+          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size) && flavourAllowedForDesign(f.id, item.style, item.extras)) || f.id === item.flavor).map(flavor => (
             <button
               key={flavor.id}
               onClick={() => onFlavorChange(flavor.id)}

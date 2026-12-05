@@ -1,4 +1,5 @@
 import { NUMBER_CANDLE_SOLD_OUT_UNTIL, SOLD_OUT_NUMBER_DIGITS } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useRef, useState } from "react";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
@@ -110,11 +111,14 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const changeDesign = (design: string) => {
     if (!design.startsWith("noel-")) {
       // Design Gender Reveal : l'extra « Gender Reveal » est retiré (déjà compris).
-      const keepExtras = design === "gender-reveal" ? { extras: item.extras.filter((e) => e !== "gender-reveal") } : {};
-      if (!noelCake) { set({ design, ...keepExtras }); return; }
+      const nextExtras = design === "gender-reveal" ? item.extras.filter((e) => e !== "gender-reveal") : item.extras;
+      const keepExtras = design === "gender-reveal" ? { extras: nextExtras } : {};
+      // Gender Reveal : goût hors Vanille / Red Velvet / Chocolat (± sans gluten) retiré.
+      const grOk = (f: string) => flavourAllowedForDesign(f, design, nextExtras);
+      if (!noelCake) { set({ design, flavors: item.flavors.filter(grOk), ...keepExtras }); return; }
       const s = item.size ?? "bento";
       const okFlavours = (catalog.cake.flavours[s] ?? []).map((f) => f.id);
-      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f)), ...keepExtras });
+      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f) && grOk(f)), ...keepExtras });
       return;
     }
     const prices = noel?.cakes.find((c) => c.id === design)?.prices ?? {};
@@ -148,7 +152,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const isCake = (item.product === "bento_cake" || item.product === "rectangle_cake") && !noelCake;
   const size = item.size ?? "";
   const shapes = isCake ? catalog.cake.shapes[size] ?? [] : item.product === "diy_kit" ? catalog.kit.shapes : [];
-  const flavours = isCake ? catalog.cake.flavours[size] ?? [] : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
+  // Gender Reveal (design ou extra) : Vanille, Red Velvet, Chocolat (± sans gluten) seulement.
+  const flavours = isCake ? (catalog.cake.flavours[size] ?? []).filter((f) => flavourAllowedForDesign(f.id, item.design, item.extras)) : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
   // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
   const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e)) : [];
@@ -465,7 +470,10 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                       <input
                         type="checkbox"
                         checked={count > 0}
-                        onChange={(ev) => set({ extras: ev.target.checked ? [...item.extras, e] : item.extras.filter((x) => x !== e) })}
+                        onChange={(ev) => {
+                          const next = ev.target.checked ? [...item.extras, e] : item.extras.filter((x) => x !== e);
+                          set({ extras: next, flavors: item.flavors.filter((f) => flavourAllowedForDesign(f, item.design, next)) });
+                        }}
                       />
                       {labelExtra(e)}
                     </label>

@@ -244,8 +244,9 @@ check("Toutes les étiquettes : exactement 1 par gâteau", pages.length === cake
 const words = (t) => t.split(/\s+/).filter(Boolean);
 const printed = words(lp.flatMap((p) => L.pageText(p)).join(" "));
 check("Texte long : chaque mot du texte imprimé, dans l'ordre, sans perte", (() => { let k = 0; for (const w of words(longText)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
-check("Décoration longue : toutes les couleurs présentes", ["Rose", "Lavande", "Jaune Pastel", "Vert Pastel", "Bleu Ciel", "Blanc", "Or", "Roses : Rose Foncé", "Intérieur : Rose", "Papillons : Or", "Cerises pailletées : Rouge", "Paillettes : Blanc"]
+check("Décoration longue : toutes les couleurs présentes", ["Rose", "Lavande", "Jaune Pastel", "Vert Pastel", "Bleu Ciel", "Blanc", "Or", "Roses : Rose Foncé", "Papillons : Or", "Cerises pailletées : Rouge", "Paillettes : Blanc"]
   .every((w) => nb(lg.colours).includes(w)), lg.colours);
+
 const inBounds = pages.every((p) => p.ops.every((o) => o.type !== "text" || (o.x >= 16 && o.y >= 0 && o.y + o.font.size * 1.2 <= L.LABEL_H - 18 + 0.5
   && (o.align === "right" ? o.x - measure(o.text, o.font) >= 16 - 0.5 : o.x + measure(o.text, o.font) <= L.LABEL_W - 16 + 0.5))));
 check("Toutes les étiquettes : texte dans les marges (2 mm), rien hors format", inBounds);
@@ -264,6 +265,29 @@ check("Informations essentielles manquantes signalées (goût, client, couleur d
 
 // Type de déco : noms du site (minuscules, répétés), quantités des commandes manuelles, couleurs à part.
 const base0 = items.find((i) => i.id === iEmpty);
+
+// ── Gender Reveal (05.12.2026) : bandeau noir sous le goût ──
+check("Gender Reveal : couleur intérieure dans le bandeau, plus répétée dans Couleur déco", lg.genderReveal === "GENDER REVEAL — intérieur : Rose" && !nb(lg.colours).includes("Intérieur"), [lg.genderReveal, lg.colours]);
+const grOf = (patch) => L.cakeLabelsFor({ ...base0, inside_color: null, design: "normal-with-border", extra: null, ...patch })[0].genderReveal;
+check("Gender Reveal : design → bandeau", grOf({ design: "gender-reveal", inside_color: "Bleu" }) === "GENDER REVEAL — intérieur : Bleu");
+check("Gender Reveal : extra admin « Gender Reveal » → bandeau", grOf({ extra: "Ribbons, Gender Reveal", inside_color: "Rose" }) === "GENDER REVEAL — intérieur : Rose");
+check("Gender Reveal sans couleur intérieure → « intérieur à vérifier »", grOf({ design: "gender-reveal" }) === "GENDER REVEAL — intérieur à vérifier");
+check("Pas de Gender Reveal → pas de bandeau", grOf({}) === null);
+{
+  const c = L.cakeLabelsFor({ ...base0, design: "gender-reveal", inside_color: "Rose", extra: null })[0];
+  const [pg] = L.layoutCake(c, measure);
+  const iGout = pg.ops.findIndex((o) => o.type === "text" && o.text.startsWith("Goût"));
+  const iFill = pg.ops.findIndex((o, k) => k > iGout && o.type === "fill");
+  const band = pg.ops.slice(iFill, iFill + 3);
+  const fill = pg.ops[iFill], goutY = pg.ops[iGout]?.y;
+  const iDesign = pg.ops.findIndex((o) => o.type === "text" && o.text.startsWith("Design"));
+  check("Étiquette : bandeau noir juste après le goût (triangle + texte blanc), avant le design",
+    iGout >= 0 && iFill === iGout + 2 && band[1].type === "warn" && band[2].type === "text" && band[2].white && band[2].text.includes("GENDER REVEAL")
+      && fill.y > goutY && (iDesign < 0 || iDesign > iFill), pg.ops.slice(iGout, iGout + 5));
+  const row = L.niimbotRow(c);
+  check("Excel : « ATTENTION GENDER REVEAL » dans Goût, Alertes et Détails (une fois)",
+    row["Goût"].includes("ATTENTION GENDER REVEAL — intérieur : Rose") && row.Alertes.startsWith("ATTENTION GENDER REVEAL") && row["Détails"].split("ATTENTION GENDER REVEAL").length === 2, row);
+}
 const deco = (extra) => L.cakeLabelsFor({ ...base0, extra })[0].decoType;
 check("Déco du site : noms en minuscules, répétitions comptées, couleurs ignorées", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold") === "Feuilles d'or, Bordure de perles (chacune) ×2", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold"));
 check("Déco d'une commande manuelle : « Scattered Pearls × 3 » → Perles éparpillées ×3", deco("Scattered Pearls × 3, Sprinkles") === "Perles éparpillées ×3, Vermicelles");
@@ -286,7 +310,7 @@ check("Commentaire de commande : alerte sur chaque gâteau de la commande, et le
   && L.cakeLabelsFor({ ...itQ, order: { ...itQ.order, has_comment: true } }).every((c) => c.alerts.includes(L.ALERT_COMMENT)));
 const longBoth = L.cakeLabelsFor({ ...items.find((i) => i.id === iLong), reference_photos: 2, order: { ...items.find((i) => i.id === iLong).order, has_comment: true } })[0];
 const lpA = L.layoutCake(longBoth, measure);
-check("Texte long + 2 alertes : une seule étiquette, triangle dessiné devant chaque alerte", lpA.length === 1 && lpA.every((p) => { const t = L.pageText(p).join(" "); return t.includes(L.ALERT_COMMENT) && t.includes(L.ALERT_PHOTO) && p.ops.filter((o) => o.type === "warn").length === 2; }), lpA.map(L.pageText));
+check("Texte long + 2 alertes : une seule étiquette, triangle dessiné devant chaque alerte", lpA.length === 1 && lpA.every((p) => { const t = L.pageText(p).join(" "); return t.includes(L.ALERT_COMMENT) && t.includes(L.ALERT_PHOTO) && p.ops.filter((o) => o.type === "warn").length === 2 + (longBoth.genderReveal ? 1 : 0); }), lpA.map(L.pageText));
 check("Alertes jamais coupées : bandeau dans la zone imprimable, triangle dessiné", lpA.every((p) => p.ops.filter((o) => o.type === "fill").every((o) => o.y + o.h <= L.LABEL_H - 18 + 0.5) && p.ops.some((o) => o.type === "warn")));
 check("Texte long + alertes : aucun mot perdu", (() => { const printed = lpA.flatMap(L.pageText).join(" ").split(/\s+/); let k = 0; for (const w of longText.split(/\s+/)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
 check("Excel : colonne Alertes et lignes « ATTENTION : … » dans Détails", L.niimbotRow(both[0]).Alertes === `ATTENTION : ${L.ALERT_COMMENT}\nATTENTION : ${L.ALERT_PHOTO}` && L.niimbotRow(both[0]).Détails.includes("ATTENTION : PHOTO"));
