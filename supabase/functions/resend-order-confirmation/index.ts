@@ -6,7 +6,7 @@ import { isAwaitingDecision, isManualOrder, type ProdOrder } from "../_shared/pr
 import { renderCakeOrderConfirmationEmail } from "../_shared/cake-order-confirmation-email.ts";
 import { renderWorkshopConfirmationEmail, type WorkshopItem } from "../_shared/workshop-confirmation-email.ts";
 import { renderOrderReceivedEmail } from "../_shared/order-received-email.ts";
-import { type ConfirmationMoney, showMoneyRows } from "../_shared/confirmation-money.ts";
+import { type ConfirmationMoney, showMoneyRows, isOfferedOrder } from "../_shared/confirmation-money.ts";
 
 // Admin > fiche commande, bloc « Confirmation » (13.10.2026, F29).
 //
@@ -170,7 +170,10 @@ export function renderFor(d: Loaded, kind: Kind): { subject: string; html: strin
   const paymentDue = kind === "payment_due";
   const money: ConfirmationMoney = { ...d.money, toPay: paymentDue ? Math.max(Math.round((d.money.total - d.money.paid) * 100) / 100, 0) : 0 };
   // Paiement sur place : le montant restant est toujours passé (phrase sous le titre).
-  const opts = { paymentDue, money: paymentDue || showMoneyRows({ paymentDue, money }) ? money : undefined };
+  // Commande offerte (09.12.2026) : aucun prix, aucun montant, pas de facture.
+  const opts = kind === "confirmation" && isOfferedOrder(o)
+    ? { offered: true }
+    : { paymentDue, money: paymentDue || showMoneyRows({ paymentDue, money }) ? money : undefined };
   const physical = d.activeItems.filter((it) => it.product !== "workshop");
   const workshopOnly = physical.length === 0;
   const { subject, html } = workshopOnly

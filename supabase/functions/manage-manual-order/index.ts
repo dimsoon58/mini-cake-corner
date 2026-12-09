@@ -57,6 +57,8 @@ const json = (cors: Record<string, string>, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Note de paiement d'une commande offerte (confirm_offered).
+const OFFERED_NOTE = "Commande offerte";
 // F31 — pseudo Instagram : voir instagram.ts.
 export { normaliseInstagram };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -554,20 +556,33 @@ serve(async (req) => {
     // A full or closed session raises inside that transaction, so nothing
     // changes. Only after the payment is committed is the confirmation
     // email sent (if requested) — an email failure never undoes a payment.
-    if (action === "mark_paid") {
+    // confirm_offered (09.12.2026, Mel) : commande à CHF 0 (tout offert) —
+    // même passage que mark_paid (production, places de workshop), sans
+    // moyen ni date de paiement saisis ; refusé si le total n'est pas 0.
+    // L'e-mail (si demandé) part sans aucun prix et sans facture.
+    if (action === "mark_paid" || action === "confirm_offered") {
       // PIN validé pour la session (F16) ou saisi avec la demande.
       if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
 
       const orderId = String(body?.orderId ?? "");
-      const method = String(body?.paymentMethod ?? "");
+      const offered = action === "confirm_offered";
+      if (offered) {
+        const { data: o } = await supabase.from("orders").select("total_amount, created_via").eq("id", orderId).maybeSingle();
+        if (!o) return json(cors, { error: "Order not found", reason: "not_found", paid: false }, 404);
+        if (o.created_via !== "admin") return json(cors, { error: "Only orders created from the Admin", reason: "not_manual", paid: false }, 409);
+        if (o.total_amount == null || Number(o.total_amount) !== 0) {
+          return json(cors, { error: "The order total is not CHF 0", reason: "not_free", paid: false }, 409);
+        }
+      }
+      const method = offered ? "other" : String(body?.paymentMethod ?? "");
       const paidOn = ISO_DATE.test(String(body?.paidOn ?? "")) ? String(body.paidOn) : null;
       // Noon Zurich-ish on the chosen day, so the date never shifts in UTC.
-      const paidAt = paidOn ? `${paidOn}T12:00:00+02:00` : new Date().toISOString();
+      const paidAt = !offered && paidOn ? `${paidOn}T12:00:00+02:00` : new Date().toISOString();
 
       const { data: paid, error: payErr } = await supabase.rpc("mark_manual_order_paid", {
         p_order_id: orderId,
         p_payment_method: method,
-        p_payment_note: strOrNull(body?.paymentNote),
+        p_payment_note: offered ? OFFERED_NOTE : strOrNull(body?.paymentNote),
         p_paid_at: paidAt,
       });
       if (payErr) {
@@ -594,7 +609,7 @@ serve(async (req) => {
       else if (body?.sendConfirmation === true) {
         email = { requested: true, ...(await sendManualConfirmation(supabase, orderId)) };
       }
-      return json(cors, { success: true, paid: true, order: paid, email });
+      return json(cors, { success: true, paid: true, offered, order: paid, email });
     }
 
     // ── F41 : paiements reçus et lien de paiement ──────────────────────

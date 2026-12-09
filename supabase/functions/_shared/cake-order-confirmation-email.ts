@@ -451,8 +451,8 @@ export function renderCakeOrderConfirmationEmail(
       item.workshop_date ? row(tr("Date", "Date"), formatDateCH(item.workshop_date)) : "",
       item.workshop_time ? row(tr("Time", "Horaire"), item.workshop_time) : "",
       item.workshop_participants != null ? row(tr("Participants", "Participants"), String(item.workshop_participants)) : "",
-      item.workshop_unit_price != null ? row(tr("Price per person", "Prix par personne"), `CHF ${Number(item.workshop_unit_price).toFixed(2)}`) : "",
-      item.total != null ? row(tr("Workshop total", "Total du workshop"), `CHF ${Number(item.total).toFixed(2)}`) : "",
+      !opts.offered && item.workshop_unit_price != null ? row(tr("Price per person", "Prix par personne"), `CHF ${Number(item.workshop_unit_price).toFixed(2)}`) : "",
+      !opts.offered && item.total != null ? row(tr("Workshop total", "Total du workshop"), `CHF ${Number(item.total).toFixed(2)}`) : "",
       item.item_comment?.trim() ? row(tr("Notes", "Notes"), item.item_comment.trim()) : "",
     ].join("");
     return `
@@ -487,6 +487,19 @@ export function renderCakeOrderConfirmationEmail(
       <td class="bcs-text bcs-row-value bcs-row-price-value" style="padding:12px;border-bottom:1px solid #78020C;font-size:15px;color:#351E13;text-align:right;white-space:nowrap;">CHF ${item.total}</td>
     </tr>`;
   }).join("");
+
+  // Commande offerte (09.12.2026) : même récapitulatif, sans aucun prix ni total.
+  const offeredSummaryHtml = opts.offered ? `
+        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
+          ${tr("Order summary", "Récapitulatif de la commande")}
+        </p>
+        <table style="width:100%;border-collapse:collapse;border:1px solid #78020C;margin-bottom:24px;">
+          <tbody>${items.map((item: any) => `
+            <tr><td class="bcs-text bcs-row-label" style="padding:12px;border-bottom:1px solid #78020C;font-size:15px;color:#351E13;">${item.product === "workshop"
+              ? `${item.workshop_type === "paint" ? tr("Paint Workshop", "Atelier Peinture") : tr("Signature Workshop", "Atelier Signature")}${item.workshop_date ? " — " + formatDateCH(item.workshop_date) : ""}${item.workshop_time ? " · " + item.workshop_time : ""}${item.workshop_participants ? ` — ${item.workshop_participants} ${tr("participant(s)", "participant(s)")}` : ""}`
+              : physicalItemDescription(item, lang)}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
 
   // Same wordmark asset + size as every other Bento Cake Studio decision
   // email (240px, auto height).
@@ -525,7 +538,7 @@ ${brandDarkModeStyle()}
             : tr(
                 `Your order <strong>#${orderNumber}</strong> is now confirmed.`,
                 `Votre commande <strong>n° ${orderNumber}</strong> est maintenant confirmée.`
-              )}${opts.paymentDue ? ` ${paymentDueSentence(opts, tr)}` : ""}
+              )}${opts.offered ? ` ${tr("It is offered to you by Bento Cake Studio.", "Elle vous est offerte par Bento Cake Studio.")}` : opts.paymentDue ? ` ${paymentDueSentence(opts, tr)}` : ""}
         </p>
 
         ${pickupDeliveryBlock}
@@ -536,7 +549,7 @@ ${brandDarkModeStyle()}
 
         ${orderImagesBlock}
 
-        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
+${opts.offered ? offeredSummaryHtml : `        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
           ${tr("Order summary", "Récapitulatif de la commande")}
         </p>
         <table style="width:100%;border-collapse:collapse;border:1px solid #78020C;margin-bottom:24px;">
@@ -580,7 +593,7 @@ ${brandDarkModeStyle()}
             </tr>
           </tfoot>
         </table>
-${moneyRowsHtml(opts, tr)}
+${moneyRowsHtml(opts, tr)}`}
         <p class="bcs-text" style="color:#351E13;font-size:13px;line-height:1.7;margin:0 0 20px;border-top:1px solid #78020C;padding-top:20px;">
           ${tr(
             "If any of these details are incorrect or if you need to make a small change, please contact us as soon as possible.",

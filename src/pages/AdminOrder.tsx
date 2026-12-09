@@ -26,7 +26,7 @@ import { EditOrderItemDialog } from "@/components/admin/EditOrderItemDialog";
 import { OrderEditsPanel } from "@/components/admin/OrderEditsPanel";
 import { OrderItemChanges, type ItemChange } from "@/components/admin/OrderItemChanges";
 import { GiftCardOrderPanel } from "@/components/admin/GiftCardOrderPanel";
-import { CHANNEL_LABELS, MANUAL_STATUS_LABELS, manualStatusOf, INSIDE_COLOURS } from "@/lib/manualOrders";
+import { CHANNEL_LABELS, manualStatusLabel, INSIDE_COLOURS } from "@/lib/manualOrders";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
 
@@ -472,8 +472,8 @@ const AdminOrder = () => {
                 // Admin-created manual order: draft / awaiting payment / paid /
                 // cancelled (its order_validation is 'approved' from creation,
                 // so the Accept/Refuse badge below would read "accepted").
-                <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${MANUAL_STATUS_LABELS[manualStatusOf(order)].className}`}>
-                  {t(MANUAL_STATUS_LABELS[manualStatusOf(order)].en, MANUAL_STATUS_LABELS[manualStatusOf(order)].fr)}
+                <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${manualStatusLabel(order).className}`}>
+                  {t(manualStatusLabel(order).en, manualStatusLabel(order).fr)}
                 </span>
               ) : (
               <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${
@@ -887,7 +887,7 @@ const AdminOrder = () => {
               );
             })()}
             <DetailRow label={t("Status", "Statut")} value={
-              isAdminManual ? t(MANUAL_STATUS_LABELS[manualStatusOf(order)].en, MANUAL_STATUS_LABELS[manualStatusOf(order)].fr) :
+              isAdminManual ? t(manualStatusLabel(order).en, manualStatusLabel(order).fr) :
               decisionState === "pending" ? t("Pending your decision", "En attente de votre décision") :
               decisionState === "approved" ? t("Approved", "Validée") :
               decisionState === "rejected" ? t("Refused", "Refusée") :

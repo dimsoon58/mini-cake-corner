@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
-import { AlertTriangle, CheckCircle, CreditCard, Loader2, Mail, Pencil } from "lucide-react";
+import { AlertTriangle, CheckCircle, CreditCard, Gift, Loader2, Mail, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
@@ -10,12 +10,12 @@ import {
   ADJUSTMENT_REASONS,
   CHANNEL_LABELS,
   formatChf,
-  MANUAL_STATUS_LABELS,
+  manualStatusLabel,
   manualStatusOf,
   PAYMENT_METHODS,
 } from "@/lib/manualOrders";
 import { useSessionPin } from "@/lib/adminSession";
-import { markPaidBody, markPaidErrorText, markPaidSuccess } from "@/lib/manualOrderPayment";
+import { confirmOfferedBody, confirmOfferedErrorText, confirmOfferedSuccess, isOfferedTotal, markPaidBody, markPaidErrorText, markPaidSuccess } from "@/lib/manualOrderPayment";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ManualOrderPayments, type PaymentsSummary } from "./ManualOrderPayments";
 
@@ -52,6 +52,11 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
   // F31 : sans adresse e-mail, aucun envoi n'est proposé ni tenté.
   const noEmail = !String(order.email ?? "").trim();
   const emailOff = historical || noEmail;
+  // Commande offerte (09.12.2026) : total CHF 0 — confirmée sans paiement,
+  // e-mail sans prix ni facture.
+  const offeredOrder = isOfferedTotal(order.total_amount);
+  const statusLabel = manualStatusLabel(order, status);
+  const [offerOpen, setOfferOpen] = useState(false);
 
   const [payOpen, setPayOpen] = useState(false);
   const [method, setMethod] = useState("twint");
@@ -59,7 +64,7 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
   const [paidOn, setPaidOn] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [pin, setPin, pinBySession] = useSessionPin();
   const [sendConfirmation, setSendConfirmation] = useState(true); // checked by default
-  const [busy, setBusy] = useState<"pay" | "email" | null>(null);
+  const [busy, setBusy] = useState<"pay" | "offer" | "email" | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error" | "warning"; text: string } | null>(null);
   // F41 : solde restant (acomptes déduits) ; « Marquer comme payée » règle ce solde.
   const [payments, setPayments] = useState<PaymentsSummary | null>(null);
@@ -96,6 +101,25 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
     onChanged();
   };
 
+  const confirmOffered = async () => {
+    if (!pin.trim()) { setMessage({ type: "error", text: t("Please enter the admin PIN.", "Veuillez saisir le code PIN administrateur.") }); return; }
+    if (pinBySession && !window.confirm(t("Confirm this offered order?", "Confirmer cette commande offerte ?"))) return;
+    setBusy("offer");
+    setMessage(null);
+    const { data, error } = await supabase.functions.invoke("manage-manual-order", {
+      body: confirmOfferedBody(order.id, emailOff ? false : sendConfirmation, pin),
+    });
+    setBusy(null);
+    if (error || data?.error) {
+      setMessage({ type: "error", text: confirmOfferedErrorText(await readError(error, data), t) });
+      return;
+    }
+    setOfferOpen(false);
+    setPin("");
+    setMessage(confirmOfferedSuccess(data, t));
+    onChanged();
+  };
+
   const sendEmail = async () => {
     setBusy("email");
     setMessage(null);
@@ -112,7 +136,9 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
     }
     setMessage({ type: "success", text: data.email.alreadySent
       ? t("The confirmation had already been sent — nothing was sent twice.", "La confirmation avait déjà été envoyée — rien n'a été envoyé en double.")
-      : t("Confirmation and invoice sent to the customer.", "Confirmation et facture envoyées au client.") });
+      : offeredOrder
+        ? t("Confirmation sent to the customer (no price, no invoice).", "Confirmation envoyée au client (sans prix, sans facture).")
+        : t("Confirmation and invoice sent to the customer.", "Confirmation et facture envoyées au client.") });
     onChanged();
   };
 
@@ -133,8 +159,8 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
         </h3>
         <span className="flex gap-1">
           {historical && <span className="px-2 py-0.5 text-[10px] uppercase tracking-wide border border-amber-400 bg-amber-50 text-amber-900">{t("Historical — no email", "Historique — sans email")}</span>}
-          <span className={cn("px-2 py-0.5 text-[10px] uppercase tracking-wide", MANUAL_STATUS_LABELS[status].className)}>
-            {tr(MANUAL_STATUS_LABELS[status])}
+          <span className={cn("px-2 py-0.5 text-[10px] uppercase tracking-wide", statusLabel.className)}>
+            {tr(statusLabel)}
           </span>
         </span>
       </div>
@@ -174,7 +200,7 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
         <Row label={t("Source", "Canal")} value={order.order_channel && CHANNEL_LABELS[order.order_channel] ? tr(CHANNEL_LABELS[order.order_channel]) : "—"} />
         <div className="border-t border-border/60 my-1" />
         <Row
-          label={t("Confirmation email + invoice", "Email de confirmation + facture")}
+          label={offeredOrder ? t("Confirmation email (no price, no invoice)", "Email de confirmation (sans prix, sans facture)") : t("Confirmation email + invoice", "Email de confirmation + facture")}
           value={<span className={emailStatus === "error" ? "text-destructive font-medium" : emailStatus === "sent" ? "text-emerald-700" : ""}>{emailLabel}</span>}
         />
         {invoiceUrl && (
@@ -182,7 +208,7 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
         )}
       </div>
 
-      {status !== "draft" && (
+      {status !== "draft" && !offeredOrder && (
         <ManualOrderPayments
           orderId={order.id}
           awaitingPayment={status === "awaiting_payment"}
@@ -210,7 +236,9 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
       {status === "paid" && emailStatus === "error" && !message && (
         <div className="px-3 py-2 text-sm flex items-start gap-2 border bg-amber-50 border-amber-300 text-amber-900">
           <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{t("The order is paid, but the confirmation email failed. Send it again below.", "La commande est payée, mais l'email de confirmation a échoué. Renvoyez-le ci-dessous.")}</span>
+          <span>{offeredOrder
+            ? t("The offered order is confirmed, but the confirmation email failed. Send it again below.", "La commande offerte est confirmée, mais l'email de confirmation a échoué. Renvoyez-le ci-dessous.")
+            : t("The order is paid, but the confirmation email failed. Send it again below.", "La commande est payée, mais l'email de confirmation a échoué. Renvoyez-le ci-dessous.")}</span>
         </div>
       )}
 
@@ -220,7 +248,12 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
             <Link to={`/admin/manual-orders/${order.id}/edit`}><Pencil className="w-4 h-4 mr-1" /> {t("Edit", "Modifier")}</Link>
           </Button>
         )}
-        {status === "awaiting_payment" && !payOpen && (
+        {status === "awaiting_payment" && offeredOrder && !offerOpen && (
+          <Button onClick={() => { setOfferOpen(true); setMessage(null); }} className="rounded-none bg-primary hover:bg-primary/90 text-primary-foreground" data-testid="confirm-offered">
+            <Gift className="w-4 h-4 mr-1" /> {t("Confirm the offered order", "Confirmer la commande offerte")}
+          </Button>
+        )}
+        {status === "awaiting_payment" && !offeredOrder && !payOpen && (
           <Button onClick={() => { setPayOpen(true); setMessage(null); }} className="rounded-none bg-primary hover:bg-primary/90 text-primary-foreground">
             <CreditCard className="w-4 h-4 mr-1" /> {t("Mark as paid", "Marquer comme payée")}
           </Button>
@@ -234,6 +267,39 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
       </div>
       {status === "draft" && (
         <p className="text-xs text-muted-foreground">{t("A draft must be confirmed (awaiting payment) before it can be marked as paid.", "Un brouillon doit d'abord être confirmé (en attente de paiement) avant de pouvoir être marqué comme payé.")}</p>
+      )}
+
+      {/* Commande offerte — confirmation sans paiement */}
+      {offerOpen && (
+        <div className="border border-border bg-secondary/20 p-3 space-y-3" data-testid="offered-step">
+          <p className="text-sm font-semibold">{t("This order is offered (CHF 0): it is confirmed without any payment.", "Cette commande est offerte (CHF 0) : elle est confirmée sans aucun paiement.")}</p>
+          {!pinBySession && (
+            <div className="max-w-xs">
+              <label className="block text-xs mb-1">{t("Admin PIN", "Code PIN administrateur")}</label>
+              <PasswordInput value={pin} onChange={(e) => setPin(e.target.value)} className={field} autoComplete="off" />
+            </div>
+          )}
+          {emailOff ? (
+            <p className="text-xs text-amber-900">{historical
+              ? t("Historical order: no email is sent.", "Commande historique : aucun e-mail n'est envoyé.")
+              : t("No email address: no email is sent.", "Pas d'adresse e-mail : aucun e-mail n'est envoyé.")}</p>
+          ) : (
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" checked={sendConfirmation} onChange={(e) => setSendConfirmation(e.target.checked)} className="mt-0.5" />
+              <span>{t("Send the confirmation to the customer (no price, no invoice)", "Envoyer la confirmation au client (sans prix, sans facture)")}{order.email ? ` (${order.email})` : ""}</span>
+            </label>
+          )}
+          {items.some((it) => it.product === "workshop") && (
+            <p className="text-xs text-muted-foreground">{t("The workshop seats are reserved at this moment. If a session is full, nothing is changed.", "Les places workshop sont réservées à ce moment-là. Si une session est complète, rien n'est modifié.")}</p>
+          )}
+          <div className="flex gap-2">
+            <Button onClick={confirmOffered} disabled={busy === "offer"} className="rounded-none bg-primary hover:bg-primary/90 text-primary-foreground" data-testid="confirm-offered-go">
+              {busy === "offer" && <Loader2 className="w-4 h-4 animate-spin mr-1" />}
+              {t("Confirm the offered order", "Confirmer la commande offerte")}
+            </Button>
+            <Button variant="outline" onClick={() => setOfferOpen(false)} disabled={busy === "offer"} className="rounded-none">{t("Cancel", "Annuler")}</Button>
+          </div>
+        </div>
       )}
 
       {/* Mark as paid — explicit confirmation step */}

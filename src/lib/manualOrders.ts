@@ -361,6 +361,15 @@ export const MANUAL_STATUS_LABELS: Record<ManualStatus, { en: string; fr: string
   cancelled: { en: "Cancelled", fr: "Annulée", className: "bg-red-100 text-red-800" },
 };
 
+// Commande offerte (09.12.2026) : commande manuelle confirmée à CHF 0.
+export const OFFERED_STATUS_LABEL = { en: "Offered", fr: "Offerte", className: "bg-pink-100 text-pink-800" };
+
+/** Libellé du statut, « Offerte » pour une commande confirmée à CHF 0. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function manualStatusLabel(o: Record<string, any>, status: ManualStatus = manualStatusOf(o)) {
+  return status === "paid" && o.total_amount != null && Number(o.total_amount) === 0 ? OFFERED_STATUS_LABEL : MANUAL_STATUS_LABELS[status];
+}
+
 export const CHANNEL_LABELS: Record<string, { en: string; fr: string }> = {
   phone: { en: "Phone", fr: "Téléphone" },
   instagram: { en: "Instagram", fr: "Instagram" },

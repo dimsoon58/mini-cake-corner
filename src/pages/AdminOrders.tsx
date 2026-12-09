@@ -63,6 +63,8 @@ const sourceBadge = (o: OrderSummary, t: (en: string, fr: string) => string): { 
 // admin decision. Any value other than "pending"/"paid"/"cancelled" is
 // shown as-is (uppercased) rather than guessed at.
 const paymentBadge = (o: OrderSummary, t: (en: string, fr: string) => string): { label: string; className: string } => {
+  // Commande manuelle offerte (09.12.2026) : confirmée à CHF 0, sans paiement.
+  if (o.payment_status === "paid" && isManualOrder(o) && o.total_amount != null && Number(o.total_amount) === 0) return { label: t("Offered", "Offerte"), className: "bg-pink-100 text-pink-800" };
   if (o.payment_status === "paid") return { label: t("Paid", "Payée"), className: "bg-emerald-100 text-emerald-800" };
   if (o.payment_status === "pending") return { label: t("Payment pending", "Paiement en attente"), className: "bg-amber-100 text-amber-800" };
   if (o.payment_status === "cancelled") return { label: t("Payment cancelled", "Paiement annulé"), className: "bg-red-100 text-red-800" };
