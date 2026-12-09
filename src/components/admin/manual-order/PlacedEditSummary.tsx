@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -15,6 +15,10 @@ import { formatChf, type PlacedPreview, type PlacedSummary } from "@/lib/manualO
 // « Enregistrer les modifications ». Plus cher → supplément (lien de
 // paiement) ; moins cher → rembourser (date à 5 jours ou plus) ou garder la
 // différence.
+// 09.12.2026 — « Proposer au client » : si le prix monte, la même
+// modification peut être proposée au client au lieu d'être enregistrée.
+// Rien ne change ; le client paie le supplément (la commande est alors mise
+// à jour toute seule) ou garde sa commande.
 
 const field = "w-full border border-input bg-background px-2 py-1.5 text-sm rounded-none";
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatChf(Math.abs(n))}`;
@@ -39,6 +43,9 @@ export function PlacedEditSummary({ orderId, placed, body, onSaved }: Props) {
   const [pin, setPin, pinBySession] = useSessionPin();
   const [saving, setSaving] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
+  const [proposing, setProposing] = useState(false);
+  const [message, setMessage] = useState("");
+  const [sendProposal, setSendProposal] = useState(placed.hasEmail);
 
   // Aperçu calculé par le serveur (debounce).
   const seq = useRef(0);
@@ -123,12 +130,59 @@ export function PlacedEditSummary({ orderId, placed, body, onSaved }: Props) {
     onSaved();
   };
 
+  // ── Proposer au client (rien ne change avant son paiement) ──────────────
+  const canPropose = !!preview && !placed.awaiting && !placed.proposalOpen && placed.supplementDue === 0
+    && preview.settle.supplementAdded > 0 && preview.settle.absorbed === 0 && preview.problems.length === 0;
+  const propose = async () => {
+    if (!preview || !canPropose) return;
+    if (!pinBySession && !pin.trim()) { setProblems([t("Enter the admin PIN.", "Saisissez le code PIN administrateur.")]); return; }
+    setProposing(true);
+    setProblems([]);
+    let res: { data: any; error: any };
+    try {
+      res = await supabase.functions.invoke("manage-manual-order", {
+        body: {
+          action: "proposal_create", orderId, ...body, expectedTotal: placed.total, note: note.trim() || null,
+          message: message.trim() || null, sendEmail: sendProposal && placed.hasEmail, pin,
+        },
+      });
+    } catch {
+      setProposing(false);
+      setProblems([t("The server could not be reached.", "Le serveur n'a pas pu être joint.")]);
+      return;
+    }
+    if (res.error || res.data?.error) {
+      let d: any = res.data;
+      if (res.error) { try { d = await res.error.context?.json(); } catch { /* ignore */ } }
+      setProposing(false);
+      setProblems(d?.problems?.length ? d.problems : [d?.reason === "changed"
+        ? t("The order changed meanwhile: reload the page.", "La commande a changé entre-temps : rechargez la page.")
+        : d?.error === "Invalid PIN" ? t("Wrong PIN.", "Code PIN incorrect.") : (d?.error || t("Not sent.", "Non envoyée."))]);
+      toast.error(t("Suggestion not sent", "Proposition non envoyée"));
+      return;
+    }
+    const r = res.data.data;
+    setPin("");
+    setProposing(false);
+    toast.success([
+      t(`Supplement of ${formatChf(Number(r.amount))} suggested. The order does not change until the customer pays.`, `Supplément de ${formatChf(Number(r.amount))} proposé. La commande ne change pas tant que le client n'a pas payé.`),
+      r.email?.sent ? t("Email sent.", "E-mail envoyé.") : r.email?.requested ? t("Email NOT sent: send it from the order page.", "E-mail PAS envoyé : envoyez-le depuis la fiche.") : t("Copy the link from the order page.", "Copiez le lien depuis la fiche."),
+    ].join(" "), { duration: 12000 });
+    onSaved();
+  };
+
   const p = preview;
   return (
     <div className="border border-border bg-secondary/30 p-4 space-y-3 text-sm" data-testid="placed-summary">
       <p className="text-xs font-semibold uppercase tracking-[0.105em] flex items-center justify-between">
         {t("Price after the change", "Prix après la modification")} {loading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
       </p>
+      {placed.proposalOpen && (
+        <p className="text-xs border border-amber-300 bg-amber-50 text-amber-900 px-2 py-1.5" data-testid="proposal-open-notice">
+          {t("A supplement is suggested to the customer: the order can't be changed until they answer (or withdraw the suggestion on the order page).",
+            "Un supplément est proposé au client : la commande ne se modifie pas avant sa réponse (ou retirez la proposition sur la fiche).")}
+        </p>
+      )}
       {placed.awaiting && (
         <p className="text-xs border border-amber-300 bg-amber-50 text-amber-900 px-2 py-1.5">
           {t("Order « To accept »: anything that changes the price can only be changed after accepting it.", "Commande « À accepter » : ce qui change le prix ne se modifie qu'après l'avoir acceptée.")}
@@ -228,10 +282,29 @@ export function PlacedEditSummary({ orderId, placed, body, onSaved }: Props) {
           <PasswordInput id="edit-pin" value={pin} onChange={(e) => setPin(e.target.value)} className={field} autoComplete="off" />
         </div>
       )}
-      <Button onClick={save} disabled={saving || loading || !p || p.problems.length > 0} className="w-full rounded-none bg-primary hover:bg-primary/90 text-primary-foreground">
+      <Button onClick={save} disabled={saving || proposing || loading || !p || p.problems.length > 0 || !!placed.proposalOpen} className="w-full rounded-none bg-primary hover:bg-primary/90 text-primary-foreground">
         {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
         {t("Save the changes", "Enregistrer les modifications")}
       </Button>
+      {canPropose && p && (
+        <div className="border border-primary/40 p-3 space-y-2" data-testid="propose-block">
+          <p className="text-xs font-bold uppercase tracking-[0.08em]">{t("Or: suggest it to the customer", "Ou : proposer au client")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t(`Nothing changes now. The customer gets an email: pay the supplement of ${formatChf(p.settle.supplementAdded)} (the order is then updated by itself) or keep the order as it is.`,
+              `Rien ne change maintenant. Le client reçoit un e-mail : payer le supplément de ${formatChf(p.settle.supplementAdded)} (la commande se met alors à jour toute seule) ou garder sa commande telle quelle.`)}
+          </p>
+          <label className="block text-xs" htmlFor="proposal-message">{t("Message to the customer (optional)", "Message au client (facultatif)")}</label>
+          <textarea id="proposal-message" rows={2} value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} className={field}
+            placeholder={t("e.g. The design you chose is made in the Medium size.", "ex. Le design que vous avez choisi se fait en taille Medium.")} />
+          {placed.hasEmail ? (
+            <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={sendProposal} onChange={(e) => setSendProposal(e.target.checked)} />{t("Send the suggestion by email", "Envoyer la proposition par e-mail")}</label>
+          ) : <p className="text-xs text-muted-foreground">{t("No email address: copy the link from the order page.", "Pas d'adresse e-mail : copiez le lien depuis la fiche.")}</p>}
+          <Button onClick={propose} disabled={saving || proposing || loading} variant="outline" className="w-full rounded-none border-primary text-primary" data-testid="propose-button">
+            {proposing ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
+            {t(`Suggest to the customer (${formatChf(p.settle.supplementAdded)})`, `Proposer au client (${formatChf(p.settle.supplementAdded)})`)}
+          </Button>
+        </div>
+      )}
       <p className="text-[11px] text-muted-foreground">
         {t("Production, prep sheet and labels follow automatically. The invoice is updated. Nothing is sent to the customer unless ticked.",
           "La Production, la fiche de prépa et les étiquettes suivent toutes seules. La facture est mise à jour. Rien ne part au client sans case cochée.")}

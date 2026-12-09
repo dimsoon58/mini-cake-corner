@@ -56,6 +56,25 @@ serve(async (req) => {
       } catch (e) {
         console.error("pay-order-link: recap failed:", e);
       }
+      // 09.12.2026 — supplément proposé : la page /supplement/<jeton> montre le reste.
+      if (link.proposal_id) {
+        const { data: p } = await supabase.from("order_edit_proposals").select("status, supplement_amount, deadline").eq("id", link.proposal_id).maybeSingle();
+        const amount = r2(p?.supplement_amount);
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(new Date());
+        const done = p?.status === "paid";
+        return {
+          orderNumber: o?.order_number ?? null,
+          firstName: o?.first_name ?? null,
+          lang: o?.lang === "en" ? "en" : "fr",
+          kind: "proposal",
+          recap: null,
+          total: amount,
+          paid: done ? amount : 0,
+          balance: done ? 0 : amount,
+          state: done ? "paid" : cancelled ? "cancelled"
+            : l2?.status === "active" && p?.status === "proposed" && today <= String(p?.deadline ?? "") ? "open" : "disabled",
+        };
+      }
       // F47 — lien d'un supplément : seul le supplément est à payer.
       if (link.edit_id) {
         const { data: e } = await supabase.from("order_edits").select("supplement_amount, supplement_status").eq("id", link.edit_id).maybeSingle();
@@ -133,8 +152,9 @@ serve(async (req) => {
           language: lang === "en" ? "en-US" : "fr-CH",
           ...(String(begin.email ?? "").trim() ? { customerEmailAddress: String(begin.email).trim() } : {}),
           merchantReference: `${PAYMENT_LINK_MERCHANT_PREFIX}${begin.attempt_id}`,
-          successUrl: `${site}/payer/${token}?a=${begin.attempt_id}`,
-          failedUrl: `${site}/payer/${token}?payment=failed`,
+          // Supplément proposé : retour sur sa page /supplement/<jeton>.
+          successUrl: `${site}/${begin.proposal ? "supplement" : "payer"}/${token}?a=${begin.attempt_id}`,
+          failedUrl: `${site}/${begin.proposal ? "supplement" : "payer"}/${token}?payment=failed`,
           // Même réglage que les commandes du site : autorisation, puis débit
           // seulement après vérification du solde en base.
           completionBehavior: "COMPLETE_DEFERRED",

@@ -478,6 +478,8 @@ export const PAYMENT_METHODS: { id: string; en: string; fr: string }[] = [
 export interface PlacedSummary {
   site: boolean;
   awaiting: boolean;
+  /** 09.12.2026 — un supplément proposé au client attend sa réponse. */
+  proposalOpen?: boolean;
   total: number;
   kept: number;
   paid: number;

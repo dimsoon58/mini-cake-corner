@@ -29,6 +29,11 @@
 //   supplement_link    (PIN) lien de paiement du supplément dû
 //   supplement_email   (PIN) e-mail du lien au client (un renvoi demande resend)
 //   supplement_record  (PIN) supplément payé à la main (TWINT, cash…)
+//   proposal_create    (PIN) 09.12.2026 — « Proposer au client » : la même
+//                      modification est enregistrée comme PROPOSITION (rien ne
+//                      change), le client paie le supplément ou garde sa commande
+//   proposal_email     (PIN) renvoyer l'e-mail de la proposition
+//   proposal_withdraw  retirer la proposition (le lien du client est désactivé)
 
 import { adminPinOk, type AdminCaller } from "../_shared/admin-auth.ts";
 import { applyPriceAdjustment, quoteManualOrder, type AdjustmentType, type QuoteResult } from "../_shared/manual-order-quote.ts";
@@ -36,6 +41,7 @@ import { roundToCents } from "../_shared/pricing.ts";
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
 import { renderPaymentLinkEmail } from "../_shared/payment-link-email.ts";
 import { generateInvoicePdf } from "../_shared/invoice-pdf.ts";
+import { proposalDeadline, proposalState, proposalUrl, renderProposalEmail, sendTeamNotice, closeExpiredProposals } from "../_shared/supplement-proposal.ts";
 import {
   daysUntil,
   describeItemChanges,
@@ -55,7 +61,10 @@ type Supa = any;
 // deno-lint-ignore no-explicit-any
 type Row = any;
 
-export const PLACED_ACTIONS = new Set(["edit_preview", "edit_save", "edits", "supplement_link", "supplement_email", "supplement_record"]);
+export const PLACED_ACTIONS = new Set([
+  "edit_preview", "edit_save", "edits", "supplement_link", "supplement_email", "supplement_record",
+  "proposal_create", "proposal_email", "proposal_withdraw",
+]);
 
 const ADMIN_NAMES: Record<string, string> = { "naglemelodie@gmail.com": "Mel", "e.potapushina@gmail.com": "Eli" };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -97,8 +106,11 @@ export function placedState(o: Row) {
       const { data: due } = await supabase.from("order_edits").select("supplement_amount").eq("order_id", o.id).eq("supplement_status", "due");
       const { data: room } = await supabase.rpc("order_collected_amount", { p_order_id: o.id });
       const { data: decided } = await supabase.rpc("order_decided_amount", { p_order_id: o.id });
+      await closeExpiredProposals(supabase, o.id);
+      const { data: openProp } = await supabase.from("order_edit_proposals").select("id").eq("order_id", o.id).in("status", ["proposed", "applying"]).limit(1);
       return {
         site, awaiting,
+        proposalOpen: (openProp ?? []).length > 0,
         total: r2(o.total_amount),
         kept: r2(o.edit_kept_amount),
         paid: r2(o.paid_amount ?? o.total_amount),
@@ -653,9 +665,264 @@ const refusal = (e: { code?: string; message?: string }) => {
   return { reason, error: e.message ?? "Erreur" };
 };
 
+// ── Supplément proposé au client (09.12.2026, Mel) ───────────────────────
+// La modification est gardée comme proposition (order_edit_proposals) ; la
+// commande ne change pas. Au paiement (autorisation PostFinance), elle est
+// rejouée telle quelle avec savePlaced → order_edit_commit, puis le
+// supplément créé est enregistré comme payé (record_order_supplement_payment).
+
+/** Articles, dates et champs de la commande tels qu'ils seraient après la modification (affichage seulement). */
+function afterSnapshot(o: Row, rows: Row[], fuls: Row[], plan: Plan) {
+  const rowById = new Map(rows.map((r) => [r.id, r]));
+  const fulById = new Map(fuls.map((f) => [f.id, f]));
+  const afterFuls: Row[] = [];
+  const fulIdOfGroup: string[] = [];
+  for (const [gi, g] of plan.groups.entries()) {
+    const real = g.fulfillmentId && g.fulfillmentId !== "order" ? g.fulfillmentId : null;
+    const f = plan.quote.fulfillments[plan.quoteIndexOfGroup[gi]];
+    const id = real ?? `new-${gi}`;
+    fulIdOfGroup.push(id);
+    if (real && !plan.changedGroup[gi]) { if (fulById.get(real)) afterFuls.push(fulById.get(real)); continue; }
+    afterFuls.push({
+      id, order_id: o.id, pickup_delivery_date: g.date, delivery_method: g.deliveryMethod, pickup_delivery_slot: g.slot ?? null,
+      delivery_address: f?.deliveryAddress ?? null, delivery_fee: f?.deliveryFee ?? 0,
+    });
+  }
+  const fulIdOfItem = new Map<number, string>();
+  plan.groups.forEach((g, gi) => g.itemIndexes.forEach((i) => fulIdOfItem.set(i, fulIdOfGroup[gi])));
+  const afterItems: Row[] = plan.items.map((it, i) => {
+    const row = it.rowId ? rowById.get(it.rowId) : null;
+    const fid = it.product === "workshop" ? (row?.fulfillment_id ?? null) : (fulIdOfItem.get(i) ?? null);
+    if (row && (lockReasonOf(row) || (!plan.lines[i].repriced && !describeItemChanges(i, row, it)))) {
+      return { ...row, fulfillment_id: it.product === "workshop" ? row.fulfillment_id : fid };
+    }
+    return { ...(row ?? {}), ...buildItemRow(it, plan.quote.items[i], o.id, fid, plan.newPrices[i]), id: row?.id ?? `new-${i}` };
+  });
+  const afterOrder: Row = {
+    delivery_fee: plan.totals.newDelivery,
+    express_surcharge_amount: plan.totals.newExpress,
+    price_adjustment_amount: o.created_via === "admin" ? plan.totals.newAdjustment : o.price_adjustment_amount,
+  };
+  if (plan.groups.length === 1) {
+    const g = plan.groups[0];
+    Object.assign(afterOrder, { pickup_delivery_date: g.date, pickup_delivery_slot: g.slot ?? null, delivery_method: g.deliveryMethod });
+  }
+  return { afterItems, afterFuls, afterOrder };
+}
+
+/** Le corps « Modifier » gardé dans la proposition (sans PIN ni options d'envoi). */
+function proposalBody(body: Row): Row {
+  // deno-lint-ignore no-unused-vars
+  const { pin, action, orderId, sendSupplementEmail, sendEmail, message, choice, expectedTotal, ...rest } = body ?? {};
+  return rest;
+}
+
+async function sendProposalEmail(supabase: Supa, proposalId: string, by: string, opts: { resend?: boolean; expectedCount?: number | null }) {
+  const { data: p } = await supabase.from("order_edit_proposals").select("*").eq("id", proposalId).maybeSingle();
+  if (!p) return { status: 404, body: { error: "Proposition introuvable", reason: "not_found" } };
+  if (proposalState(p, zurichToday()) !== "open") return { status: 409, body: { error: "Cette proposition n'est plus ouverte", reason: "closed" } };
+  const { data: order } = await supabase.from("orders").select("*").eq("id", p.order_id).maybeSingle();
+  if (!order) return { status: 404, body: { error: "Commande introuvable", reason: "not_found" } };
+  if (order.is_historical === true) return { status: 409, body: { error: "Commande historique : aucun e-mail", reason: "historical" } };
+  const to = String(order.email ?? "").trim();
+  if (!to) return { status: 409, body: { error: "Cette commande n'a pas d'adresse e-mail", reason: "no_email" } };
+  const { data: link } = await supabase.from("order_payment_links").select("token").eq("proposal_id", p.id).eq("status", "active").maybeSingle();
+  if (!link) return { status: 409, body: { error: "Le lien de la proposition n'est plus actif", reason: "closed" } };
+  const prev = Number(p.email_sent_count ?? 0);
+  if ((prev > 0 && opts.resend !== true) || (opts.expectedCount != null && opts.expectedCount !== prev)) {
+    return { status: 409, body: { error: "Déjà envoyé", reason: "already_sent", data: { sentAt: p.email_sent_at, to: p.email_sent_to, count: prev } } };
+  }
+  const resendApiKey = Deno.env.get("RESEND_API_KEY");
+  if (!resendApiKey) throw new Error("RESEND_API_KEY not configured");
+  const sentAt = new Date().toISOString();
+  const { data: claimed, error: cErr } = await supabase.from("order_edit_proposals")
+    .update({ email_sent_count: prev + 1, email_sent_at: sentAt, email_sent_to: to })
+    .eq("id", p.id).eq("email_sent_count", prev).eq("status", "proposed").select("id");
+  if (cErr) throw new Error(`Failed to record the email: ${cErr.message}`);
+  if (!claimed || claimed.length !== 1) return { status: 409, body: { error: "Un envoi est déjà en cours", reason: "in_progress" } };
+  const { subject, html } = renderProposalEmail(order, p, link.token);
+  let sendError: string | null = null;
+  try {
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json", "Idempotency-Key": `proposal-email-${p.id}-${prev + 1}` },
+      body: JSON.stringify({ from: "contact@bentocakestudio.ch", to: [to], subject, html }),
+    });
+    if (!resp.ok) sendError = `Resend ${resp.status}: ${JSON.stringify(await resp.json().catch(() => ({})))}`;
+  } catch (e) {
+    sendError = e instanceof Error ? e.message : String(e);
+  }
+  if (sendError) {
+    console.error(`proposal email failed for ${p.order_id} (by ${by}):`, sendError);
+    await supabase.from("order_edit_proposals")
+      .update({ email_sent_count: prev, email_sent_at: p.email_sent_at, email_sent_to: p.email_sent_to })
+      .eq("id", p.id).eq("email_sent_count", prev + 1);
+    return { status: 502, body: { error: "L'e-mail n'a pas pu partir", reason: "send_failed" } };
+  }
+  return { status: 200, body: { success: true, data: { sentAt, to, count: prev + 1, url: proposalUrl(link.token) } } };
+}
+
+async function createProposal(supabase: Supa, admin: AdminCaller, o: Row, rows: Row[], fuls: Row[], duePrev: number, plan: Plan, body: Row, cors: Record<string, string>) {
+  const problems: string[] = [];
+  if (isAwaiting(o)) problems.push("Commande « À accepter » : acceptez-la d'abord, puis proposez le supplément.");
+  if (duePrev > 0) problems.push("Un supplément est déjà à payer sur cette commande : réglez-le (ou modifiez la commande) avant de proposer.");
+  if (plan.totals.priceChange <= 0 || plan.settle.supplementAdded <= 0) problems.push("Rien à proposer : la modification ne rend pas la commande plus chère.");
+  else if (plan.settle.absorbed > 0) problems.push("Une différence gardée plus tôt paierait une partie : enregistrez la modification directement.");
+  const dates = [...fuls.map((f) => f.pickup_delivery_date), o.pickup_delivery_date, ...plan.groups.map((g) => g.date)];
+  const deadline = proposalDeadline(dates);
+  const today = zurichToday();
+  if (!deadline) problems.push("La commande n'a pas de date.");
+  else if (today > deadline) problems.push(`Trop tard : le client doit pouvoir répondre jusqu'à 3 jours avant la date (dernier jour : ${dateCH(deadline)}).`);
+  if (problems.length > 0) return json(cors, { error: "La proposition ne peut pas être envoyée", problems, data: publicPlan(plan) }, 422);
+
+  const message = strOrNull(body?.message);
+  if (message && message.length > 1000) return json(cors, { error: "Message trop long", reason: "invalid_input" }, 400);
+  const { afterItems, afterFuls, afterOrder } = afterSnapshot(o, rows, fuls, plan);
+  const { data: prop, error: pErr } = await supabase.from("order_edit_proposals").insert({
+    order_id: o.id,
+    supplement_amount: plan.settle.supplementAdded,
+    price_change: plan.totals.priceChange,
+    expected_total: r2(o.total_amount),
+    new_total: plan.settle.newTotal,
+    deadline,
+    body: proposalBody(body),
+    after_items: afterItems,
+    after_fulfillments: afterFuls,
+    after_order: afterOrder,
+    summary: plan.summary.join("\n") || null,
+    message,
+    created_by: admin.email,
+    created_by_name: ADMIN_NAMES[admin.email] ?? admin.email,
+  }).select("*").single();
+  if (pErr) {
+    if (/order_edit_proposals_one_open|duplicate/i.test(pErr.message)) return json(cors, { error: "Une proposition est déjà en attente pour cette commande", reason: "already_open" }, 409);
+    throw new Error(`Failed to save the proposal: ${pErr.message}`);
+  }
+  // Un seul lien actif par commande : un ancien lien encore actif est remplacé.
+  await supabase.from("order_payment_links")
+    .update({ status: "disabled", disabled_at: new Date().toISOString(), disabled_by: admin.email, disabled_reason: "Remplacé par la proposition de supplément" })
+    .eq("order_id", o.id).eq("status", "active");
+  const token = newToken();
+  const { error: lErr } = await supabase.from("order_payment_links").insert({
+    order_id: o.id, token, send_confirmation: false, created_by: admin.email, proposal_id: prop.id,
+  });
+  if (lErr) {
+    await supabase.from("order_edit_proposals").update({ status: "withdrawn", detail: "Lien impossible à créer", updated_at: new Date().toISOString() }).eq("id", prop.id);
+    throw new Error(`Failed to create the link: ${lErr.message}`);
+  }
+  let email: Row = { requested: false, sent: false };
+  if (body?.sendEmail !== false) {
+    const r = await sendProposalEmail(supabase, prop.id, admin.email, {});
+    email = { requested: true, sent: r.status === 200, error: r.status === 200 ? null : r.body.error };
+  }
+  return json(cors, { success: true, data: { proposalId: prop.id, amount: r2(prop.supplement_amount), deadline, url: proposalUrl(token), email } });
+}
+
+type ApplyResult =
+  | { ok: true; editId: string; already?: boolean }
+  | { ok: false; pending?: boolean; code?: string; message: string };
+
+/**
+ * Rejoue la modification proposée, au paiement (autorisation PostFinance
+ * reçue, rien encore débité). ok → l'appelant débite ; refus (code P0040) →
+ * l'appelant annule l'autorisation. Appelée par supplement-proposal (apply).
+ */
+export async function applySupplementProposal(supabase: Supa, proposalId: string, attemptId: string, txId: string): Promise<ApplyResult> {
+  const now = () => new Date().toISOString();
+  const { data: p0 } = await supabase.from("order_edit_proposals").select("*").eq("id", proposalId).maybeSingle();
+  if (!p0) return { ok: false, code: "P0040", message: "Proposition introuvable" };
+  if (p0.status === "paid") {
+    return p0.attempt_id === attemptId ? { ok: true, editId: p0.edit_id, already: true } : { ok: false, code: "P0040", message: "Proposition déjà payée" };
+  }
+  // Prise de la proposition (une seule application à la fois). Une
+  // application restée « applying » plus de 3 minutes (coupure) est reprise.
+  let claimed: Row[] | null = null;
+  if (p0.status === "proposed") {
+    ({ data: claimed } = await supabase.from("order_edit_proposals")
+      .update({ status: "applying", attempt_id: attemptId, updated_at: now() }).eq("id", proposalId).eq("status", "proposed").select("*"));
+  } else if (p0.status === "applying" && p0.attempt_id === attemptId && Date.parse(p0.updated_at) < Date.now() - 3 * 60_000) {
+    ({ data: claimed } = await supabase.from("order_edit_proposals")
+      .update({ updated_at: now() }).eq("id", proposalId).eq("status", "applying").eq("updated_at", p0.updated_at).select("*"));
+  } else if (p0.status === "applying") {
+    return { ok: false, pending: true, message: "Application en cours" };
+  } else {
+    return { ok: false, code: "P0040", message: `Proposition ${p0.status === "kept" ? "refusée (le client garde sa commande)" : p0.status === "withdrawn" ? "retirée" : p0.status === "expired" ? "expirée" : "plus valable"}` };
+  }
+  if (!claimed || claimed.length !== 1) return { ok: false, pending: true, message: "Application en cours" };
+  const p = claimed[0];
+
+  const fail = async (message: string): Promise<ApplyResult> => {
+    await supabase.from("order_edit_proposals").update({ status: "failed", detail: message.slice(0, 500), updated_at: now() }).eq("id", proposalId);
+    await supabase.from("order_payment_links").update({ status: "disabled", disabled_at: now(), disabled_by: "système", disabled_reason: "Proposition non applicable" })
+      .eq("proposal_id", proposalId).eq("status", "active");
+    return { ok: false, code: "P0040", message };
+  };
+
+  try {
+    // Reprise après coupure : la modification est peut-être déjà enregistrée.
+    let editId: string | null = null;
+    const { data: done } = await supabase.from("order_edits").select("id, supplement_status, supplement_amount")
+      .eq("order_id", p.order_id).eq("supplement_status", "due").gte("created_at", p.created_at).maybeSingle();
+    if (done && r2(done.supplement_amount) === r2(p.supplement_amount)) {
+      editId = done.id;
+    } else {
+      const loaded = await load(supabase, p.order_id);
+      if (!loaded) return await fail("Commande introuvable");
+      const { o, rows, fuls, duePrev } = loaded;
+      const state = placedState(o);
+      if (!state.editable) return await fail(state.reason ?? "Commande plus modifiable");
+      if (duePrev > 0) return await fail("Un autre supplément est à payer sur la commande");
+      if (r2(o.total_amount) !== r2(p.expected_total)) return await fail("La commande a changé depuis la proposition");
+      const plan = await computePlan(supabase, o, rows, fuls, duePrev, p.body);
+      if (plan.problems.length > 0) return await fail(`Modification plus possible : ${plan.problems.join(" ")}`);
+      if (plan.totals.priceChange !== r2(p.price_change) || plan.settle.supplementAdded !== r2(p.supplement_amount)) {
+        return await fail("Le prix de la modification a changé depuis la proposition");
+      }
+      const note = [`Supplément proposé le ${dateCH(String(p.created_at).slice(0, 10))}, accepté et payé par le client (lien).`, strOrNull(p.body?.note)].filter(Boolean).join(" ");
+      let commit: Row;
+      try {
+        commit = await savePlaced(supabase, { email: p.created_by } as AdminCaller, o, rows, fuls, plan, { ...p.body, expectedTotal: r2(p.expected_total), note });
+      } catch (e) {
+        const err = e as Error & { code?: string };
+        if (err.code) return await fail(`Modification refusée : ${err.message}`);
+        throw e;
+      }
+      if (!commit?.supplement_created || r2(commit.supplement_due) !== r2(p.supplement_amount)) {
+        console.error(`proposal ${proposalId}: unexpected commit`, commit);
+        return await fail("Le supplément enregistré ne correspond pas à la proposition");
+      }
+      editId = commit.edit_id;
+    }
+    const { error: recErr } = await supabase.rpc("record_order_supplement_payment", {
+      p_edit_id: editId, p_method: "postfinance", p_paid_at: now(),
+      p_note: "Supplément proposé, payé par le client (lien)", p_by: "lien de paiement", p_attempt_id: attemptId, p_tx: txId,
+    });
+    if (recErr) throw new Error(`supplement record failed (${recErr.code}): ${recErr.message}`);
+    await supabase.from("order_edit_proposals")
+      .update({ status: "paid", edit_id: editId, answered_at: now(), answered_by: "client", updated_at: now() }).eq("id", proposalId);
+    await supabase.from("order_payment_links").update({ status: "paid", paid_at: now() }).eq("proposal_id", proposalId).eq("status", "active");
+    await refreshInvoice(supabase, p.order_id);
+    const { data: ord } = await supabase.from("orders").select("order_number, first_name, last_name, total_amount").eq("id", p.order_id).maybeSingle();
+    await sendTeamNotice(`✅ Supplément payé — ${ord?.order_number ?? p.order_id}`, [
+      `Commande : ${ord?.order_number ?? p.order_id} (${[ord?.first_name, ord?.last_name].filter(Boolean).join(" ")})`,
+      `Supplément payé : CHF ${r2(p.supplement_amount).toFixed(2)} (PostFinance)`,
+      `Nouveau total : CHF ${r2(ord?.total_amount).toFixed(2)}`,
+      "La commande est mise à jour (Production, étiquettes et facture suivent).",
+      ...(p.summary ? String(p.summary).split("\n") : []),
+    ], "ok", `proposal-paid-${proposalId}`);
+    return { ok: true, editId: editId! };
+  } catch (e) {
+    // Erreur passagère : la proposition redevient payable, le paiement sera réessayé.
+    console.error(`proposal ${proposalId}: apply failed:`, e);
+    await supabase.from("order_edit_proposals").update({ status: "proposed", updated_at: now() }).eq("id", proposalId).eq("status", "applying");
+    throw e;
+  }
+}
+
 export async function handlePlacedEdit(supabase: Supa, admin: AdminCaller, action: string, body: Row, cors: Record<string, string>): Promise<Response> {
   const orderId = String(body?.orderId ?? "");
   const by = admin.email ?? "admin";
+  if (UUID_RE.test(orderId)) await closeExpiredProposals(supabase, orderId);
 
   if (action === "edits") {
     if (!UUID_RE.test(orderId)) return json(cors, { error: "Commande inconnue" }, 400);
@@ -670,7 +937,37 @@ export async function handlePlacedEdit(supabase: Supa, admin: AdminCaller, actio
         .eq("edit_id", due.id).eq("status", "active").maybeSingle();
       if (l) link = { url: `${getSiteBaseUrl()}/payer/${l.token}`, emailSentAt: l.email_sent_at, emailSentTo: l.email_sent_to, emailSentCount: Number(l.email_sent_count ?? 0), createdAt: l.created_at };
     }
-    return json(cors, { data: { edits: edits ?? [], dueEditId: due?.id ?? null, link } });
+    // Supplément proposé au client (la dernière proposition, avec son lien s'il est encore actif).
+    const { data: props } = await supabase.from("order_edit_proposals")
+      .select("id, status, supplement_amount, new_total, deadline, summary, message, created_at, created_by_name, email_sent_at, email_sent_to, email_sent_count, answered_at, answered_by, detail")
+      .eq("order_id", orderId).order("created_at", { ascending: true });
+    const last = (props ?? []).at(-1) ?? null;
+    let proposal = null;
+    if (last) {
+      const { data: pl } = await supabase.from("order_payment_links").select("token").eq("proposal_id", last.id).eq("status", "active").maybeSingle();
+      proposal = { ...last, state: proposalState(last, zurichToday()), url: pl ? proposalUrl(pl.token) : null };
+    }
+    return json(cors, { data: { edits: edits ?? [], dueEditId: due?.id ?? null, link, proposal, proposals: props ?? [] } });
+  }
+
+  if (action === "proposal_email" || action === "proposal_withdraw") {
+    const proposalId = String(body?.proposalId ?? "");
+    if (!UUID_RE.test(proposalId) || !UUID_RE.test(orderId)) return json(cors, { error: "Proposition inconnue" }, 400);
+    const { data: p } = await supabase.from("order_edit_proposals").select("id, order_id, status").eq("id", proposalId).maybeSingle();
+    if (!p || p.order_id !== orderId) return json(cors, { error: "Proposition inconnue" }, 404);
+    if (action === "proposal_email") {
+      if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
+      const r = await sendProposalEmail(supabase, proposalId, by, { resend: body?.resend === true, expectedCount: Number.isInteger(body?.expectedCount) ? body.expectedCount : null });
+      return json(cors, r.body, r.status);
+    }
+    const { data: w } = await supabase.from("order_edit_proposals")
+      .update({ status: "withdrawn", answered_at: new Date().toISOString(), answered_by: by, updated_at: new Date().toISOString() })
+      .eq("id", proposalId).eq("status", "proposed").select("id");
+    if (!w || w.length !== 1) return json(cors, { error: "Cette proposition n'est plus en attente (le client est peut-être en train de payer)", reason: "closed" }, 409);
+    await supabase.from("order_payment_links")
+      .update({ status: "disabled", disabled_at: new Date().toISOString(), disabled_by: by, disabled_reason: "Proposition retirée" })
+      .eq("proposal_id", proposalId).eq("status", "active");
+    return json(cors, { success: true });
   }
 
   if (action === "supplement_link" || action === "supplement_email" || action === "supplement_record") {
@@ -710,6 +1007,21 @@ export async function handlePlacedEdit(supabase: Supa, admin: AdminCaller, actio
 
   const plan = await computePlan(supabase, o, rows, fuls, duePrev, body);
   if (action === "edit_preview") return json(cors, { data: publicPlan(plan) });
+
+  // Une proposition en attente : la commande ne change pas tant que le client n'a pas répondu.
+  const { data: openProp } = await supabase.from("order_edit_proposals").select("id").eq("order_id", o.id).in("status", ["proposed", "applying"]).limit(1);
+  if ((openProp ?? []).length > 0) {
+    return json(cors, { error: "Un supplément est proposé au client : retirez la proposition (fiche de la commande) avant de modifier.", reason: "proposal_open", problems: ["Un supplément est proposé au client : retirez la proposition (fiche de la commande) avant de modifier."] }, 409);
+  }
+
+  if (action === "proposal_create") {
+    if (plan.problems.length > 0) return json(cors, { error: "La proposition ne peut pas être envoyée", problems: plan.problems, data: publicPlan(plan) }, 422);
+    if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
+    if (r2(body?.expectedTotal) !== r2(o.total_amount)) {
+      return json(cors, { error: "La commande a changé entre-temps : rechargez la page", reason: "changed" }, 409);
+    }
+    return await createProposal(supabase, admin, o, rows, fuls, duePrev, plan, body, cors);
+  }
 
   if (plan.problems.length > 0) return json(cors, { error: "La modification ne peut pas être enregistrée", problems: plan.problems, data: publicPlan(plan) }, 422);
   if (plan.settle.needsChoice && !plan.choice) {
