@@ -1,5 +1,5 @@
 import { digitSoldOut } from "@/lib/numberCandleStock";
-import { flavourAllowedForDesign } from "@/lib/genderReveal";
+import { flavourAllowedForDesign, isGenderRevealCake } from "@/lib/genderReveal";
 import { useState, useRef, useEffect } from "react";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
@@ -1158,6 +1158,12 @@ const RegularItemSummary = ({ item }: { item: any }) => {
             <span className="text-muted-foreground text-xs">{t("included", "inclus")}</span>
           </div>
         )}
+        {/* Gender Reveal (09.12.2026) : Vanille ou Chocolat seulement ; un ancien choix est à refaire. */}
+        {isGenderRevealCake(item.style, item.extras) && !!item.flavor && !flavourAllowedForDesign(item.flavor, item.style, item.extras) && (
+          <p className="text-xs text-destructive font-medium" data-testid="gender-reveal-flavour-warning">
+            {t(`${"For a Gender Reveal, please choose Vanilla or Chocolate."} Click Edit to change the flavour.`, `${"Pour un Gender Reveal, choisissez Vanille ou Chocolat."} Cliquez sur Modifier pour changer le parfum.`)}
+          </p>
+        )}
         {/* An Inspiration cake's styleName is the unhelpful "Inspiration #N"
             — the actual photo is now shown as a thumbnail at the top of
             this card (item.designImageUrl), so this row only needs a
@@ -1380,8 +1386,14 @@ const CartItemEditor = ({
 
       {/* Flavor with images */}
       <EditSection label={t("Flavor", "Parfum")} tooltip={t("Please select the flavour of your cake.", "Veuillez sélectionner le parfum de votre gâteau.")} required>
+        {isGenderRevealCake(item.style, item.extras) && (
+          <p className={cn("text-xs mb-2", item.flavor && !flavourAllowedForDesign(item.flavor, item.style, item.extras) ? "text-destructive font-medium" : "text-muted-foreground")}>
+            {t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")}
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size) && flavourAllowedForDesign(f.id, item.style, item.extras)) || f.id === item.flavor).map(flavor => (
+          {/* Gender Reveal : un parfum non permis n'est plus proposé (ni gardé sélectionné). */}
+          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size) && flavourAllowedForDesign(f.id, item.style, item.extras)) || (f.id === item.flavor && flavourAllowedForDesign(f.id, item.style, item.extras))).map(flavor => (
             <button
               key={flavor.id}
               onClick={() => onFlavorChange(flavor.id)}

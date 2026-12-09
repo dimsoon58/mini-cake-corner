@@ -1298,6 +1298,15 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   // taille — forme (et son supplément), extras, doré — pour que le total
   // affiché soit celui que le serveur recalcule. Un parfum indisponible
   // (ex. sans gluten en Rectangle M) est vidé : la cliente en choisit un autre.
+  // Gender Reveal (09.12.2026) : Vanille ou Chocolat seulement. Un autre
+  // parfum déjà choisi est effacé : la cliente doit choisir Vanille ou Chocolat.
+  useEffect(() => {
+    if (selectedCake?.styleId !== "gender-reveal" || !selections.flavor) return;
+    if (!flavourAllowedForDesign(selections.flavor, selectedCake.styleId)) {
+      setSelections((prev) => ({ ...prev, flavor: "" }));
+    }
+  }, [selectedCake?.styleId, selections.flavor]);
+
   const changeSize = (size: string) => {
     setSelections((prev) => {
       const shapeOk = shapes.some((sh) => sh.id === prev.shape && size in sh.extraPrice) && !isRectangleSize(size);
@@ -1595,9 +1604,15 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     }
 
     // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
-    // Gender Reveal : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.
+    // Gender Reveal : Vanille ou Chocolat (normal ou sans gluten) seulement.
     if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake.styleId))) {
-      toast({ title: t("Flavour required", "Parfum requis"), description: t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."), variant: "destructive" });
+      toast({
+        title: t("Flavour required", "Parfum requis"),
+        description: selectedCake.styleId === "gender-reveal"
+          ? t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")
+          : t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."),
+        variant: "destructive",
+      });
       return;
     }
 
@@ -2217,7 +2232,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         { label: t("Deluxe", "Deluxe"), items: deluxeFlavors },
                       ];
                   // Rectangle M : seulement les parfums qui ont un tarif dans cette taille (pas de sans gluten).
-                  // Gender Reveal : seulement Vanille, Red Velvet, Chocolat (normal ou sans gluten).
+                  // Gender Reveal : seulement Vanille et Chocolat (normal ou sans gluten).
                   const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake?.styleId));
                   const sizeGroups = groups.map((g) => ({ ...g, items: forSize(g.items) })).filter((g) => g.items.length > 0);
                   const glutenFreeOffered = forSize([...glutenFreeStandardFlavors, ...glutenFreePremiumFlavors, ...glutenFreeDeluxeFlavors]).length > 0;
@@ -2246,6 +2261,11 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     </>
                   );
                 })()}
+                {selectedCake?.styleId === "gender-reveal" && (
+                  <p className={`text-xs ${selections.flavor ? "text-muted-foreground" : "text-destructive font-medium"}`} data-testid="gender-reveal-flavour-hint">
+                    {t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")}
+                  </p>
+                )}
                 <AllergenNotice className="pt-1" />
               </div>
 

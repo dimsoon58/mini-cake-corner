@@ -1,5 +1,5 @@
-// Gender Reveal (05.12.2026, Mel) : goûts Vanille, Red Velvet, Chocolat,
-// en normal ou sans gluten, seulement. Site (src/lib/genderReveal.ts) =
+// Gender Reveal (09.12.2026, Mel) : goûts Vanille et Chocolat (normal ou
+// sans gluten) seulement ; Red Velvet retiré. Site (src/lib/genderReveal.ts) =
 // serveur (_shared/gender-reveal.ts, contrôle de create-postfinance-payment).
 //   node test_gender_reveal_flavours.mjs   (esbuild installé)
 import { build } from "esbuild";
@@ -21,9 +21,9 @@ const { srv, site, CAKE_FLAVORS } = await import(path.join(tmp, "b.mjs"));
 let pass = 0, fail = 0;
 const ok = (c, msg, extra) => { if (c) { pass++; console.log("PASS", msg); } else { fail++; console.log("FAIL", msg, extra !== undefined ? JSON.stringify(extra) : ""); } };
 
-const want = ["vanilla", "red-velvet", "chocolate", "vanilla-gf", "red-velvet-gf", "chocolate-gf"];
-ok(JSON.stringify(srv.GENDER_REVEAL_FLAVOR_IDS) === JSON.stringify(want) && JSON.stringify(site.GENDER_REVEAL_FLAVOR_IDS) === JSON.stringify(want), "6 goûts permis (site = serveur)");
-ok(want.every((f) => f in CAKE_FLAVORS), "Les 6 goûts existent dans le catalogue des prix");
+const want = ["vanilla", "chocolate", "vanilla-gf", "chocolate-gf"];
+ok(JSON.stringify(srv.GENDER_REVEAL_FLAVOR_IDS) === JSON.stringify(want) && JSON.stringify(site.GENDER_REVEAL_FLAVOR_IDS) === JSON.stringify(want), "4 goûts permis (site = serveur)");
+ok(want.every((f) => f in CAKE_FLAVORS), "Les 4 goûts existent dans le catalogue des prix");
 
 for (const f of Object.keys(CAKE_FLAVORS)) {
   const allowed = want.includes(f);
@@ -43,5 +43,13 @@ const iCheck = cpp.indexOf("genderRevealFlavourError(pricingItems[i])");
 const iPrice = cpp.indexOf("const result = priceOrderItem(pricingItems[i]);");
 ok(cpp.includes('from "../_shared/gender-reveal.ts"') && iCheck > 0 && iCheck < iPrice, "Paiement : contrôle Gender Reveal avant le prix");
 
+ok(srv.genderRevealFlavourError({ design: "gender-reveal", extras: [], flavors: ["red-velvet"] })?.startsWith("GENDER_REVEAL_FLAVOR"), "Red Velvet : refusé à la validation (serveur)");
+// Site : messages et remise à zéro
+const srcOf = (f) => fs.readFileSync(path.join(REPO, f), "utf8");
+const catalog = srcOf("src/pages/Catalog.tsx"), cart = srcOf("src/pages/Cart.tsx"), checkout = srcOf("src/pages/Checkout.tsx");
+ok(/styleId !== "gender-reveal"[\s\S]{0,200}flavourAllowedForDesign\(selections\.flavor[\s\S]{0,120}flavor: ""/.test(catalog), "Fiche : un autre parfum déjà choisi est effacé pour un Gender Reveal");
+ok(catalog.includes("Pour un Gender Reveal, choisissez Vanille ou Chocolat.") && catalog.includes('data-testid="gender-reveal-flavour-hint"'), "Fiche : « choisissez Vanille ou Chocolat » affiché");
+ok(cart.includes('data-testid="gender-reveal-flavour-warning"') && cart.includes("(f.id === item.flavor && flavourAllowedForDesign(f.id, item.style, item.extras))"), "Panier : ancien parfum plus proposé ni sélectionné, message affiché");
+ok(checkout.includes("Merci de choisir Vanille ou Chocolat dans le panier.") && !/Red Velvet ou Chocolat/.test(catalog + cart + checkout), "Validation : message Vanille ou Chocolat, plus de Red Velvet");
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

@@ -1027,7 +1027,7 @@ const Checkout = () => {
       return;
     }
 
-    // Gender Reveal (05.12.2026) : Vanille, Red Velvet ou Chocolat (normal ou
+    // Gender Reveal (09.12.2026) : Vanille ou Chocolat (normal ou
     // sans gluten) seulement — même règle que create-postfinance-payment.
     const genderRevealBadFlavour = items.find((it) =>
       (it.product === "bento_cake" || it.product === "rectangle_cake") && !!it.flavor && !flavourAllowedForDesign(it.flavor, it.style, it.extras));
@@ -1035,8 +1035,8 @@ const Checkout = () => {
       toast({
         title: t("Flavour not available", "Parfum non disponible"),
         description: t(
-          "The Gender Reveal cake is only available in Vanilla, Red Velvet or Chocolate (also gluten-free). Please change the flavour in your cart.",
-          "Le Gender Reveal existe seulement en Vanille, Red Velvet ou Chocolat (aussi sans gluten). Merci de changer le parfum dans le panier.",
+          "The Gender Reveal cake is only available in Vanilla or Chocolate (also gluten-free). Please choose Vanilla or Chocolate in your cart.",
+          "Le Gender Reveal existe seulement en Vanille ou Chocolat (aussi sans gluten). Merci de choisir Vanille ou Chocolat dans le panier.",
         ),
         variant: "destructive",
       });

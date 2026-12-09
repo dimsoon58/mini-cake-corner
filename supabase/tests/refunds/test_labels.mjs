@@ -266,27 +266,46 @@ check("Informations essentielles manquantes signalées (goût, client, couleur d
 // Type de déco : noms du site (minuscules, répétés), quantités des commandes manuelles, couleurs à part.
 const base0 = items.find((i) => i.id === iEmpty);
 
-// ── Gender Reveal (05.12.2026) : bandeau noir sous le goût ──
-check("Gender Reveal : couleur intérieure dans le bandeau, plus répétée dans Couleur déco", lg.genderReveal === "GENDER REVEAL — intérieur : Rose" && !nb(lg.colours).includes("Intérieur"), [lg.genderReveal, lg.colours]);
+// ── Gender Reveal (09.12.2026) : goût DANS un bloc encadré « ATTENTION • GENDER REVEAL » ──
+check("Gender Reveal : goût + intérieur dans le bloc, plus répétés dans Couleur déco", /INTÉRIEUR ROSE$/.test(lg.genderReveal ?? "") && !nb(lg.colours).includes("Intérieur"), [lg.genderReveal, lg.colours]);
 const grOf = (patch) => L.cakeLabelsFor({ ...base0, inside_color: null, design: "normal-with-border", extra: null, ...patch })[0].genderReveal;
-check("Gender Reveal : design → bandeau", grOf({ design: "gender-reveal", inside_color: "Bleu" }) === "GENDER REVEAL — intérieur : Bleu");
-check("Gender Reveal : extra admin « Gender Reveal » → bandeau", grOf({ extra: "Ribbons, Gender Reveal", inside_color: "Rose" }) === "GENDER REVEAL — intérieur : Rose");
-check("Gender Reveal sans couleur intérieure → « intérieur à vérifier »", grOf({ design: "gender-reveal" }) === "GENDER REVEAL — intérieur à vérifier");
-check("Pas de Gender Reveal → pas de bandeau", grOf({}) === null);
-{
-  const c = L.cakeLabelsFor({ ...base0, design: "gender-reveal", inside_color: "Rose", extra: null })[0];
-  const [pg] = L.layoutCake(c, measure);
-  const iGout = pg.ops.findIndex((o) => o.type === "text" && o.text.startsWith("Goût"));
-  const iFill = pg.ops.findIndex((o, k) => k > iGout && o.type === "fill");
-  const band = pg.ops.slice(iFill, iFill + 3);
-  const fill = pg.ops[iFill], goutY = pg.ops[iGout]?.y;
+check("Gender Reveal Vanille + Rose → « VANILLE • INTÉRIEUR ROSE »", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "Rose" }) === "VANILLE • INTÉRIEUR ROSE", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "Rose" }));
+check("Gender Reveal Chocolat (nom enregistré « Chocolate ») + Bleu → « CHOCOLAT • INTÉRIEUR BLEU »", grOf({ design: "gender-reveal", flavors: ["Chocolate"], inside_color: "Bleu" }) === "CHOCOLAT • INTÉRIEUR BLEU", grOf({ design: "gender-reveal", flavors: ["Chocolate"], inside_color: "Bleu" }));
+check("Couleur en anglais (pink / blue) → ROSE / BLEU", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "pink" }) === "VANILLE • INTÉRIEUR ROSE" && grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "blue" }) === "VANILLE • INTÉRIEUR BLEU");
+check("Extra admin « Gender Reveal » → bloc", grOf({ extra: "Ribbons, Gender Reveal", flavors: ["vanilla"], inside_color: "Rose" }) === "VANILLE • INTÉRIEUR ROSE");
+check("Sans couleur intérieure → « COULEUR INTÉRIEURE À CONFIRMER » dans le même bloc", grOf({ design: "gender-reveal", flavors: ["vanilla"] }) === "VANILLE • COULEUR INTÉRIEURE À CONFIRMER");
+check("Ancienne commande (Red Velvet) : goût gardé tel quel dans le bloc", grOf({ design: "gender-reveal", flavors: ["Red Velvet"], inside_color: "Rose" }) === "RED VELVET • INTÉRIEUR ROSE", grOf({ design: "gender-reveal", flavors: ["Red Velvet"], inside_color: "Rose" }));
+check("Pas de Gender Reveal → pas de bloc", grOf({}) === null);
+for (const [fl, col, want] of [["vanilla", "Rose", "VANILLE • INTÉRIEUR ROSE"], ["chocolate", "Bleu", "CHOCOLAT • INTÉRIEUR BLEU"]]) {
+  const c = L.cakeLabelsFor({ ...base0, design: "gender-reveal", flavors: [fl], inside_color: col, extra: null })[0];
+  const pages = L.layoutCake(c, measure);
+  const [pg] = pages;
+  const texts = L.pageText(pg);
+  const iTitle = pg.ops.findIndex((o) => o.type === "text" && o.text.includes("ATTENTION"));
+  // détail : une ligne « VANILLE • INTÉRIEUR ROSE », ou goût puis couleur chacun sur sa ligne
+  const after = pg.ops.map((o, k) => [o, k]).filter(([o, k]) => k > iTitle && o.type === "text" && !o.white && !o.text.startsWith("Design") && !o.text.startsWith("Base"));
+  const detailOps = after.slice(0, want.split(" • ").length).filter(([o]) => want.includes(o.text));
+  const iDetail = detailOps.length ? detailOps[0][1] : -1;
+  const detailText = detailOps.map(([o]) => o.text).join(" • ").replace(" •  • ", " • ");
+  const iProduct = pg.ops.findIndex((o) => o.type === "text" && c.productLine.startsWith(o.text.replace(/ ·$/, "")));
   const iDesign = pg.ops.findIndex((o) => o.type === "text" && o.text.startsWith("Design"));
-  check("Étiquette : bandeau noir juste après le goût (triangle + texte blanc), avant le design",
-    iGout >= 0 && iFill === iGout + 2 && band[1].type === "warn" && band[2].type === "text" && band[2].white && band[2].text.includes("GENDER REVEAL")
-      && fill.y > goutY && (iDesign < 0 || iDesign > iFill), pg.ops.slice(iGout, iGout + 5));
+  const fills = pg.ops.filter((o) => o.type === "fill");
+  const title = pg.ops[iTitle], detail = pg.ops[iDetail];
+  check(`Étiquette ${want} : 1 étiquette, bloc juste après le produit, avant le design, pas de ligne « Goût » à part`,
+    pages.length === 1 && iProduct >= 0 && iTitle > iProduct && iDetail > iTitle && (iDesign < 0 || iDesign > iDetail)
+      && (detailText === want || detailOps.map(([o]) => o.text).join(" • ") === want) && !texts.some((t) => t.startsWith("Goût")), [texts, detailText]);
+  check(`Étiquette ${want} : titre blanc sur bandeau noir avec triangle, détail en gras noir`,
+    texts.join(" ").includes("ATTENTION • GENDER REVEAL") && title.white === true && title.font.bold && detail.font.bold && !detail.white
+      && pg.ops.some((o) => o.type === "warn") && detail.font.size >= 24 && detail.font.size > title.font.size, [title, detail]);
+  // cadre : 4 côtés pleins autour du titre et du détail
+  const frame = fills.filter((f) => f.w <= 10 || f.h <= 10);
+  const lastDetail = detailOps.length ? detailOps[detailOps.length - 1][0] : detail;
+  const top = Math.min(...frame.map((f) => f.y)), bottom = Math.max(...frame.map((f) => f.y + f.h));
+  check(`Étiquette ${want} : cadre noir épais (≥ 4 px) qui entoure titre et détail`,
+    frame.length >= 4 && frame.every((f) => Math.min(f.w, f.h) >= 4) && top < title.y && bottom > lastDetail.y + lastDetail.font.size, frame);
   const row = L.niimbotRow(c);
-  check("Excel : « ATTENTION GENDER REVEAL » dans Goût, Alertes et Détails (une fois)",
-    row["Goût"].includes("ATTENTION GENDER REVEAL — intérieur : Rose") && row.Alertes.startsWith("ATTENTION GENDER REVEAL") && row["Détails"].split("ATTENTION GENDER REVEAL").length === 2, row);
+  check(`Excel ${want} : « ATTENTION • GENDER REVEAL — ${want} » dans Goût, Alertes et Détails (une fois)`,
+    row["Goût"] === `ATTENTION • GENDER REVEAL — ${want}` && row.Alertes.startsWith("ATTENTION • GENDER REVEAL") && row["Détails"].split("ATTENTION • GENDER REVEAL").length === 2 && !row["Détails"].includes("Goût :"), row);
 }
 const deco = (extra) => L.cakeLabelsFor({ ...base0, extra })[0].decoType;
 check("Déco du site : noms en minuscules, répétitions comptées, couleurs ignorées", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold") === "Feuilles d'or, Bordure de perles (chacune) ×2", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold"));
