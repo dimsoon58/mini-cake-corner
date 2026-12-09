@@ -7,7 +7,7 @@
 // @/data/customization) — no new data source, no raw id ever shown to
 // either audience when a real catalogue name exists for it.
 import { isRectangleSize } from "@/lib/rectangleM";
-import { sizes, shapes, styles, baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { sizes, shapes, styles, styleNamesFr, baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { christmasDesignName } from "@/data/christmas";
 import { colourFr } from "@/data/catalogLabelsFr";
 
@@ -115,7 +115,14 @@ export function cartItemTitle(
   return item.sizeName || t(PRODUCT_LABELS[item.product]?.en, PRODUCT_LABELS[item.product]?.fr) || item.product;
 }
 
-export function designLabel(designId: string): string {
+/** Nom du design d'un article du panier : suit la langue affichée pour les designs qui ont un nom français, sinon le nom enregistré à l'ajout. */
+export function cartStyleName(item: { style?: string | null; styleName?: string | null }, lang: "en" | "fr"): string {
+  return item.style && styleNamesFr[item.style] ? designLabel(item.style, lang) : (item.styleName ?? "");
+}
+
+export function designLabel(designId: string, lang: "en" | "fr" = "en"): string {
+  // Nom français seulement pour les designs qui en ont un (collection Originale).
+  if (lang === "fr" && styleNamesFr[designId]) return styleNamesFr[designId];
   return styles.find((s) => s.id === designId)?.name || christmasDesignName(designId) || prettifyId(designId);
 }
 

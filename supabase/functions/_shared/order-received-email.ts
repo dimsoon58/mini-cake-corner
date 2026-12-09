@@ -98,7 +98,7 @@ function physicalItemDescription(item: any, lang: "en" | "fr"): string {
   // Noël : le nom du gâteau ou de la bûche d'abord (« Le Sapin de Noël — Medium — Marron »).
   const christmasName = item.design ? CHRISTMAS_DESIGN_NAMES[item.design] : undefined;
   if (christmasName) return `${christmasName} — ${sizePart}${flavourPart}`.trim();
-  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  return `${rectangleMDesignPrefix(item, lang)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 
 // orders.lang is written by Checkout.tsx directly; French is the default.

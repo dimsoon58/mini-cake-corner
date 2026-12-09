@@ -138,7 +138,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
       <select value={item.design ?? ""} onChange={(e) => changeDesign(e.target.value)} className={field} data-testid="design-select">
         {noelCake && !designs.includes(item.design ?? "") && <option value={item.design ?? ""} hidden>{noelName(item.design ?? "")}</option>}
         <optgroup label={t("Designs", "Designs")}>
-          {(noelCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : designs).map((d) => <option key={d} value={d}>{labelDesign(d)}</option>)}
+          {(noelCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : designs).map((d) => <option key={d} value={d}>{labelDesign(d, l)}</option>)}
         </optgroup>
         {item.product === "bento_cake" && noel && (
           <optgroup label={t("Christmas", "Noël")}>

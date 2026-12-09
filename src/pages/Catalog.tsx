@@ -26,7 +26,7 @@ import ExtraImageLightbox from "@/components/ExtraImageLightbox";
 import { GlutenFreeToggle } from "@/components/GlutenFreeToggle";
 import { PriceSummaryBar, PriceSummaryPanel, type PriceLine } from "@/components/PriceSummary";
 import { allergenMap, AllergenNotice } from "@/data/allergens";
-import { getExcludedExtras, designAllowedExtras, extraGroups, extraDescriptions } from "@/data/customization";
+import { getExcludedExtras, designAllowedExtras, extraGroups, extraDescriptions, styleNamesFr } from "@/data/customization";
 import { RibbonStainNotice } from "@/components/RibbonStainNotice";
 import { useCart } from "@/context/CartContext";
 import type { CandleSelection } from "@/context/CartContext";
@@ -651,6 +651,30 @@ const catalog = [
     stylePrice: { retro: 21, medium: 33, large: 45, [RECTANGLE_M_SIZE]: 55 },
     disableText: true,
   },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris dans le
+  // supplément. PHOTO PROVISOIRE (framboises du Rectangle) en attendant les vraies.
+  {
+    id: "raspberry-cloud",
+    name: "Raspberry Cloud",
+    description: "A white cake decorated with raspberries",
+    priceRange: "CHF 46 – 180",
+    image: rectangleRaspberries,
+    styleId: "raspberry-cloud",
+    styleName: "Raspberry Cloud",
+    stylePrice: { retro: 6, medium: 8, large: 15, [RECTANGLE_M_SIZE]: 20 },
+    disableText: false,
+  },
+  {
+    id: "ruby-sparkle",
+    name: "Ruby Sparkle",
+    description: "A cake decorated with pomegranate and red grapes",
+    priceRange: "CHF 48 – 182",
+    image: rectangleRaspberries,
+    styleId: "ruby-sparkle",
+    styleName: "Ruby Sparkle",
+    stylePrice: { retro: 8, medium: 10, large: 17, [RECTANGLE_M_SIZE]: 23 },
+    disableText: false,
+  },
   {
     id: "rectangle-signature",
     name: "Signature Rectangle Cake",
@@ -748,6 +772,10 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
   "normal-with-border": { secondaryLabel: "Border colour", secondaryMax: 1 },
   "normal-without-border": { secondaryLabel: null },
   "golden-cake": { showBase: false, secondaryLabel: null },
+  // Gâteau blanc : ni couleur de base ni couleur de décor (les fruits font le décor).
+  "raspberry-cloud": { showBase: false, secondaryLabel: null },
+  // Couleur de base au choix ; le décor (grenade, raisins) n'a pas de couleur à choisir.
+  "ruby-sparkle": { secondaryLabel: null },
   "roses-please": { secondaryLabel: "Border colour", secondaryMax: 1, roseColor: true }, // rose section labelled "Roses Colour"
   "butterfly-garden": {
     secondaryLabel: "Second colour (optional)",
@@ -786,7 +814,7 @@ const collections = [
   { title: "The Best Sellers Collection", anchor: "best-sellers", ids: ["retro-cake", "roses-please", "pearl-border-retro"] },
   { title: "The Iconic Collection", anchor: "iconic", ids: ["shag-cake", "gems", "butterfly-garden", "heart-bomb"] },
   { title: "The Minimal Collection", anchor: "minimal", ids: ["normal-with-border", "normal-without-border"] },
-  { title: "The Original Collection", anchor: "original", ids: ["golden-cake", "rainbow-cake", "retro-ribbons-glitter"] },
+  { title: "The Original Collection", anchor: "original", ids: ["golden-cake", "rainbow-cake", "retro-ribbons-glitter", "raspberry-cloud", "ruby-sparkle"] },
   { title: "The Personalised Collection", anchor: "personalised", ids: ["printed-picture", "gender-reveal", "drawing"] },
   { title: "The Rectangle Cakes", anchor: "rectangle-cakes", ids: ["rectangle-signature", "rectangle-raspberries", "rectangle-flowers"] },
 ];
@@ -908,6 +936,8 @@ const cakeNameFr: Record<string, string> = {
   "rectangle-flowers": "Flowers Rectangle Cake",
   "normal-without-border": "Normal without Border",
   "normal-with-border": "Normal with Border",
+  "raspberry-cloud": styleNamesFr["raspberry-cloud"],
+  "ruby-sparkle": styleNamesFr["ruby-sparkle"],
 };
 const cakeDescFr: Record<string, string> = {
   "rectangle-signature": "Notre gâteau rectangle signature, poché à la main.",
@@ -933,6 +963,8 @@ const cakeDescFr: Record<string, string> = {
   "golden-cake": "Un gâteau entièrement doré et luxueux",
   "pearl-number": "Personnalisez avec un chiffre en perles",
   "retro-ribbons-glitter": "Un gâteau rétro sublimé de paillettes à souffler pour une finition spectaculaire.",
+  "raspberry-cloud": "Un gâteau blanc décoré de framboises",
+  "ruby-sparkle": "Un gâteau décoré de grenade et de raisins rouges",
   "butterfly-garden": "Un gâteau dégradé, orné de perles et de papillons comestibles.",
   "glitter-base": "Une base pailletée et scintillante entourée de feuilles d'or",
   "gender-reveal": "Choisissez la couleur intérieure. Parfait pour votre annonce si spéciale",
@@ -963,6 +995,7 @@ const styleNameFr: Record<string, string> = {
   "glitter-base": "Glitter Base",
   "gender-reveal": "Gender Reveal",
   "sprinkles-with-border": "Sprinkles with Border",
+  ...styleNamesFr,
 };
 // The two presentations of the Small size — see the size menu in the sheet.
 const SMALL_BOX_IDS = ["bento", "retro"];
@@ -1695,7 +1728,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     const sizeObj = sizes.find(s => s.id === selections.size);
     const shapeObj = shapes.find(s => s.id === selections.shape);
     const flavorObj = flavors.find(f => f.id === selections.flavor);
-    const genderWhite = selectedCake.styleId === "gender-reveal";
+    // Base blanche imposée : Gender Reveal, Nuage de Framboises (gâteau blanc).
+    const genderWhite = selectedCake.styleId === "gender-reveal" || selectedCake.styleId === "raspberry-cloud";
     const baseColorObj = baseColors.find(c => c.id === (genderWhite ? "white" : selections.baseColor));
     const decoColorNames = selections.decorationColors.map(id => [...baseColors, GOLD_COLOUR].find(c => c.id === id)?.name || "").filter(Boolean);
     if (selectedCake.styleId === "rainbow-cake") {
@@ -1779,7 +1813,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       // ("inspiration-N", set in openInspiration()); send THAT as the
       // design/style actually priced and stored, only for this one case.
       style: selectedCake.styleId === "inspiration" ? selectedCake.id : selectedCake.styleId,
-      styleName: selectedCake.styleName,
+      // Nom du design dans la langue du parcours (designs qui ont un nom français).
+      styleName: styleNamesFr[selectedCake.styleId] ? t(selectedCake.styleName, styleNamesFr[selectedCake.styleId]) : selectedCake.styleName,
       baseColor: genderWhite ? "white" : selections.baseColor,
       baseColorName: baseColorObj?.name || "",
       decorationColor: [
@@ -2145,7 +2180,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   if (!surcharge && surcharge !== 0) return null;
                   return (
                     <p className="mt-2 mb-1 text-[13px] text-foreground/50">
-                      {t("Design", "Design")} : {selectedCake?.name}
+                      {t("Design", "Design")} : {selectedCake ? t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
                       {surcharge > 0 && (
                         <span className="ml-1 font-semibold text-foreground/70">&middot; +CHF {surcharge}</span>
                       )}

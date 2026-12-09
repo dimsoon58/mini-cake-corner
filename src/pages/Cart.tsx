@@ -38,7 +38,7 @@ import { FlavorDesc } from "@/data/flavorDesc";
 import { supabase } from "@/integrations/supabase/client";
 import { NUMBER_CANDLE_ID, NUMBER_CANDLE_PRICE, NUMBER_CANDLE_DIGITS, priceCandleSelection, composeCandleName, upsertCandleSelection, removeCandleSelection } from "@/lib/candleCartHelpers";
 import { ColorFamilyCandleCard, FAMILY_CANDLE_COLORS } from "@/components/ColorFamilyCandleCard";
-import { splitComment, flavorLabel, shapeLabel, cartItemTitle, colourLabel } from "@/lib/orderLabels";
+import { splitComment, flavorLabel, shapeLabel, cartItemTitle, colourLabel, cartStyleName } from "@/lib/orderLabels";
 import {
   sizes,
   shapes,
@@ -1186,13 +1186,13 @@ const RegularItemSummary = ({ item }: { item: any }) => {
           <>
             {styleExtra > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("Design:", "Design :")} {item.styleName}</span>
+                <span className="text-muted-foreground">{t("Design:", "Design :")} {cartStyleName(item, lang)}</span>
                 <span className="text-foreground">+ CHF {formatChf(styleExtra)}</span>
               </div>
             )}
             {styleExtra === 0 && item.styleName && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("Design:", "Design :")} {item.styleName}</span>
+                <span className="text-muted-foreground">{t("Design:", "Design :")} {cartStyleName(item, lang)}</span>
                 <span className="text-muted-foreground text-xs">{t("included", "inclus")}</span>
               </div>
             )}
@@ -1418,7 +1418,7 @@ const CartItemEditor = ({
           without border, image never sent). The design is only chosen in
           the catalogue, where every rule and upload applies. */}
       <EditSection label={t("Design", "Design")} tooltip={t("To choose another design, remove this cake and pick the new design in the catalogue.", "Pour choisir un autre design, supprimez ce gâteau et choisissez le nouveau design dans le catalogue.")}>
-        <p className="text-sm font-medium text-foreground">{item.style?.startsWith("inspiration-") ? t("Inspiration photo", "Photo d'inspiration") : item.styleName}</p>
+        <p className="text-sm font-medium text-foreground">{item.style?.startsWith("inspiration-") ? t("Inspiration photo", "Photo d'inspiration") : cartStyleName(item, lang)}</p>
         <p className="text-xs text-muted-foreground">
           {t("To choose another design, remove this cake and pick the new design in the catalogue.", "Pour choisir un autre design, supprimez ce gâteau et choisissez le nouveau design dans le catalogue.")}
         </p>

@@ -30,11 +30,27 @@ export const CAKE_DESIGN_NAMES: Record<string, string> = {
   "rectangle-signature": "Signature Rectangle Cake",
   "rectangle-flowers": "Flowers Rectangle Cake",
   "rectangle-raspberries": "Raspberries Rectangle Cake",
+  "raspberry-cloud": "Raspberry Cloud",
+  "ruby-sparkle": "Ruby Sparkle",
 };
 
+// Designs qui ont un vrai nom français (collection Originale, 09.12.2026) :
+// le nom suit la langue de la commande / du document. Les autres designs
+// gardent leur nom anglais partout (inchangé).
+export const CAKE_DESIGN_NAMES_FR: Record<string, string> = {
+  "raspberry-cloud": "Nuage de Framboises",
+  "ruby-sparkle": "Éclat Rubis",
+};
+
+/** Nom public du design dans la langue voulue ; undefined si inconnu. */
+export function cakeDesignName(designId: string | null | undefined, lang: "en" | "fr" = "en"): string | undefined {
+  if (!designId) return undefined;
+  return (lang === "fr" ? CAKE_DESIGN_NAMES_FR[designId] : undefined) ?? CAKE_DESIGN_NAMES[designId];
+}
+
 /** « Retro Cake – » devant le libellé d'un Rectangle M ; "" pour toute autre taille (documents historiques inchangés). */
-export function rectangleMDesignPrefix(item: { size?: string | null; design?: string | null }): string {
+export function rectangleMDesignPrefix(item: { size?: string | null; design?: string | null }, lang: "en" | "fr" = "en"): string {
   if (item.size !== RECTANGLE_M_SIZE || !item.design) return "";
-  const name = CAKE_DESIGN_NAMES[item.design];
+  const name = cakeDesignName(item.design, lang);
   return name ? `${name} – ` : "";
 }

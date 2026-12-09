@@ -228,7 +228,18 @@ export const styles = [
   { id: "rectangle-signature", name: "Signature Rectangle Cake", price: { rectangle: 30, [RECTANGLE_M_SIZE]: 30 } as Record<string, number>, image: rectangleSignature },
   { id: "rectangle-raspberries", name: "Raspberries Rectangle Cake", price: { rectangle: 60, [RECTANGLE_M_SIZE]: 60 } as Record<string, number>, image: rectangleRaspberries },
   { id: "rectangle-flowers", name: "Flowers Rectangle Cake", price: { rectangle: 45, [RECTANGLE_M_SIZE]: 45 } as Record<string, number>, image: rectangleFlowers },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris. PHOTOS PROVISOIRES
+  // (aucune photo de ces gâteaux pour l'instant) : à remplacer par les vraies.
+  { id: "raspberry-cloud", name: "Raspberry Cloud", price: { retro: 6, medium: 8, large: 15, [RECTANGLE_M_SIZE]: 20 } as Record<string, number>, image: rectangleRaspberries },
+  { id: "ruby-sparkle", name: "Ruby Sparkle", price: { retro: 8, medium: 10, large: 17, [RECTANGLE_M_SIZE]: 23 } as Record<string, number>, image: rectangleRaspberries },
 ];
+
+// Noms français des designs qui en ont un (les autres gardent leur nom anglais
+// partout). Serveur : CAKE_DESIGN_NAMES_FR dans _shared/rectangle-m.ts — garder en phase.
+export const styleNamesFr: Record<string, string> = {
+  "raspberry-cloud": "Nuage de Framboises",
+  "ruby-sparkle": "Éclat Rubis",
+};
 
 export const extraDescriptions: Record<string, string> = {
   "cherries": "Candied cherries placed on top of the cake.",
@@ -448,6 +459,9 @@ export const designExcludedExtras: Record<string, string[]> = {
   "normal-with-border": [],
   "sprinkles-with-border": ["sprinkles"],
   "retro-vintage": ["retro", "pearl-border"],
+  // Collection Originale (09.12.2026) : mêmes extras que le Retro Cake.
+  "raspberry-cloud": ["retro", "pearl-border"],
+  "ruby-sparkle": ["retro", "pearl-border"],
   "golden-cake": ["retro", "pearl-border", "glitter", "glitter-base", "glitter-cherries", "glitter-in-the-air", "sprinkles"],
   "rainbow-cake": ["retro", "sprinkles", "printed-picture"],
   "shag-cake": ["retro", "heart", "printed-picture"],

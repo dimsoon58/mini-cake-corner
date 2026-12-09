@@ -1,4 +1,4 @@
-import { CAKE_DESIGN_NAMES, RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
+import { cakeDesignName, RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "./email-darkmode.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
 
@@ -100,8 +100,8 @@ export function shapeLabel(shapeId: string, lang: "en" | "fr"): string {
   const table = lang === "fr" ? SHAPE_LABELS_FR : SHAPE_LABELS_EN;
   return table[shapeId] || prettifyId(shapeId);
 }
-export function designLabel(designId: string): string {
-  return CHRISTMAS_DESIGN_NAMES[designId] ?? CAKE_DESIGN_NAMES[designId] ?? prettifyId(designId);
+export function designLabel(designId: string, lang: "en" | "fr" = "en"): string {
+  return CHRISTMAS_DESIGN_NAMES[designId] ?? cakeDesignName(designId, lang) ?? prettifyId(designId);
 }
 // Dot Cakes/DIY Kit/Printing/Candles: "design" is a fixed internal id,
 // never a real customer choice — showing it would just repeat the product
@@ -128,7 +128,7 @@ export function physicalItemDescription(item: any, lang: "en" | "fr"): string {
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
   const flavourPart = item.flavors?.length ? ` — ${flavorsLabel(item.flavors)}` : "";
-  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  return `${rectangleMDesignPrefix(item, lang)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 
 export function customerName(order: any): string {
@@ -218,7 +218,7 @@ export function orderDetailsBlockHtml(physicalItems: any[], lang: "en" | "fr"): 
       // real customer choice — showing it would just repeat the product
       // name for no new information (edible_printing is already excluded
       // above via isPrinting).
-      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design)));
+      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design, lang)));
       if (item.base_color) rows.push(row(tr("Base colour", "Couleur de base"), colourName(item.base_color, lang)));
       if (item.decoration_color) rows.push(row(tr("Decoration colour", "Couleur de décoration"), colourListName(item.decoration_color, lang)));
       if (item.text_color) rows.push(row(tr("Text colour", "Couleur du texte"), colourName(item.text_color, lang)));

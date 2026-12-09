@@ -728,7 +728,7 @@ const AdminOrder = () => {
                         {item.design && (
                           <DetailRow
                             label={t("Design / Style", "Design / Style")}
-                            value={`${designLabel(item.design)}${designPhoto ? ` — ${t("Photo", "Photo")} ${designPhoto}` : ""}`}
+                            value={`${designLabel(item.design, lang)}${designPhoto ? ` — ${t("Photo", "Photo")} ${designPhoto}` : ""}`}
                           />
                         )}
                         <ColourRow label={t("Base Colour", "Couleur de base")} items={colourSwatches(item.base_color, lang)} />

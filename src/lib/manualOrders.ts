@@ -242,7 +242,7 @@ export const ADJUSTMENT_REASONS: { id: string; en: string; fr: string }[] = [
 // ── Display names (existing site labels) ─────────────────────────────────
 export const labelSize = (id: string, lang: "en" | "fr") => sizeLabel(id, lang);
 export const labelShape = (id: string, lang: "en" | "fr", size?: string | null) => shapeLabel(id, lang, size);
-export const labelDesign = (id: string) => designLabel(id);
+export const labelDesign = (id: string, lang: "en" | "fr" = "fr") => designLabel(id, lang);
 export const labelExtra = (id: string) => extrasCatalogue.find((e) => e.id === id)?.name ?? id;
 export const labelCandle = (id: string, lang: "en" | "fr") =>
   id === "number-candle" ? (lang === "fr" ? "Bougie chiffre" : "Number candle") : (candleCatalogue.find((c) => c.id === id)?.name ?? id);
@@ -338,7 +338,7 @@ export function labelBreakdownLine(line: QuoteBreakdownLine, catalog: ManualOrde
       const name = all.find((f) => f.id === line.id)?.name ?? line.id;
       return `${fr ? "Parfum" : "Flavour"} ${name}${qty ? ` (${line.quantity} dots)` : ""}`;
     }
-    case "design": return `Design ${labelDesign(line.id)}`;
+    case "design": return `Design ${labelDesign(line.id, lang)}`;
     case "extra": return `${labelExtra(line.id)}${qty}`;
     case "fruit": return fr ? "Supplément fruits" : "Fruit supplement";
     case "custom": return `Extra : ${customExtras?.[Number(line.id)]?.label.trim() || "?"}`;

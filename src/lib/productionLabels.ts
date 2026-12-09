@@ -361,7 +361,7 @@ export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
   const ref = inspirationReference(clean(item.design));
   const design = ref
     ? `Inspiration n°${ref.position}${ref.design ? ` — ${ref.design}` : ""}`
-    : clean(item.design) ? `${designLabel(clean(item.design))}${photo ? ` — photo ${photo}` : ""}` : null;
+    : clean(item.design) ? `${designLabel(clean(item.design), "fr")}${photo ? ` — photo ${photo}` : ""}` : null;
   // Valeur de référence de l'inspiration, seulement si la commande n'a rien.
   const refOnly = (v: string | null | undefined) => (v ? `${v} (réf.)` : null);
   // Gender Reveal : design, extra admin « Gender Reveal » ou couleur intérieure.

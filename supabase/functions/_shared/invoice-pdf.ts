@@ -105,7 +105,7 @@ function physicalItemDescription(item: any, lang: "en" | "fr"): string {
   const christmasName = item.design ? CHRISTMAS_DESIGN_NAMES[item.design] : undefined;
   if (christmasName) return `${christmasName} — ${sizePart}${flavourPart}`.trim();
   // Rectangle M : « Retro Cake – Rectangle M · 40 parts — Red Velvet ».
-  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  return `${rectangleMDesignPrefix(item, lang)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 function formatInvoicePrice(amount: number | string): string {
   const n = typeof amount === "string" ? parseFloat(amount) : amount;

@@ -92,7 +92,7 @@ export function DashboardMonthSummary() {
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Designs les plus vendus</h3>
               {m.topDesigns.length === 0 ? <p className="text-muted-foreground">—</p> : (
-                <ol className="space-y-0.5" data-testid="top-designs">{m.topDesigns.map((r) => <li key={r.key} className="flex gap-2"><span className="flex-1">{designLabel(r.key)}</span><b className="tabular-nums">{r.units}</b></li>)}</ol>
+                <ol className="space-y-0.5" data-testid="top-designs">{m.topDesigns.map((r) => <li key={r.key} className="flex gap-2"><span className="flex-1">{designLabel(r.key, "fr")}</span><b className="tabular-nums">{r.units}</b></li>)}</ol>
               )}
             </div>
             <div>

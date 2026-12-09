@@ -152,6 +152,10 @@ export const CAKE_DESIGNS: Record<string, SizePriceMap> = {
   "rectangle-signature": { rectangle: 30, "rectangle-40": 30 },
   "rectangle-raspberries": { rectangle: 60, "rectangle-40": 60 },
   "rectangle-flowers": { rectangle: 45, "rectangle-40": 45 },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris.
+  // Retro / Medium / Large / Rectangle M seulement.
+  "raspberry-cloud": { retro: 6, medium: 8, large: 15, "rectangle-40": 20 },
+  "ruby-sparkle": { retro: 8, medium: 10, large: 17, "rectangle-40": 23 },
 };
 
 // -- Inspirations gallery --------------------------------------------------

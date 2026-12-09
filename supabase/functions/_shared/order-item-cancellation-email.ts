@@ -9,6 +9,7 @@
 // brut (« dark-red » → « Rouge » / « Red »).
 
 import { colourName, colourListName } from "./catalog-colours.ts";
+import { CAKE_DESIGN_NAMES_FR, cakeDesignName } from "./rectangle-m.ts";
 
 export function esc(value: unknown): string {
   return String(value ?? "")
@@ -81,7 +82,8 @@ export function buildOrderItemCancellationEmail(
   const size = humanize(item.size);
   const flavor = formatFlavors(item.flavors);
   const shape = humanize(item.shape);
-  const design = humanize(item.design);
+  // Collection Originale : nom traduit (« Nuage de Framboises ») ; autres designs inchangés.
+  const design = (CAKE_DESIGN_NAMES_FR[String(item.design ?? "")] ? cakeDesignName(String(item.design), lang) : undefined) ?? humanize(item.design);
   const baseColor = colourName(item.base_color as string, lang);
   const decorationColor = colourListName(item.decoration_color as string, lang);
   const extras = formatExtras(item.extras);

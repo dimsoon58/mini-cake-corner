@@ -56,7 +56,7 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { isOrderDateDisabled, isClosedDay, isClosedDate, CLOSED_DAY_COPY, CLOSED_DATE_COPY, slotRuleCopy, slotsForDate, expressSurchargeBreakdown, expressSummaryLabel, type ExpressGroup } from "@/lib/orderDates";
 import { isChristmasCartItem, isAfterChristmasLastDate } from "@/data/christmas";
-import { cartItemTitle, flavorLabel, shapeLabel, colourLabel } from "@/lib/orderLabels";
+import { cartItemTitle, flavorLabel, shapeLabel, colourLabel, cartStyleName } from "@/lib/orderLabels";
 import { ExpressLegend, ExpressDateNotice, OrderCalendar } from "@/components/ExpressDateNotice";
 import { PostFinanceCheckout } from "@/components/EmbeddedCheckout";
 import { getStoredOrderId, setStoredOrderId, clearStoredOrderId } from "@/lib/checkoutOrderId";
@@ -1629,7 +1629,7 @@ const Checkout = () => {
           sizeName: item.sizeName,
           shapeName: item.shapeName,
           flavorName: item.flavorName,
-          styleName: item.styleName,
+          styleName: cartStyleName(item, lang),
           extrasNames: item.extrasNames,
           total: item.total,
         })),
@@ -2234,7 +2234,7 @@ const Checkout = () => {
                     const styleExtra = isInspiration
                       ? (inspirationObj?.price[item.size as keyof typeof inspirationObj.price] || 0)
                       : (styleObj ? (styleObj.price[item.size as keyof typeof styleObj.price] || 0) : 0);
-                    const styleDisplayName = isInspiration ? t("Inspiration photo", "Photo d'inspiration") : item.styleName;
+                    const styleDisplayName = isInspiration ? t("Inspiration photo", "Photo d'inspiration") : cartStyleName(item, lang);
                     const extraEntries = (item.extras || []).map((extraId: string) => {
                       const extra = catalogExtrasData.find(e => e.id === extraId);
                       if (!extra) return null;

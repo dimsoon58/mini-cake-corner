@@ -175,7 +175,7 @@ function itemsSummary(items: CustomerOrder["order_items"], lang: "en" | "fr"): s
         ? `${item.workshop_type === "paint" ? (lang === "fr" ? "Workshop Peinture" : "Paint Workshop") : (lang === "fr" ? "Workshop Signature" : "Signature Workshop")}${item.workshop_date ? ` (${formatDateCH(item.workshop_date)})` : ""}`
         : item.size
           ? `${sizeLabel(item.size, lang)}${item.flavors?.length ? ` — ${flavorLabel(item.flavors.join(","))}` : ""}`
-          : (item.design ? designLabel(item.design) : ""))
+          : (item.design ? designLabel(item.design, lang) : ""))
     .filter(Boolean)
     .join(", ");
 }
@@ -457,7 +457,7 @@ const MyOrders = () => {
                 would just repeat the product name for no new info. */}
             {item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product) && (
               <p>
-                <strong className="font-semibold text-foreground/80">{t("Design:", "Design :")}</strong> {designLabel(item.design)}
+                <strong className="font-semibold text-foreground/80">{t("Design:", "Design :")}</strong> {designLabel(item.design, lang)}
                 {designPhoto ? ` — ${t("Photo", "Photo")} ${designPhoto}` : ""}
               </p>
             )}
