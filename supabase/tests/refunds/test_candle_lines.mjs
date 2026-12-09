@@ -57,6 +57,7 @@ fs.writeFileSync(entry, [
   `export { renderPage, canvasMeasure } from ${JSON.stringify(path.join(REPO, "src/lib/productionLabelsExport.ts"))};`,
   `export * as cust from ${JSON.stringify(path.join(REPO, "src/data/customization.ts"))};`,
   `export { FAMILY_CANDLE_COLORS } from ${JSON.stringify(path.join(REPO, "src/components/ColorFamilyCandleCard.tsx"))};`,
+  `export * as img from ${JSON.stringify(path.join(REPO, "src/lib/itemDisplayImage.ts"))};`,
   `export { CandleLinesView } from ${JSON.stringify(path.join(REPO, "src/components/CandleLinesView.tsx"))};`,
   `export { renderToStaticMarkup } from "react-dom/server";`,
   `export { createElement } from "react";`,
@@ -251,6 +252,41 @@ const adminSrc = fs.readFileSync(path.join(REPO, "src/pages/AdminOrder.tsx"), "u
 const myOrdersSrc = fs.readFileSync(path.join(REPO, "src/pages/MyOrders.tsx"), "utf8");
 ok(adminSrc.includes("candleLines(item, lang)") && adminSrc.includes("<CandleLinesView") && !adminSrc.includes("item.candle_name}${"), "Fiche admin : bandeau et carte article utilisent les lignes par variante");
 ok(myOrdersSrc.includes("candle_quantity, candles, candles_price") && myOrdersSrc.includes("<CandleLinesView"), "Mes commandes : lit le jsonb candles et affiche les lignes par variante");
+
+// ── 6. Photo des bougies (09.12.2026, bug « photo cœur ») ───────────────
+// Lignes réelles relevées en production (lecture seule), sans données client.
+const MANUAL_ROW = { product: "candles", candle_name: null, candle_quantity: null, candles: [{ id: "gold-spiral", hasPack: false, quantity: 1 }], candles_price: 0, total: 1 }; // ORDM-26111902
+const SITE_ROW = { product: "candles", candle_name: null, candle_quantity: null, candles: [{ id: "shiny-spiral", hasPack: false, quantity: 1 }], candles_price: 0, total: 1 };   // ORD-26120110
+const HEART_ROW = { product: "candles", candle_name: "Red Heart", candle_quantity: 1, candles: [{ id: "heart", hasPack: false, quantity: 1 }], candles_price: 2, total: 2 };
+const photo = (it) => m.img.itemDisplayImage({ product: it.product, candleName: it.candle_name, candles: it.candles });
+ok(photo(MANUAL_ROW) === "candle-gold-spiral.png", "Commande manuelle (Spirale Or, sans candle_name) : photo de la Spirale Or, plus le cœur", photo(MANUAL_ROW));
+ok(photo(SITE_ROW) === "candle-shiny-spiral-new.png", "Commande du site (Spirale Brillante, sans candle_name) : sa photo", photo(SITE_ROW));
+ok(photo(HEART_ROW) === "candle-heart-new.png", "Vraie bougie cœur : photo du cœur");
+ok(photo({ product: "candles", candles: [{ id: "number-candle", quantity: 2, digits: ["3", "3"] }] }) === "candle-number-3.png", "Bougie chiffre 3 ×2 : photo du 3");
+ok(photo({ product: "candles", candles: [{ id: "number-candle", quantity: 2, digits: ["3", "5"] }] }) === null, "Chiffres différents : pas de photo (libellé seul)");
+ok(photo({ product: "candles", candles: [{ id: "shiny-spiral", quantity: 2, colors: ["gold", "pink"] }] }) === "candle-shiny-spiral-new.png", "Spirale en deux couleurs : photo du modèle (pas de photo par couleur)");
+ok(photo({ product: "candles", candles: SITE_CANDLES }) === null && photo({ product: "candles", candles: MANUAL_CANDLES }) === null, "Plusieurs modèles : pas de photo (libellé seul)");
+ok(photo({ product: "candles", candles: [{ id: "mystery", quantity: 1 }] }) === null && photo({ product: "candles" }) === null && photo({ product: "candles", candles: [] }) === null,
+  "Modèle inconnu ou rien d'enregistré : pas de photo, jamais le cœur par défaut");
+ok(photo({ product: "candles", candle_name: "Pink Gold Spiral" }) === "candle-pink-gold-spiral.png" && photo({ product: "candles", candle_name: "Number Candle – 4" }) === "candle-number-4.png"
+  && photo({ product: "candles", candle_name: "Thick Spiral, Number Candle – 3, 0, 0" }) === null && photo({ product: "candles", candle_name: "Pink Gold Spiral, Gold Spiral" }) === null,
+  "Anciennes commandes (texte seul) : photo si un seul modèle, sinon libellé seul");
+const imgSrc = fs.readFileSync(path.join(REPO, "src/lib/itemDisplayImage.ts"), "utf8");
+ok(!/candlesFallback|= candleHeart;/.test(imgSrc) && !/candlesFallback/.test(myOrdersSrc) && adminSrc.includes("candles: item.candles,"), "Plus aucune photo cœur par défaut ; Mes commandes et fiche admin passent le jsonb");
+// Récapitulatifs réellement générés pour ces lignes : libellé, quantité, prix ; pas de photo de bougie.
+for (const [name, row] of [["manuelle", MANUAL_ROW], ["site", SITE_ROW], ["cœur", HEART_ROW]]) {
+  const o = { ...orderFr, total_amount: row.total, order_number: name === "manuelle" ? "ORDM-261119-0002" : "ORD-261201-0010" };
+  const it = { ...row, id: "c1", size: null, design: null, design_image_url: null, quantity: 1, created_at: "2026-12-09T10:00:00Z" };
+  const mail = m.mail.renderCakeOrderConfirmationEmail(o, [it]);
+  const label = txt(it, "fr")[0];
+  const t = plain(mail.html);
+  const imgs = (mail.html.match(/<img [^>]*src="([^"]+)"/g) ?? []).filter((x) => !/logo/i.test(x));
+  ok(t.includes(label) && t.includes(`Bougies : ${label}`) && /CHF\s*[0-9.]+/.test(t) && t.includes(String(row.total)) && imgs.length === 0,
+    `E-mail de confirmation (${name}) : « ${label} », prix ${row.total}, aucune photo de bougie (ni cœur)`, { imgs, t: t.slice(t.indexOf("Bougies"), t.indexOf("Bougies") + 120) });
+  const pdf = pdfText(await m.manageOrderInvoice(o, [it]));
+  ok(pdf.split("\n").includes(label.split(" × ")[1]), `Facture (${name}) : « ${label.split(" × ")[1]} »`);
+  if (OUT) fs.writeFileSync(path.join(OUT, `email-bougie-${name === "cœur" ? "coeur" : name}.txt`), t);
+}
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);
 process.exit(fail ? 1 : 0);

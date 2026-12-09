@@ -687,6 +687,7 @@ const AdminOrder = () => {
                   designImageUrl: item.design_image_url,
                   referenceImages: item.reference_images,
                   candleName: item.candle_name,
+                  candles: item.candles,
                   design: item.design,
                   comment: item.item_comment,
                 });

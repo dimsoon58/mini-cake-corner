@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { PRODUCT_LABELS, formatDateCH, sizeLabel, shapeLabel, designLabel, flavorLabel, splitComment } from "@/lib/orderLabels";
 import { formatChf } from "@/lib/money";
-import { candleImageFromName, candlesFallback, designCatalogueImage } from "@/lib/itemDisplayImage";
+import { candleImageFor, designCatalogueImage } from "@/lib/itemDisplayImage";
 // Real product-line photos for the "no exact design captured" fallback
 // below — never the generic cake emoji. Same source photos already used as
 // each product's own hero/representative image on its page (DotCakes.tsx,
@@ -410,7 +410,7 @@ const MyOrders = () => {
     switch (item.product) {
       case "dot_cakes": return dotCakesFallback;
       case "diy_kit": return diyKitFallback;
-      case "candles": return candleImageFromName(item.candle_name) ?? candlesFallback;
+      case "candles": return candleImageFor(item.candles, item.candle_name);
       // Photo du design commandé (catalogue / inspiration), jamais une photo hors catalogue.
       case "bento_cake":
       case "rectangle_cake": return designCatalogueImage(item.design, item.item_comment);
