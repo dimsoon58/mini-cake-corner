@@ -117,6 +117,8 @@ import designDrawing from "@/assets/design-drawing-new.jpg";
 import drawing1 from "@/assets/drawing-1.jpg";
 import designRosesPlease from "@/assets/design-roses-please-new.jpg";
 import rectangleCake from "@/assets/home-cat-rectangle.jpg";
+// Vignette de taille Rectangle M (09.12.2026) : boîte transparente au ruban rouge.
+import boxRectangleM from "@/assets/box-rectangle-m.webp";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
 import rectangleRaspberries2 from "@/assets/rectangle-raspberries-2.png";
@@ -223,7 +225,7 @@ const sizes = [
   { id: "medium", name: "Medium", price: 85, image: boxMedium },
   { id: "large", name: "Large", price: 165, image: boxLarge },
   // The Rectangle Cake : M (02.12.2026) et L (le grand rectangle, id "rectangle" inchangé).
-  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", price: RECTANGLE_M_BASE_PRICE, image: rectangleCake },
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangleM },
   { id: "rectangle", name: "Rectangle L · 60 servings", price: 450, image: rectangleCake },
 ];
 

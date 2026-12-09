@@ -9,6 +9,7 @@ import boxRetro from "@/assets/box-retro.png";
 import boxMedium from "@/assets/box-medium.png";
 import boxLarge from "@/assets/box-large.png";
 import boxRectangle from "@/assets/home-cat-rectangle.jpg";
+import boxRectangleM from "@/assets/box-rectangle-m.webp";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
 import rectangleFlowers from "@/assets/rectangle-flowers.jpg";
@@ -126,7 +127,7 @@ export const sizes = [
   { id: "medium", name: "Medium", description: "Great for up to 8 people", price: 85, image: boxMedium },
   { id: "large", name: "Large", description: "Ideal for up to 16 people", price: 165, image: boxLarge },
   // The Rectangle Cake M (02.12.2026) — le L garde l'id et le nom "Rectangle" (commandes passées inchangées).
-  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", description: "Approx. 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangle },
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", description: "Approx. 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangleM },
   { id: "rectangle", name: "Rectangle", description: "Perfect for larger gatherings", price: 450, image: boxRectangle },
 ];
 
