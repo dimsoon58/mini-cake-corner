@@ -16,6 +16,7 @@ import { buildItemRow, editorItemOfRow, matchItemRows, sortItemRows, str, strOrN
 import { handlePlacedEdit, PLACED_ACTIONS, placedState } from "./placed-edit.ts";
 import { normaliseInstagram } from "./instagram.ts";
 import { applyCustomerEdit, planCustomerEdit } from "./customer-edit.ts";
+import { applyCustomerLink, parseLinkRequest, resolveCustomer } from "./customer-link.ts";
 
 // Admin manual orders — writes. Same core tables as website orders (orders,
 // order_items, order_fulfillments); no second order system.
@@ -77,6 +78,8 @@ interface SaveBody {
   items: EditorItem[];
   fulfillments: QuoteFulfillmentInput[];
   adjustment?: { type: AdjustmentType; value: number; reason?: string | null; note?: string | null } | null;
+  customerRefId?: string | null;        // fiche choisie dans l'éditeur (customer-link.ts)
+  updateCustomerRecord?: boolean;
 }
 
 // Sends the customer confirmation + PDF invoice through the EXISTING
@@ -213,6 +216,10 @@ serve(async (req) => {
           first_name: o.first_name, last_name: o.last_name, phone: o.phone, email: o.email, instagram: o.customer_instagram ?? "",
           company: o.customer_company, lang: o.lang === "en" ? "en" : "fr", channel: o.order_channel,
         },
+        customerRecord: await (async () => {
+          const c = await resolveCustomer(supabase, o.customer_ref_id ?? null).catch(() => null);
+          return c ? { id: c.id, firstName: c.first_name, lastName: c.last_name, email: c.email, phone: c.phone, hasAccount: !!c.profile_id } : null;
+        })(),
         internal_notes: o.internal_notes,
         order_comment: o.order_comment,
         items: editorItems,
@@ -263,6 +270,11 @@ serve(async (req) => {
         company: strOrNull(c.company), lang: c.lang === "en" ? "en" : "fr",
         channel: c.channel && CHANNELS.includes(c.channel) ? c.channel : null,
       };
+
+      // Fiche client choisie (customer-link.ts) : contrôlée AVANT d'écrire.
+      const link = parseLinkRequest(b);
+      const chosen = link.customerRefId ? await resolveCustomer(supabase, link.customerRefId) : null;
+      if (link.customerRefId && !chosen) return json(cors, { error: "The selected customer record no longer exists: search again", reason: "customer_not_found" }, 409);
 
       // Adjustment (validated here; its amount is recomputed by the quote)
       const adj = b.adjustment && ["amount", "percent", "final"].includes(b.adjustment.type)
@@ -406,7 +418,8 @@ serve(async (req) => {
       if (existing) {
         orderId = existing.id;
       } else {
-        const { data: created, error } = await supabase.from("orders").insert(orderFields).select("id").single();
+        const { data: created, error } = await supabase.from("orders")
+          .insert(chosen ? { ...orderFields, customer_ref_id: chosen.id } : orderFields).select("id").single();
         if (error) throw new Error(`Failed to create order: ${error.message}`);
         orderId = created.id;
         createdNow = true;
@@ -545,8 +558,16 @@ serve(async (req) => {
         }
       }
 
-      const { data: saved } = await supabase.from("orders").select("id, order_number, is_draft, total_amount, calculated_amount").eq("id", orderId).single();
-      return json(cors, { success: true, orderId, orderNumber: saved?.order_number ?? null, isDraft: saved?.is_draft ?? (mode === "draft"), quote });
+      const { data: saved } = await supabase.from("orders").select("id, order_number, is_draft, total_amount, calculated_amount, customer_ref_id").eq("id", orderId).single();
+      const customerLink = await applyCustomerLink(supabase, {
+        orderId,
+        currentRefId: saved?.customer_ref_id ?? null,
+        chosen,
+        order: { first_name: customer.first_name, last_name: customer.last_name, email: customer.email, phone: customer.phone },
+        updateRecord: link.updateRecord,
+        by: admin.email,
+      });
+      return json(cors, { success: true, orderId, orderNumber: saved?.order_number ?? null, isDraft: saved?.is_draft ?? (mode === "draft"), quote, customerLink });
     }
 
     // ── mark_paid ──────────────────────────────────────────────────────

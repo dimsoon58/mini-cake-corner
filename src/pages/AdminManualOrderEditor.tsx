@@ -17,6 +17,8 @@ import { useAuth } from "@/context/AuthContext";
 import { isAdminEmail } from "@/lib/adminAccess";
 import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { customersApi, type CustomerDetail } from "@/lib/customers";
+import { CustomerPicker } from "@/components/admin/manual-order/CustomerPicker";
+import { prefillFromRecord, type PickedCustomer } from "@/lib/customerPicker";
 import { cn } from "@/lib/utils";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -155,6 +157,9 @@ const AdminManualOrderEditor = () => {
   const [payNow, setPayNow] = useState(false);
   // F30 « Commande historique — sans email » : commande déjà réalisée avant le site.
   const [historical, setHistorical] = useState(false);
+  // Fiche client choisie (09.12.2026) : la commande y est rattachée, même sans e-mail.
+  const [customerRecord, setCustomerRecord] = useState<PickedCustomer | null>(null);
+  const [updateCustomerRecord, setUpdateCustomerRecord] = useState(false);
   const [pay, setPay] = useState<PaymentDraft>(() => ({ method: "twint", paidOn: zurichToday(), note: "", sendConfirmation: true }));
   const [pin, setPin, pinBySession] = useSessionPin();
 
@@ -184,11 +189,13 @@ const AdminManualOrderEditor = () => {
         try {
           const d = await customersApi<CustomerDetail>({ action: "get", customerId: prefillCustomerId });
           if (!cancelled && d?.customer) {
-            setCustomer((prev) => ({
-              ...prev,
-              first_name: d.customer.firstName ?? "", last_name: d.customer.lastName ?? "",
-              phone: d.customer.phone ?? "", email: d.customer.email ?? "", company: d.customer.company ?? "",
-            }));
+            const picked: PickedCustomer = {
+              id: d.customer.id, firstName: d.customer.firstName, lastName: d.customer.lastName, email: d.customer.email,
+              phone: d.customer.phone, company: d.customer.company, hasAccount: !!d.account,
+              ordersCount: d.stats?.orders_count, lastOrderAt: d.stats?.last_order_at ?? null,
+            };
+            setCustomerRecord(picked);
+            setCustomer((prev) => prefillFromRecord(prev, picked));
           }
         } catch (e) {
           console.error("customer prefill failed:", e);
@@ -213,6 +220,7 @@ const AdminManualOrderEditor = () => {
           email: o.customer.email ?? "", instagram: o.customer.instagram ?? "", company: o.customer.company ?? "", lang: o.customer.lang === "en" ? "en" : "fr",
           channel: o.customer.channel ?? "phone",
         });
+        setCustomerRecord(o.customerRecord ?? null);
         setInternalNotes(o.internal_notes ?? "");
         setOrderComment(o.order_comment ?? "");
         const loadedGroups: DateGroup[] = (o.fulfillments ?? []).map((f: { fulfillmentId?: string | null; date: string; deliveryMethod: "pickup" | "delivery"; deliveryPlaceId: string | null; deliveryAddressLabel: string | null; slot: string | null }) => ({
@@ -401,6 +409,8 @@ const AdminManualOrderEditor = () => {
       orderId,
       mode,
       customer,
+      customerRefId: customerRecord?.id ?? null,
+      updateCustomerRecord: !!customerRecord && updateCustomerRecord,
       internal_notes: internalNotes,
       order_comment: orderComment,
       historical,
@@ -444,6 +454,17 @@ const AdminManualOrderEditor = () => {
     setOrderId(data.orderId);
     setOrderNumber(data.orderNumber);
     setIsDraft(data.isDraft);
+    const link = data.customerLink as { updated?: string[]; skipped?: { field: string }[]; error?: string } | undefined;
+    if (link?.error) toast.warning(t("Order saved, but the customer record could not be updated: check it in Customers.", "Commande enregistrée, mais la fiche client n'a pas pu être mise à jour : vérifiez-la dans Clients."));
+    else if (link?.skipped?.length) toast.warning(t("Order saved. The email or phone already belongs to another record: not copied to this one (merge them in Customers).", "Commande enregistrée. L'e-mail ou le téléphone appartient déjà à une autre fiche : pas copié sur celle-ci (fusionnez-les dans Clients)."));
+    else if (link?.updated?.length) toast.success(t("Customer record updated", "Fiche client mise à jour"));
+    if (link?.updated?.length) setCustomerRecord((r) => r && {
+      ...r,
+      firstName: link.updated?.includes("first_name") ? customer.first_name.trim() : r.firstName,
+      lastName: link.updated?.includes("last_name") ? customer.last_name.trim() : r.lastName,
+      phone: link.updated?.includes("phone") ? customer.phone.trim() : r.phone,
+    });
+    setUpdateCustomerRecord(false);
     if (!withPayment) toast.success(mode === "draft"
       ? t(`Draft ${data.orderNumber ?? ""} saved`, `Brouillon ${data.orderNumber ?? ""} enregistré`)
       : t(`${data.orderNumber ?? "Order"} confirmed — awaiting payment`, `${data.orderNumber ?? "Commande"} confirmée — en attente de paiement`));
@@ -561,6 +582,17 @@ const AdminManualOrderEditor = () => {
                   {t("Contact details don't change here. To correct the email of this order: « Confirmation » block on the order page.",
                     "Les coordonnées ne changent pas ici. Pour corriger l'e-mail de cette commande : bloc « Confirmation » de la fiche.")}
                 </p>
+              )}
+              {!placed && !readOnly && (
+                <CustomerPicker
+                  record={customerRecord}
+                  form={customer}
+                  updateRecord={updateCustomerRecord}
+                  onSelect={(c) => { setCustomerRecord(c); setUpdateCustomerRecord(false); setCustomer((prev) => prefillFromRecord(prev, c)); }}
+                  onDetach={() => { setCustomerRecord(null); setUpdateCustomerRecord(false); }}
+                  onUpdateRecord={setUpdateCustomerRecord}
+                  savedOrder={!!orderId}
+                />
               )}
               {!placed && <label className={cn("mx-4 mt-4 flex items-start gap-2 border p-3 text-sm", historical ? "border-amber-400 bg-amber-50" : "border-border")} data-testid="historical-toggle">
                 <input type="checkbox" className="mt-0.5" checked={historical} onChange={(e) => { setHistorical(e.target.checked); if (e.target.checked) setPay((p) => ({ ...p, sendConfirmation: false })); }} />
