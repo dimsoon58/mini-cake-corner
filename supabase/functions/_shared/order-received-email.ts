@@ -1,6 +1,7 @@
 import { RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { getLogoEmailUrl } from "./site-config.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
+import { candleLinesHtml, candleSummaryText } from "./candle-lines.ts";
 import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "./email-darkmode.ts";
 import {
   EMAIL_ACCENT_COLOR,
@@ -88,9 +89,10 @@ function physicalItemDescription(item: any, lang: "en" | "fr"): string {
     return item.flavors?.length ? `${productLabel("diy_kit", lang)} — ${flavorsLabel(item.flavors)}` : productLabel("diy_kit", lang);
   }
   // A standalone candle line's "size" is always the fixed "candles" id —
-  // never a real choice. Its own candle_name is the meaningful detail.
+  // never a real choice. Its candles are the meaningful detail: one variant
+  // after the other, quantity first (« Bougies : 2 × Bougie chiffre 3 ; … »).
   if (item.product === "candles") {
-    return item.candle_name ? `${productLabel("candles", lang)} — ${item.candle_name}` : productLabel("candles", lang);
+    return candleSummaryText(item, lang) || productLabel("candles", lang);
   }
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
@@ -194,8 +196,13 @@ export function renderOrderReceivedEmail(order: any, items: any[] = [], fulfillm
     const f = fulfillmentById.get(fulfillmentId);
     const method = f?.delivery_method === "delivery" ? tr("Delivery", "Livraison") : tr("Pickup at store", "Retrait sur place");
     const groupItems = physicalItems.filter((it) => it.fulfillment_id === fulfillmentId);
+    // Bougies d'un gâteau : une ligne par variante sous l'article (09.12.2026).
+    const candlesOf = (it: any): string => {
+      const html = it.product === "candles" ? "" : candleLinesHtml(it, lang);
+      return html ? `<br><span style="display:inline-block;margin-top:2px;">${tr("Candles:", "Bougies :")}<br>${html}</span>` : "";
+    };
     const itemsHtml = groupItems.map((it) =>
-      `<li style="margin:0 0 3px;">${describeItem(it)}</li>`
+      `<li style="margin:0 0 3px;">${describeItem(it)}${candlesOf(it)}</li>`
     ).join("");
     return `<tr bgcolor="#FFF9DB" class="bcs-row-alt" style="border-bottom:1px solid ${EMAIL_ACCENT_COLOR};background-color:#FFF9DB!important;background-image:linear-gradient(#FFF9DB,#FFF9DB)!important;">
       <td colspan="2" style="padding:10px 14px;font-family:${EMAIL_FONT_STACK};">

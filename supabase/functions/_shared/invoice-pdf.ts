@@ -2,6 +2,7 @@
 import { RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { getLogoEmailUrl } from "./site-config.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
+import { candleLines } from "./candle-lines.ts";
 
 //
 // This is a faithful, self-contained copy of manage-order's generateInvoicePdf
@@ -94,10 +95,8 @@ function physicalItemDescription(item: any, lang: "en" | "fr"): string {
     return item.flavors?.length ? `${productLabel("diy_kit", lang)} — ${flavorsLabel(item.flavors)}` : productLabel("diy_kit", lang);
   }
   // A standalone candle line's "size" is always the fixed "candles" id —
-  // never a real choice. Its own candle_name is the meaningful detail.
-  if (item.product === "candles") {
-    return item.candle_name ? `${productLabel("candles", lang)} — ${item.candle_name}` : productLabel("candles", lang);
-  }
+  // never a real choice. Its candles follow on their own rows (candleRows).
+  if (item.product === "candles") return productLabel("candles", lang);
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
   const flavourPart = item.flavors?.length ? ` — ${flavorsLabel(item.flavors)}` : "";
@@ -369,16 +368,28 @@ export async function generateInvoicePdf(
       : item.custom_extras
         .map((e: any) => ({ label: typeof e?.label === "string" ? e.label.trim() : "", amount: Number(e?.amount) || 0 }))
         .filter((e: { label: string; amount: number }) => e.label && e.amount > 0);
+  // Bougies (09.12.2026) : une ligne par variante sous l'article, quantité
+  // dans la colonne QUANTITÉ, prix compris dans celui de l'article.
+  const candleRows = (item: any): InvoiceRow[] =>
+    item.product === "workshop"
+      ? []
+      : candleLines(item, lang).map((l) => ({
+        description: l.label,
+        quantity: l.quantity != null ? String(l.quantity) : "",
+        unitPrice: "",
+        total: tr("incl.", "compris"),
+      }));
   const rowsForItem = (item: any): InvoiceRow[] => {
     const fruit = item.product === "workshop" ? 0 : Number(item.fruit_supplement) || 0;
     const custom = customExtrasOfItem(item);
     const customSum = custom.reduce((s, e) => s + e.amount, 0);
     const free = Number(item.free_amount) || 0;
     const full = Math.round(((Number(item.total) || 0) + free) * 100) / 100;
-    if (fruit <= 0 && custom.length === 0) return [rowForItem({ ...item, total: full }), ...freeRow(item)];
+    if (fruit <= 0 && custom.length === 0) return [rowForItem({ ...item, total: full }), ...candleRows(item), ...freeRow(item)];
     const cake = Math.round((full - fruit - customSum) * 100) / 100;
     return [
       rowForItem({ ...item, total: cake }),
+      ...candleRows(item),
       ...(fruit > 0 ? [{
         description: tr("Fruit supplement", "Supplément fruits"),
         quantity: "1",

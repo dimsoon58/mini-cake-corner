@@ -21,6 +21,8 @@ import diyKitFallback from "@/assets/diy-kit-box.jpg";
 import workshopSignatureFallback from "@/assets/workshop-signature.jpg";
 import workshopPaintFallback from "@/assets/workshop-paint.png";
 import printingFallback from "@/assets/printing-gallery-1.jpg";
+import { candleLines } from "@/lib/candleLines";
+import { CandleLinesView } from "@/components/CandleLinesView";
 
 // Products whose stored `design` is a fixed internal id (never a real
 // customer choice — Dot Cakes/DIY Kit/Printing/Candles don't have a
@@ -45,6 +47,7 @@ type CustomerOrderItem = {
   extras_price: number;
   candle_name: string | null;
   candle_quantity: number | null;
+  candles: unknown;               // jsonb : une entrée par modèle (chiffres, couleurs, quantité)
   candles_price: number;
   item_comment: string | null;
   total: number;
@@ -222,7 +225,7 @@ const MyOrders = () => {
         .from("orders")
         .select(
           "id, order_number, pickup_delivery_date, pickup_delivery_slot, delivery_method, delivery_address, delivery_zone, delivery_fee, total_amount, order_validation, payment_status, invoice_path, fulfillment_type, physical_validation, refund_status, workshop_confirmed_at, order_failure_reason, " +
-          "order_items(id, product, size, shape, flavors, design, design_image_url, reference_images, extra, extras_price, candle_name, candle_quantity, candles_price, item_comment, total, workshop_type, workshop_date, workshop_time, workshop_participants, fulfillment_id), " +
+          "order_items(id, product, size, shape, flavors, design, design_image_url, reference_images, extra, extras_price, candle_name, candle_quantity, candles, candles_price, item_comment, total, workshop_type, workshop_date, workshop_time, workshop_participants, fulfillment_id), " +
           "order_fulfillments(id, pickup_delivery_date, pickup_delivery_slot, delivery_method, delivery_address, delivery_zone)"
         )
         .eq("customer_id", user.id)
@@ -424,6 +427,7 @@ const MyOrders = () => {
   const ItemCard = ({ item }: { item: CustomerOrderItem }) => {
     const { designPhoto, comment } = splitComment(item.item_comment);
     const displayImage = itemDisplayImage(item);
+    const itemCandles = candleLines(item, lang);
     const title = item.product === "workshop"
       ? (item.workshop_type === "paint" ? t("Paint Workshop", "Workshop Peinture") : t("Signature Workshop", "Workshop Signature"))
       : (t(PRODUCT_LABELS[item.product]?.en, PRODUCT_LABELS[item.product]?.fr) || item.product);
@@ -463,11 +467,14 @@ const MyOrders = () => {
             )}
             {item.flavors?.length ? <p><strong className="font-semibold text-foreground/80">{t("Flavour:", "Parfum :")}</strong> {flavorLabel(item.flavors.join(","))}</p> : null}
             {item.extra && <p><strong className="font-semibold text-foreground/80">{t("Extras:", "Extras :")}</strong> {item.extra} (+CHF {formatChf(item.extras_price)})</p>}
-            {item.candle_name && (
-              <p>
-                <strong className="font-semibold text-foreground/80">{t("Candles:", "Bougies :")}</strong> {item.candle_name}
-                {item.candle_quantity ? ` ×${item.candle_quantity}` : ""} (+CHF {formatChf(item.candles_price)})
-              </p>
+            {itemCandles.length > 0 && (
+              <div>
+                <p>
+                  <strong className="font-semibold text-foreground/80">{t("Candles:", "Bougies :")}</strong>
+                  {Number(item.candles_price) > 0 ? ` (+CHF ${formatChf(item.candles_price)})` : ""}
+                </p>
+                <CandleLinesView lines={itemCandles} className="space-y-0.5 pl-1" />
+              </div>
             )}
             {comment && <p><strong className="font-semibold text-foreground/80">{t("Comment:", "Commentaire :")}</strong> {comment}</p>}
           </div>

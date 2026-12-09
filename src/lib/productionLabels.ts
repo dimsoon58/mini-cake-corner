@@ -1,6 +1,6 @@
 import { RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
-import { allFlavors, baseColors, candles as catalogCandles, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
-import { FAMILY_CANDLE_COLORS } from "@/components/ColorFamilyCandleCard";
+import { allFlavors, baseColors, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { candleLineText, candleLines, type CandleLine } from "@/lib/candleLines";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { inspirationReference } from "@/data/inspirationReference";
 import { PRODUCT_LABELS, designLabel, flavorLabel, formatDateCH, shapeLabel, sizeLabel, splitComment } from "@/lib/orderLabels";
@@ -13,7 +13,9 @@ import type { Category, SpongeBase } from "@/lib/production";
 // produit · taille · forme, goût, couleur de base, design, couleurs du design
 // et des décorations, texte exact, couleur et style du texte ; depuis le
 // 24.11.2026 (Mel) aussi l'heure (« Retrait 14:00 – 15:00 » / « Livraison … »)
-// et les bougies choisies avec le gâteau, sur une ligne. Jamais les notes,
+// et les bougies choisies avec le gâteau : depuis le 09.12.2026, une ligne
+// par variante exacte, quantité d'abord et en gras (« 2 × Bougie chiffre 3 ·
+// Or »), voir src/lib/candleLines.ts. Jamais les notes,
 // les prix ni l'adresse.
 // Aucune valeur n'est inventée : un champ vide est masqué, un champ
 // essentiel manquant est signalé dans l'aperçu (pas sur l'étiquette).
@@ -89,7 +91,8 @@ export interface CakeLabel {
   cakeText: string | null;
   textColour: string | null;
   textStyle: string | null;
-  candle?: string | null;    // « Shiny Spiral (Rose ×2, Or) ×3, Bougie chiffre – 2, 5 ×2 »
+  candle?: string | null;    // texte (Excel) : une ligne par variante, « 2 × Bougie chiffre 3 · Or »
+  candles?: CandleLine[];    // les mêmes lignes, pour l'étiquette (quantité mise en évidence)
   // Gender Reveal (09.12.2026, Mel) : le goût est imprimé DANS un bloc
   // encadré noir « ATTENTION • GENDER REVEAL », pour ne jamais recouvrir un
   // Gender Reveal sans le voir. Valeur = 2e ligne du bloc :
@@ -320,33 +323,10 @@ export function timeLineOf(slot: string | null | undefined, method: string | nul
   return [kind ?? "Heure", sl].filter(Boolean).join(" ");
 }
 
-const prettyId = (id: string) => id.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-function candleColour(candleId: string, colourId: string): string {
-  const fam = FAMILY_CANDLE_COLORS[candleId]?.find((c) => c.id === colourId);
-  return fam ? fam.fr : colourLabel(colourId) === colourId ? prettyId(colourId) : colourLabel(colourId);
-}
-
-/** Bougies choisies avec le gâteau, sur une ligne : modèle (chiffres, couleurs) ×quantité, séparés par des virgules. */
+/** Bougies choisies avec le gâteau, une ligne par variante (« 2 × Bougie chiffre 3 · Or »), séparées par des retours à la ligne. */
 export function candleLineOf(item: Pick<LabelSourceItem, "candles" | "candle_name" | "candle_quantity">): string | null {
-  const list = Array.isArray(item.candles) ? (item.candles as Record<string, unknown>[]) : [];
-  const parts = list
-    .map((c) => {
-      const id = String(c?.id ?? "");
-      const qty = Number(c?.quantity) || 0;
-      if (!id || qty <= 0) return null;
-      const name = id === "number-candle" ? "Bougie chiffre" : (catalogCandles.find((x) => x.id === id)?.name ?? prettyId(id));
-      const digits = Array.isArray(c.digits) && c.digits.length ? (c.digits as unknown[]).map(String) : c.digit ? [String(c.digit)] : [];
-      const counts = new Map<string, number>();
-      for (const col of Array.isArray(c.colors) ? (c.colors as unknown[]).map(String) : []) counts.set(col, (counts.get(col) ?? 0) + 1);
-      const colours = [...counts].map(([col, n]) => `${candleColour(id, col)}${n > 1 ? ` ×${n}` : ""}`);
-      return `${name}${digits.length ? ` – ${digits.join(", ")}` : ""}${colours.length ? ` (${colours.join(", ")})` : ""} ×${qty}`;
-    })
-    .filter((x): x is string => !!x);
-  if (parts.length) return parts.join(", ");
-  const flat = clean(item.candle_name);
-  if (!flat) return null;
-  const q = Number(item.candle_quantity) || 0;
-  return q > 0 && !/×\s*\d/.test(flat) ? `${flat} ×${q}` : flat;
+  const lines = candleLines(item, "fr");
+  return lines.length ? lines.map(candleLineText).join("\n") : null;
 }
 
 const NEEDS_SIZE = new Set(["bento_cake", "rectangle_cake", "dot_cakes"]);
@@ -427,6 +407,7 @@ export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
     textColour: clean(item.text_color) ? colourLabel(clean(item.text_color)) : refOnly(ref?.writingColour),
     textStyle: !chosenStyle && ref?.writingStyle ? refOnly(ref.writingStyle) : styleName ? (textStyleFr[styleName] ?? styleName) : null,
     candle: candleLineOf(item),
+    candles: candleLines(item, "fr"),
     genderReveal,
     missing,
     alerts,
@@ -494,6 +475,8 @@ const F0 = {
   footer: { size: 20, bold: true },
   time: { size: 28, bold: true },
   alert: { size: 20, bold: true },
+  candleQty: { size: 30, bold: true },          // « 2 × » devant chaque bougie
+  candle: { size: 24, bold: true },
   genderReveal: { size: 24, bold: true },      // « ATTENTION • GENDER REVEAL » (blanc sur noir)
   genderRevealDetail: { size: 32, bold: true }, // « VANILLE • INTÉRIEUR ROSE » (taille maximale)
 } satisfies Record<string, FontSpec>;
@@ -612,6 +595,31 @@ function genderRevealUnits(detail: string, measure: Measure): Unit[] {
   }];
 }
 
+// Bougies (09.12.2026) : une ligne par variante. La quantité « 2 × » en gros
+// et gras dans une colonne à gauche ; le modèle, le chiffre et la couleur à
+// droite, retour à la ligne aligné sous le modèle (jamais sous la quantité).
+function candleUnits(lines: CandleLine[], measure: Measure): Unit[] {
+  const fq = F.candleQty, fv = F.candle;
+  const qtyText = (l: CandleLine) => (l.quantity != null ? `${l.quantity} ×` : "");
+  const colW = Math.max(0, ...lines.map((l) => (qtyText(l) ? measure(qtyText(l), fq) : 0)));
+  const x = colW ? PAD_X + colW + sp(8) : PAD_X;
+  const width = PAD_X + CONTENT_W - x;
+  // le texte plus petit posé sur la même ligne de base que la quantité
+  const dy = Math.round((fq.size - fv.size) * 0.78);
+  const units: Unit[] = [];
+  lines.forEach((l) => {
+    const wrapped = wrap(l.label, fv, width, measure);
+    wrapped.forEach((ln, i) => units.push({
+      h: i === 0 ? Math.max(lh(fq), lh(fv) + dy) : lh(fv),
+      ops: (y: number) => [
+        ...(i === 0 && qtyText(l) ? [{ type: "text" as const, x: PAD_X, y, text: qtyText(l), font: fq }] : []),
+        { type: "text" as const, x, y: y + (i === 0 ? dy : 0), text: ln, font: fv },
+      ],
+    }));
+  });
+  return units;
+}
+
 const ruleUnit = (): Unit => ({ h: sp(14), rule: true, ops: (y: number) => [{ type: "rule", y: y + sp(6), thick: false }] });
 
 function bodyUnits(c: CakeLabel, measure: Measure): Unit[] {
@@ -621,7 +629,8 @@ function bodyUnits(c: CakeLabel, measure: Measure): Unit[] {
   // Gender Reveal : le goût est dans le bloc d'alerte (pas de ligne « Goût » en plus).
   if (c.genderReveal) a.push(...genderRevealUnits(c.genderReveal, measure));
   else if (c.flavour) a.push(...kvUnits("Goût", c.flavour, measure));
-  if (c.candle) a.push(...kvUnits("Bougie", c.candle, measure));
+  if (c.candles?.length) a.push(...candleUnits(c.candles, measure));
+  else if (c.candle) a.push(...kvUnits("Bougie", c.candle, measure));
   if (a.length) blocks.push(a);
   const b: Unit[] = [];
   if (c.base) b.push(...kvUnits("Base", c.base, measure));
@@ -761,7 +770,7 @@ export function niimbotRow(c: CakeLabel): Record<(typeof NIIMBOT_COLUMNS)[number
     c.timeLine ?? "",
     c.productLine,
     grText || (c.flavour ? `Goût : ${c.flavour}` : ""),
-    c.candle ? `Bougie : ${c.candle}` : "",
+    c.candle ? `Bougies :\n${c.candle}` : "",
     c.base ? `Base : ${c.base}` : "",
     c.design ? `Design : ${c.design}` : "",
     c.decoType ? `Déco : ${c.decoType}` : "",

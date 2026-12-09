@@ -29,6 +29,8 @@ import { GiftCardOrderPanel } from "@/components/admin/GiftCardOrderPanel";
 import { CHANNEL_LABELS, manualStatusLabel, INSIDE_COLOURS } from "@/lib/manualOrders";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
+import { candleLines } from "@/lib/candleLines";
+import { CandleLinesView } from "@/components/CandleLinesView";
 
 // pending/approved/rejected/cancelled -> the French/English label actually
 // shown for the header decision badge. Same lookup as AdminOrders.tsx's own
@@ -424,11 +426,10 @@ const AdminOrder = () => {
   const isMultiDate = fulfillments.length > 1;
 
   // What must never be missed, summed up at the top of the order.
-  const candleLines: string[] = items
-    .filter((it: any) => it.candle_name || it.product === "candles")
-    .map((it: any) => it.candle_name
-      ? `${it.candle_name}${it.candle_quantity && !/×\s*\d/.test(it.candle_name) ? ` ×${it.candle_quantity}` : ""}`
-      : t("Candles", "Bougies"));
+  // Bougies : une ligne par variante (« 2 × Bougie chiffre 3 · Or »), par article.
+  const candleGroups = items
+    .map((it: any, i: number) => ({ index: i, lines: it.product === "workshop" || it.production_status === "cancelled" ? [] : candleLines(it, lang) }))
+    .filter((g) => g.lines.length > 0);
   const deliveryStops = (isMultiDate ? fulfillments : [order])
     .filter((f: any) => f?.delivery_method === "delivery")
     .map((f: any) => ({ date: f.pickup_delivery_date as string | null, slot: f.pickup_delivery_slot as string | null, address: f.delivery_address as string | null }));
@@ -492,7 +493,7 @@ const AdminOrder = () => {
           </div>
 
           {/* Delivery and candles: impossible to miss */}
-          {(deliveryStops.length > 0 || candleLines.length > 0) && (
+          {(deliveryStops.length > 0 || candleGroups.length > 0) && (
             <div className="space-y-2">
               {deliveryStops.map((d, i) => (
                 <div key={i} className="flex items-start gap-3 border-2 border-sky-700 bg-sky-50 px-4 py-3 text-sky-950">
@@ -504,12 +505,17 @@ const AdminOrder = () => {
                   </div>
                 </div>
               ))}
-              {candleLines.length > 0 && (
+              {candleGroups.length > 0 && (
                 <div className="flex items-start gap-3 border-2 border-yellow-500 bg-yellow-100 px-4 py-3 text-yellow-950">
                   <Flame className="w-5 h-5 mt-0.5 shrink-0" />
                   <div className="text-sm">
                     <p className="font-semibold uppercase tracking-wide">{t("Candles to add", "Bougies à ajouter")}</p>
-                    {candleLines.map((c, i) => <p key={i}>{c}</p>)}
+                    {candleGroups.map((g) => (
+                      <div key={g.index} className="mt-1">
+                        {candleGroups.length > 1 && <p className="text-xs font-semibold text-yellow-900/80">{t("Item", "Article")} {g.index + 1}</p>}
+                        <CandleLinesView lines={g.lines} className="space-y-0.5 text-base" />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -640,9 +646,7 @@ const AdminOrder = () => {
                 {t("Order Items", "Articles de la commande")} ({items.length})
               </h3>
               {items.map((item: any, i: number) => {
-                const candlesList = item.candle_name
-                  ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-                  : "";
+                const itemCandles = candleLines(item, lang);
 
                 if (item.product === "workshop") {
                   return (
@@ -770,9 +774,13 @@ const AdminOrder = () => {
                             value={employee ? t("Fruits as decoration", "Fruits en décoration") : `CHF ${Number(item.fruit_supplement).toFixed(2)} (${t("included in the price", "compris dans le prix")})`}
                           />
                         )}
-                        {candlesList && (
-                          <div className="flex items-center gap-2 my-1 px-2 py-1.5 bg-yellow-100 border border-yellow-500 text-yellow-950 text-sm font-semibold">
-                            <Flame className="w-4 h-4 shrink-0" /> {t("Candles", "Bougies")} : {candlesList}
+                        {itemCandles.length > 0 && (
+                          <div className="flex items-start gap-2 my-1 px-2 py-1.5 bg-yellow-100 border border-yellow-500 text-yellow-950 text-sm">
+                            <Flame className="w-4 h-4 mt-0.5 shrink-0" />
+                            <div>
+                              <p className="font-semibold">{t("Candles", "Bougies")}</p>
+                              <CandleLinesView lines={itemCandles} />
+                            </div>
                           </div>
                         )}
                         <DetailRow label={t("Special Instructions", "Instructions particulières")} value={comment} />

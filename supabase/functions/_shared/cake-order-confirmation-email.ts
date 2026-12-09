@@ -5,6 +5,7 @@ import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
 // Shared confirmation-email renderer for a "cake / product" order at its
 import { getLogoEmailUrl } from "./site-config.ts";
 import { colourName, colourListName } from "./catalog-colours.ts";
+import { candleLinesHtml, candleSummaryText } from "./candle-lines.ts";
 import { type ConfirmationOpts, moneyRowsHtml, paymentDueSentence } from "./confirmation-money.ts";
 import {
   EMAIL_SECTION_TITLE_STYLE, EMAIL_PRODUCT_NAME_STYLE, EMAIL_CARD_STYLE,
@@ -121,9 +122,10 @@ export function physicalItemDescription(item: any, lang: "en" | "fr"): string {
     return item.flavors?.length ? `${productLabel("diy_kit", lang)} — ${flavorsLabel(item.flavors)}` : productLabel("diy_kit", lang);
   }
   // A standalone candle line's "size" is always the fixed "candles" id —
-  // never a real choice. Its own candle_name is the meaningful detail.
+  // never a real choice. Its candles are the meaningful detail: one variant
+  // after the other, quantity first (« Bougies : 2 × Bougie chiffre 3 ; … »).
   if (item.product === "candles") {
-    return item.candle_name ? `${productLabel("candles", lang)} — ${item.candle_name}` : productLabel("candles", lang);
+    return candleSummaryText(item, lang) || productLabel("candles", lang);
   }
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
@@ -191,9 +193,8 @@ export function orderDetailsBlockHtml(physicalItems: any[], lang: "en" | "fr"): 
 
   // Physical items only — workshops render in their own block below.
   const cakeDetailsRows = physicalItems.map((item: any, i: number) => {
-    const candleStr = item.candle_name
-      ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-      : "";
+    // Une ligne par variante, quantité d'abord (« 2 × Bougie chiffre 3 · Or »).
+    const candleStr = candleLinesHtml(item, lang);
 
     // Edible Printing has none of a cake's own attributes (no size, shape,
     // design, colours, text or candles — Printing.tsx never sets any of

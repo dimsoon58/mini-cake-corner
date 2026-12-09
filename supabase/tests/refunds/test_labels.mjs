@@ -217,7 +217,7 @@ check("Simple : texte exact (accents, majuscules, ponctuation), couleur et écri
 const st = textOf(s).join(" | ");
 check("Simple : commentaire de la cliente → alerte, sans en imprimer le texte", s.alerts.join() === L.ALERT_COMMENT);
 check("Simple : rien d'interdit (notes, prix)", !/Merci beaucoup|Note client|CHF|45/i.test(st), st);
-check("Simple : heure sous la date, bougie sur une ligne (modèle et quantité)", st.includes("14:00 – 15:00") && st.includes("Bougie : ") && s.candle === "Gold Spiral ×2"
+check("Simple : heure sous la date, bougie : quantité d'abord puis modèle (09.12.2026)", st.includes("14:00 – 15:00") && st.includes("2 × | Bougie Spirale Or") && s.candle === "2 × Bougie Spirale Or"
   && st.indexOf("12.10.2026") < st.indexOf("14:00 – 15:00") && st.indexOf("14:00 – 15:00") < st.indexOf("Élodie Müller"), st);
 check("Simple : type de déco (Cerises) et lignes « Déco », « Couleur déco », « Style texte »", s.decoType === "Cerises" && st.includes("Déco : ") && st.includes("Couleur déco : ") && st.includes("Style texte : "), st);
 check("Simple : ordre date → client → commande en tête", st.indexOf("12.10.2026") < st.indexOf("Élodie Müller") && st.indexOf("Élodie Müller") < st.indexOf("ORD-261012-0001"));
@@ -337,12 +337,12 @@ check("Excel : colonne Alertes et lignes « ATTENTION : … » dans Détails", L
 // ═══ Heure et bougies (24.11.2026) ══════════════════════════════════════
 check("Heure : « Retrait 14:00 – 15:00 » / « Livraison 10:00 – 11:00 », rien si inconnu", L.timeLineOf("14:00 – 15:00", "pickup") === "Retrait 14:00 – 15:00"
   && L.timeLineOf("10:00 – 11:00", "delivery") === "Livraison 10:00 – 11:00" && L.timeLineOf(null, null) === null && L.timeLineOf(null, "pickup") === "Retrait");
-check("Bougies : chiffres, couleurs comptées en français, quantité, plusieurs modèles sur une ligne",
-  L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }) === "Bougie chiffre – 2, 5 ×2, Shiny Spiral (Rose ×2, Or) ×3",
+check("Bougies : une ligne par variante (chiffre, couleur), quantité d'abord, couleurs en français (09.12.2026)",
+  L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }) === "1 × Bougie chiffre 2\n1 × Bougie chiffre 5\n2 × Bougie Spirale Brillante · Rose\n1 × Bougie Spirale Brillante · Or",
   L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }));
-check("Bougies : ancienne commande (texte à plat) et aucune bougie", L.candleLineOf({ candles: [], candle_name: "Gold Spiral", candle_quantity: 6 }) === "Gold Spiral ×6"
+check("Bougies : ancienne commande (texte à plat) et aucune bougie", L.candleLineOf({ candles: [], candle_name: "Gold Spiral", candle_quantity: 6 }) === "6 × Gold Spiral"
   && L.candleLineOf({ candles: [], candle_name: "Gold Spiral ×6", candle_quantity: 6 }) === "Gold Spiral ×6" && L.candleLineOf({ candles: [] }) === null && L.candleLineOf({}) === null);
-check("Excel : colonnes Heure et Bougie, et dans Détails", L.niimbotRow(s).Heure.includes("14:00 – 15:00") && L.niimbotRow(s).Bougie === "Gold Spiral ×2" && L.niimbotRow(s).Détails.includes("Bougie : Gold Spiral ×2"));
+check("Excel : colonnes Heure et Bougie, et dans Détails", L.niimbotRow(s).Heure.includes("14:00 – 15:00") && L.niimbotRow(s).Bougie === "2 × Bougie Spirale Or" && L.niimbotRow(s).Détails.includes("Bougies :\n2 × Bougie Spirale Or"));
 // Cas extrême : tout à la fois (À accepter, nom long, heure, plusieurs bougies, texte très long, 2 alertes).
 const extreme = { ...L.cakeLabelsFor({ ...items.find((i) => i.id === iLong), slot: "17:00 – 18:00", delivery_method: "delivery", reference_photos: 1,
   candles: [{ id: "number-candle", quantity: 2, digits: ["1", "8"] }, { id: "shiny-spiral", quantity: 6, colors: ["pink", "gold", "blue", "red", "green", "purple"] }, { id: "gold-spiral", quantity: 6 }],
@@ -351,7 +351,7 @@ const xp = L.layoutCake(extreme, measure);
 const xt = xp.flatMap(L.pageText).join(" ");
 check("Cas extrême : une seule étiquette, rien hors format", xp.length === 1 && xp[0].ops.every((o) => o.type !== "text" || (o.y + o.font.size * 1.2 <= L.LABEL_H - 18 + 0.5 && o.x + (o.align === "right" ? 0 : measure(o.text, o.font)) <= L.LABEL_W - 16 + 0.5))
   && xp[0].ops.filter((o) => o.type === "fill").every((o) => o.y + o.h <= L.LABEL_H - 18 + 0.5), xp.map((p) => p.scale));
-check("Cas extrême : heure, bougies, alertes, « À accepter » et tout le texte présents", xt.includes("Livraison 17:00 – 18:00") && xt.includes("Bougie chiffre – 1, 8 ×2") && xt.includes("Gold Spiral ×6")
+check("Cas extrême : heure, bougies, alertes, « À accepter » et tout le texte présents", xt.includes("Livraison 17:00 – 18:00") && xt.includes("1 × Bougie chiffre 1") && xt.includes("1 × Bougie chiffre 8") && xt.includes("6 × Bougie Spirale Or")
   && xt.includes(L.ALERT_COMMENT) && xt.includes(L.ALERT_PHOTO) && xt.includes("ACCEPTER")
   && (() => { const printed = xt.split(/\s+/); let k = 0; for (const w of `${longText} ${longText}`.split(/\s+/)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
 check("Cas extrême : réduit fortement → signalé dans l'aperçu", xp[0].scale < L.SMALL_SCALE, xp[0].scale);
