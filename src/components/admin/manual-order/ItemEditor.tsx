@@ -1,6 +1,7 @@
 import { NUMBER_CANDLE_SOLD_OUT_UNTIL, SOLD_OUT_NUMBER_DIGITS } from "@/lib/numberCandleStock";
 import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useRef, useState } from "react";
+import { EXTRA_COLOUR_PRICE, SHAG_EXTRA_IDS, SHAG_MAX_COLOURS, SHAG_STYLE, shagExtraColourCount, shagExtrasFor, shagIncluded } from "@/lib/shagColours";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
@@ -67,7 +68,11 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const set = (patch: Partial<EditorItem>) => {
     const next = { ...item, ...patch };
     if (next.product === "bento_cake" || next.product === "rectangle_cake") {
-      next.extras = withGoldExtras(next.extras, { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color });
+      next.extras = [
+        ...withGoldExtras(next.extras.filter((e) => !SHAG_EXTRA_IDS.includes(e)), { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color }),
+        // Shag Cake (10.12.2026) : couleurs au-delà des incluses, CHF 2 chacune.
+        ...shagExtrasFor({ style: next.design, size: next.size, decorationColor: next.decoration_color }),
+      ];
     }
     onChange(next);
   };
@@ -156,7 +161,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const flavours = isCake ? (catalog.cake.flavours[size] ?? []).filter((f) => flavourAllowedForDesign(f.id, item.design, item.extras)) : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
   // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
-  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e)) : [];
+  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e) && !SHAG_EXTRA_IDS.includes(e)) : [];
   const pack = item.product === "dot_cakes" ? catalog.dotCakes.packs.find((p) => p.id === item.size) : undefined;
   const session = item.product === "workshop" ? catalog.workshops.find((s) => s.id === item.workshop_session_id) : undefined;
 
@@ -277,7 +282,22 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   // Decoration: several colours can be ticked (stored as "pink, gold").
   const renderColourChips = () => {
     const picked = parseColours(item.decoration_color);
+    // Shag Cake : couleurs incluses selon la taille, + CHF 2 chacune au-delà, 8 au maximum.
+    const included = item.design === SHAG_STYLE ? shagIncluded(size) : undefined;
+    const extraCount = shagExtraColourCount({ style: item.design, size, decorationColor: item.decoration_color });
+    const shagNote = included !== undefined && (
+      <p className={cn("basis-full text-xs mt-1", picked.length > SHAG_MAX_COLOURS ? "text-destructive font-medium" : "text-muted-foreground")} data-testid="shag-colour-note">
+        {picked.length > SHAG_MAX_COLOURS
+          ? t(`At most ${SHAG_MAX_COLOURS} colours on a Shag Cake.`, `${SHAG_MAX_COLOURS} couleurs au maximum sur un Shag Cake.`)
+          : extraCount > 0
+            ? t(`${picked.length} colours: ${included} included + ${extraCount} × CHF ${EXTRA_COLOUR_PRICE} = CHF ${extraCount * EXTRA_COLOUR_PRICE} (added automatically)`,
+                `${picked.length} couleurs : ${included} incluses + ${extraCount} × CHF ${EXTRA_COLOUR_PRICE} = CHF ${extraCount * EXTRA_COLOUR_PRICE} (ajouté automatiquement)`)
+            : t(`${included} colours included, then + CHF ${EXTRA_COLOUR_PRICE} per colour (max ${SHAG_MAX_COLOURS}).`,
+                `${included} couleurs incluses, puis + CHF ${EXTRA_COLOUR_PRICE} par couleur (${SHAG_MAX_COLOURS} au maximum).`)}
+      </p>
+    );
     return (
+      <>
       <div className="flex flex-wrap gap-1.5">
         {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
         {[...COLOURS, ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
@@ -299,6 +319,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
           );
         })}
       </div>
+      {shagNote}
+      </>
     );
   };
 

@@ -91,6 +91,7 @@ import candleBlueCar from "@/assets/candle-blue-car-new.png";
 import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
+import { SHAG_EXTRA_IDS, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/shagColours";
 
 export const baseColors = [
   { id: "white", name: "White", color: "#FFFFFF" },
@@ -287,10 +288,14 @@ export const extras = [
   // voir src/lib/goldOptions.ts.
   { id: GOLD_TEXT_EXTRA, name: "Gold text", price: GOLD_TEXT_PRICE },
   { id: GOLD_HEARTS_EXTRA, name: "Gold hearts", price: GOLD_HEARTS_PRICE },
+  // Shag Cake (10.12.2026) : supplément AUTOMATIQUE par couleur au-delà des
+  // couleurs incluses (CHF 2 chacune) — voir src/lib/shagColours.ts.
+  ...SHAG_EXTRA_IDS.map((id) => ({ id, name: extraColoursName(extraColoursCount(id)), price: extraColoursPrice(extraColoursCount(id)) })),
 ];
 
-// Suppléments qui suivent une couleur (Gold) : jamais proposés comme case à cocher.
-export const AUTO_EXTRAS = GOLD_EXTRA_IDS;
+// Suppléments qui suivent les couleurs (Gold, couleurs du Shag) : jamais
+// proposés comme case à cocher.
+export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...SHAG_EXTRA_IDS];
 
 // Extras réservés aux commandes manuelles de l'admin : jamais proposés au
 // panier public (le catalogue public a sa propre liste).

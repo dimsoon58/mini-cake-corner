@@ -35,6 +35,7 @@ import {
   EDIBLE_PRINTING_PRICE,
   INSPIRATION_DESIGNS,
   goldExtrasMismatch,
+  shagExtrasMismatch,
   priceCandle,
   priceOrderItem,
   roundToCents,
@@ -437,6 +438,11 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
         design: it.design ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null, decoration_color: it.decoration_color ?? null,
       });
       if (goldErr) return { index, product, total: null, error: goldErr };
+      // Shag Cake (10.12.2026) : couleurs en plus = CHF 2 chacune, 8 au maximum.
+      const shagErr = shagExtrasMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        design: it.design ?? null, size: it.size ?? null, decoration_color: it.decoration_color ?? null,
+      });
+      if (shagErr) return { index, product, total: null, error: shagErr };
     }
     const priced = priceOrderItem({
       product,

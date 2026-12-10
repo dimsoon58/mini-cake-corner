@@ -4,6 +4,8 @@
 // Keyed by the English catalogue name (baseColors[].name, textStyles[].name),
 // extras by their catalogue id.
 
+import { SHAG_EXTRA_IDS, extraColoursCount, extraColoursName } from "@/lib/shagColours";
+
 export const textStyleFr: Record<string, string> = {
   "Normal": "Normal", "UPPERCASE": "MAJUSCULES", "Cursive": "Cursive",
 };
@@ -72,4 +74,6 @@ export const extraNameFr: Record<string, string> = {
   "gender-reveal": "Gender Reveal",
   "gold-text": "Texte doré",
   "gold-hearts": "Cœurs dorés",
+  // Shag Cake (10.12.2026) : couleurs au-delà des couleurs incluses.
+  ...Object.fromEntries(SHAG_EXTRA_IDS.map((id) => [id, extraColoursName(extraColoursCount(id), "fr")])),
 };

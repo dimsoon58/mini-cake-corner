@@ -1,6 +1,7 @@
 import { digitSoldOut } from "@/lib/numberCandleStock";
 import { flavourAllowedForDesign, isGenderRevealCake } from "@/lib/genderReveal";
 import { useState, useRef, useEffect } from "react";
+import { SHAG_EXTRA_IDS, SHAG_STYLE, shagExtrasFor, shagIncluded } from "@/lib/shagColours";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
 // @ts-ignore
@@ -306,7 +307,11 @@ const Cart = () => {
     // Option Gold (01.12.2026) : les suppléments dorés suivent le texte, sa
     // couleur et les cœurs du Heart Bomb (ajoutés / retirés automatiquement).
     if (merged.product === "bento_cake" || merged.product === "rectangle_cake") {
-      const synced = withGoldExtras(merged.extras, { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor });
+      // Shag Cake (10.12.2026) : « couleurs en plus » suit aussi la taille.
+      const synced = [
+        ...withGoldExtras((merged.extras || []).filter((id: string) => !SHAG_EXTRA_IDS.includes(id)), { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor }),
+        ...shagExtrasFor({ style: merged.style, size: merged.size, decorationColor: merged.decorationColor }),
+      ];
       if (synced.join(",") !== (merged.extras || []).join(",")) {
         merged.extras = synced;
         merged.extrasNames = synced.map((id: string) => extras.find(e => e.id === id)?.name || "");
@@ -350,7 +355,7 @@ const Cart = () => {
         updates.shape = "round";
         updates.shapeName = shapes.find(s => s.id === "round")?.name || "Round";
       }
-      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
+      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || SHAG_EXTRA_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
       if (kept.length !== (item.extras || []).length) {
         updates.extras = kept;
         updates.extrasNames = kept.map((id: string) => extras.find(e => e.id === id)?.name || "");
@@ -1430,7 +1435,17 @@ const CartItemEditor = ({
       </EditSection>
 
       {/* Decoration Colour */}
-      {showDecoColor && (
+      {/* Shag Cake : plusieurs couleurs, dont certaines payantes → lecture seule ici. */}
+      {item.style === SHAG_STYLE && (
+        <EditSection label={t("Colours", "Couleurs")} tooltip={t("To change the colours, remove this cake and choose them again in the catalogue.", "Pour changer les couleurs, supprimez ce gâteau et choisissez-les à nouveau dans le catalogue.")}>
+          <p className="text-sm font-medium text-foreground">{item.decorationColorName || item.decorationColor}</p>
+          <p className="text-xs text-muted-foreground">
+            {shagIncluded(item.size) !== undefined && t(`${shagIncluded(item.size)} colours included in this size, then + CHF 2 per colour. `, `${shagIncluded(item.size)} couleurs incluses dans cette taille, puis + CHF 2 par couleur. `)}
+            {t("To change the colours, remove this cake and choose them again in the catalogue.", "Pour changer les couleurs, supprimez ce gâteau et choisissez-les à nouveau dans le catalogue.")}
+          </p>
+        </EditSection>
+      )}
+      {showDecoColor && item.style !== SHAG_STYLE && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
           <ColorPicker colors={item.style === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, item.size) ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
           {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (

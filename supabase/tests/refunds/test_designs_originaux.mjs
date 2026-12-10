@@ -95,7 +95,8 @@ for (const s of ["retro", "medium", "large"]) for (const e of offered) {
   const srv = m.CAKE_EXTRAS[e.id]?.[s], fiche = e.price[s], panier = m.cust.getExtraPrice(e.id, s);
   ok(srv !== undefined && srv === fiche && srv === panier, `Extra ${e.id} en ${s} : ${srv} CHF (fiche = panier = serveur)`, { srv, fiche, panier });
 }
-for (const e of Object.keys(m.CAKE_EXTRAS)) ok(typeof total(item("ruby-sparkle", "rectangle-40", { extras: [e] })) === "string", `Rectangle M : extra ${e} non vendu (règle M : aucun extra)`);
+// Sauf « couleurs en plus » du Shag (10.12.2026), réservé au Shag par shagExtrasMismatch.
+for (const e of Object.keys(m.CAKE_EXTRAS).filter((id) => !/^extra-colours-\d+$/.test(id))) ok(typeof total(item("ruby-sparkle", "rectangle-40", { extras: [e] })) === "string", `Rectangle M : extra ${e} non vendu (règle M : aucun extra)`);
 ok(total(item("raspberry-cloud", "medium", { flavors: ["salted-caramel"] })) === 85 + 8 + 5, "Medium Salted Caramel : +5 (Premium)");
 ok(total(item("ruby-sparkle", "rectangle-40", { flavors: ["tiramisu"] })) === 350 + 23 + 20, "Rectangle M Tiramisu : +20 (Deluxe M)");
 ok(typeof total(item("ruby-sparkle", "rectangle-40", { flavors: ["vanilla-gf"] })) === "string", "Rectangle M : sans gluten refusé (règle M)");

@@ -294,7 +294,50 @@ export function goldExtrasMismatch(extras: string[] | null | undefined, c: Param
   return sent === want ? null : `gold supplements do not match the colours (expected [${want}], got [${sent}])`;
 }
 
+// ── Shag Cake : couleurs incluses, puis CHF 2 par couleur (10.12.2026, Mel) ──
+// Retro 3, Medium 4, Large 5 (Rectangle M et L : 5) couleurs incluses,
+// 8 au maximum ; l'écriture ne compte pas. Supplément automatique : un seul
+// extra « extra-colours-N » (N = couleurs en plus). Mêmes règles que le site :
+// src/lib/shagColours.ts — garder les deux en phase.
+export const SHAG_STYLE = "shag-cake";
+export const SHAG_MAX_COLOURS = 8;
+export const EXTRA_COLOUR_PRICE = 2;
+export const SHAG_INCLUDED_COLOURS: Readonly<Record<string, number>> = {
+  retro: 3, medium: 4, large: 5, rectangle: 5, "rectangle-40": 5,
+};
+export const SHAG_MAX_EXTRA = SHAG_MAX_COLOURS - Math.min(...Object.values(SHAG_INCLUDED_COLOURS));
+export const extraColoursId = (n: number) => `extra-colours-${n}`;
+export const SHAG_EXTRA_IDS: string[] = Array.from({ length: SHAG_MAX_EXTRA }, (_, i) => extraColoursId(i + 1));
+const extraColoursPrice = (n: number): SizePriceMap =>
+  Object.fromEntries(Object.keys(SHAG_INCLUDED_COLOURS).map((s) => [s, n * EXTRA_COLOUR_PRICE])) as SizePriceMap;
+
+const colourTokens = (v: string | null | undefined): string[] =>
+  String(v ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/** Supplément « couleurs en plus » dû : [] ou ["extra-colours-N"]. */
+export function shagExtrasExpected(c: { design?: string | null; size?: string | null; decoration_color?: string | null }): string[] {
+  if (c.design !== SHAG_STYLE) return [];
+  const included = SHAG_INCLUDED_COLOURS[String(c.size ?? "")];
+  if (included === undefined) return [];
+  const n = Math.min(SHAG_MAX_EXTRA, Math.max(0, colourTokens(c.decoration_color).length - included));
+  return n > 0 ? [extraColoursId(n)] : [];
+}
+
+/**
+ * null si le supplément envoyé correspond au nombre de couleurs du Shag
+ * (et qu'il n'y en a pas plus de 8), sinon la raison.
+ */
+export function shagExtrasMismatch(extras: string[] | null | undefined, c: Parameters<typeof shagExtrasExpected>[0]): string | null {
+  if (c.design === SHAG_STYLE && colourTokens(c.decoration_color).length > SHAG_MAX_COLOURS) {
+    return `a Shag Cake takes at most ${SHAG_MAX_COLOURS} colours`;
+  }
+  const sent = (extras ?? []).filter((e) => SHAG_EXTRA_IDS.includes(e)).sort().join(",");
+  const want = shagExtrasExpected(c).join(",");
+  return sent === want ? null : `extra colour supplement does not match the colours (expected [${want}], got [${sent}])`;
+}
+
 export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
+  ...Object.fromEntries(SHAG_EXTRA_IDS.map((id, i) => [id, extraColoursPrice(i + 1)])),
   [GOLD_TEXT_EXTRA]: GOLD_TEXT_PRICE,
   [GOLD_HEARTS_EXTRA]: GOLD_HEARTS_PRICE,
   "gold-leaves": { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 },
