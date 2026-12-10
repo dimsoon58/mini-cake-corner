@@ -35,17 +35,21 @@ check("Même règle sur le site et le serveur (24.12 → 13:00)", site.EARLY_PIC
 check("24.12 n'est ni fermé ni un samedi / lundi (jeudi)", !site.CLOSED_DATES.includes(XMAS) && new Date(`${XMAS}T00:00:00`).getDay() === 4);
 
 // Site
-const want = "10:00 – 11:00,11:00 – 12:00,12:00 – 13:00";
-check("Site : 24.12 en retrait → 10–11, 11–12, 12–13 (date texte)", site.slotsForDate(PICK, XMAS).join() === want, site.slotsForDate(PICK, XMAS));
+const want = "09:00 – 10:00,10:00 – 11:00,11:00 – 12:00,12:00 – 13:00";
+check("Site : 24.12 en retrait → 9–10, 10–11, 11–12, 12–13 (date texte)", site.slotsForDate(PICK, XMAS).join() === want, site.slotsForDate(PICK, XMAS));
 check("Site : 24.12 en retrait → mêmes créneaux (objet Date du calendrier)", site.slotsForDate(PICK, new Date(2026, 11, 24)).join() === want);
 check("Site : 24.12 en livraison → tous les créneaux (inchangé)", site.slotsForDate(DELIV, XMAS, "delivery").length === DELIV.length);
 check("Site : jeudi 17.12 en retrait → tous les créneaux", site.slotsForDate(PICK, THU).length === PICK.length);
-check("Site : phrase sous le créneau le 24.12 (retrait seulement)", site.slotRuleCopy(XMAS)?.fr === "Ce jour-là, retrait jusqu'à 13:00." && site.slotRuleCopy(XMAS, "delivery") === null && site.slotRuleCopy(THU) === null,
+check("Site : phrase sous le créneau le 24.12 (retrait seulement)", site.slotRuleCopy(XMAS)?.fr === "Ce jour-là, retrait de 09:00 à 13:00." && site.slotRuleCopy(XMAS, "delivery") === null && site.slotRuleCopy(THU) === null,
   site.slotRuleCopy(XMAS));
 check("Site : textes client sans tiret long", !/—/.test(JSON.stringify(site.slotRuleCopy(XMAS))));
 
 // Serveur
 check("Serveur : 24.12 12:00 – 13:00 en retrait accepté", (await resolve(XMAS, "12:00 – 13:00")) === "ok");
+check("Serveur : 24.12 09:00 – 10:00 en retrait accepté (fonction déjà déployée)", (await resolve(XMAS, "09:00 – 10:00")) === "ok");
+check("Site : les autres jours, toujours pas de 09:00 en retrait", !site.slotsForDate(PICK, THU).includes("09:00 – 10:00") && site.EARLY_PICKUP_START[THU] === undefined);
+const pickCheckout = (fs.readFileSync(path.join(SRC, "pages/Checkout.tsx"), "utf8").match(/const PICKUP_TIME_SLOTS = \[([^\]]+)\]/) ?? [])[1] ?? "";
+check("Site : la liste du paiement commence bien à 10:00 (le 9:00 ne vient que du 24.12)", pickCheckout.trim().startsWith('"10:00 – 11:00"'), pickCheckout.slice(0, 40));
 const late = await resolve(XMAS, "13:00 – 14:00");
 check("Serveur : 24.12 13:00 – 14:00 en retrait refusé (EARLY_PICKUP)", late.startsWith("EARLY_PICKUP:"), late);
 const later = await resolve(XMAS, "17:00 – 18:00");
