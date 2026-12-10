@@ -91,6 +91,13 @@ export function isMondayISO(dateISO: string): boolean {
   return d.getUTCDay() === 1;
 }
 
+// Retrait écourté (site seulement ; l'admin garde tous les créneaux) : date →
+// dernière heure de fin d'un créneau de retrait. Même liste que
+// src/lib/orderDates.ts EARLY_PICKUP_END. La livraison ne change pas.
+export const EARLY_PICKUP_END: Readonly<Record<string, number>> = {
+  "2026-12-24": 13, // 24 décembre : retraits jusqu'à 13:00 (09.12.2026, Mel)
+};
+
 // Closed dates (whole day) — same list as src/lib/orderDates.ts CLOSED_DATES.
 // The Admin manual-order flow may still use them (allowClosedDays).
 export const CLOSED_DATES: readonly string[] = [
@@ -201,6 +208,10 @@ export async function resolveOneFulfillment(
         ? `SATURDAY_SLOT: fulfillment ${date} — on Saturdays deliveries end at ${SATURDAY_DELIVERY_LAST_HOUR}:00 at the latest.`
         : `SATURDAY_SLOT: fulfillment ${date} — on Saturdays only the ${SATURDAY_SLOT} pick-up slot is available.`);
     }
+  }
+  if (!options.allowAnySlot && input.deliveryMethod !== "delivery" && EARLY_PICKUP_END[date] && input.slot
+      && !(Number(String(input.slot).slice(-5, -3)) <= EARLY_PICKUP_END[date])) {
+    throw new Error(`EARLY_PICKUP: fulfillment ${date} — pick-up until ${EARLY_PICKUP_END[date]}:00 on this day. Please choose an earlier slot.`);
   }
   if (!options.allowAnySlot && isMondayISO(date) && input.slot && !(Number(input.slot.slice(0, 2)) >= MONDAY_FIRST_HOUR)) {
     throw new Error(`MONDAY_SLOT: fulfillment ${date} — on Mondays slots start at ${MONDAY_FIRST_HOUR}:00.`);

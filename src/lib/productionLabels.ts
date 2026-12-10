@@ -69,7 +69,7 @@ export interface LabelSourceItem {
   candle_quantity?: number | null;
   excluded: "not_a_cake" | "order_not_eligible" | "item_cancelled" | "no_date" | null;
   badge: "to_accept" | "awaiting_payment" | null;
-  order: { id: string; order_number: string | null; first_name: string | null; last_name: string | null; manual: boolean | null; is_test: boolean; has_comment?: boolean };
+  order: { id: string; order_number: string | null; first_name: string | null; last_name: string | null; customer_instagram?: string | null; manual: boolean | null; is_test: boolean; has_comment?: boolean };
 }
 
 export interface CakeLabel {
@@ -329,13 +329,21 @@ export function candleLineOf(item: Pick<LabelSourceItem, "candles" | "candle_nam
   return lines.length ? lines.map(candleLineText).join("\n") : null;
 }
 
+/** Nom imprimé : prénom + nom ; sans les deux, le pseudo Instagram (« @pseudo », 10.12.2026). */
+export function labelCustomerName(o: Pick<LabelSourceItem["order"], "first_name" | "last_name" | "customer_instagram">): string {
+  const name = [clean(o.first_name), clean(o.last_name)].filter(Boolean).join(" ");
+  if (name) return name;
+  const ig = clean(o.customer_instagram).replace(/^@*/, "");
+  return ig ? `@${ig}` : "";
+}
+
 const NEEDS_SIZE = new Set(["bento_cake", "rectangle_cake", "dot_cakes"]);
 const NEEDS_FLAVOUR = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy_kit"]);
 
 /** Une ou plusieurs étiquettes de gâteau (selon la quantité) pour un article. */
 export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
   const o = item.order;
-  const customer = [clean(o.first_name), clean(o.last_name)].filter(Boolean).join(" ");
+  const customer = labelCustomerName(o);
   const photo = splitComment(item.item_comment).designPhoto;
   // Inspiration : n° vu dans la galerie (pas l'identifiant interne) + design de référence.
   const ref = inspirationReference(clean(item.design));

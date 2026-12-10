@@ -262,6 +262,16 @@ const et = textOf(e).join(" | ");
 check("Champs vides : masqués (ni Base, ni Design, ni Couleurs, ni Texte)", !/Base :|Design :|Déco :|Couleur déco|TEXTE|Couleur texte|Style texte/.test(et) && e.missing.length === 0, et);
 const noFlavour = L.cakeLabelsFor({ ...items.find((i) => i.id === iEmpty), flavors: [], cake_text: "Bravo", text_color: null, order: { ...items.find((i) => i.id === iEmpty).order, first_name: "", last_name: "" } })[0];
 check("Informations essentielles manquantes signalées (goût, client, couleur du texte), rien d'inventé", ["goût", "nom du client", "couleur du texte"].every((x) => noFlavour.missing.includes(x)) && noFlavour.flavour === null && noFlavour.textColour === null);
+// Commande Instagram sans prénom ni nom : le pseudo est imprimé (10.12.2026).
+const igBase = items.find((i) => i.id === iEmpty);
+const igOnly = L.cakeLabelsFor({ ...igBase, order: { ...igBase.order, first_name: "", last_name: null, customer_instagram: "@mila.cakes" } })[0];
+check("Instagram seul : « @mila.cakes » imprimé comme nom du client, plus signalé manquant", igOnly.customer === "@mila.cakes" && !igOnly.missing.includes("nom du client") && textOf(igOnly).join(" | ").includes("@mila.cakes"), { c: igOnly.customer, t: textOf(igOnly) });
+const igWithName = L.cakeLabelsFor({ ...igBase, order: { ...igBase.order, first_name: "Mila", last_name: "", customer_instagram: "@mila.cakes" } })[0];
+check("Prénom présent : le prénom reste imprimé (pas le pseudo)", igWithName.customer === "Mila");
+check("Pseudo sans « @ » enregistré : « @ » ajouté ; pseudo vide = rien", L.labelCustomerName({ first_name: null, last_name: null, customer_instagram: "mila" }) === "@mila"
+  && L.labelCustomerName({ first_name: " ", last_name: "", customer_instagram: " " }) === "");
+const fnSrc = fs.readFileSync(path.join(ROOT, "functions/get-orders-for-labels/index.ts"), "utf8");
+check("get-orders-for-labels envoie le pseudo (gâteaux) et s'en sert sans nom (workshops)", /customer_instagram: \(o as/.test(fnSrc) && /\.trim\(\) \|\| String\(\(o as \{ customer_instagram/.test(fnSrc));
 
 // Type de déco : noms du site (minuscules, répétés), quantités des commandes manuelles, couleurs à part.
 const base0 = items.find((i) => i.id === iEmpty);

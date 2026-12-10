@@ -97,7 +97,8 @@ async function workshopBookings(supabase: any, from: string, to: string) {
       : null;
     out.push({
       itemId: it.id, orderId: it.order_id, orderNumber: o.order_number ?? null,
-      customerName: `${o.first_name ?? ""} ${o.last_name ?? ""}`.trim(),
+      // Sans prénom ni nom : le pseudo Instagram (commandes Instagram, 10.12.2026).
+      customerName: `${o.first_name ?? ""} ${o.last_name ?? ""}`.trim() || String((o as { customer_instagram?: string | null }).customer_instagram ?? "").trim(),
       type: it.workshop_type, date: it.workshop_date, time: it.workshop_time,
       vanilla: sp.vanilla, chocolate: sp.chocolate, unknown: sp.unknown, perParticipant: per, participants,
       badge: status.badge, isTest: (o as { is_test?: boolean }).is_test === true,
@@ -221,6 +222,8 @@ serve(async (req) => {
           order_number: o.order_number ?? null,
           first_name: o.first_name ?? null,
           last_name: o.last_name ?? null,
+          // Imprimé seulement s'il n'y a ni prénom ni nom (10.12.2026).
+          customer_instagram: (o as { customer_instagram?: string | null }).customer_instagram ?? null,
           manual: status.include ? status.manual : null,
           is_test: (o as { is_test?: boolean }).is_test === true,
           // Commentaire de commande : présence seulement (le texte reste dans l'admin).
