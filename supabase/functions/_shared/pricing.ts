@@ -367,7 +367,30 @@ export function colourExtrasMismatch(extras: string[] | null | undefined, c: Col
   return sent === want ? null : `extra colour supplement does not match the colours (expected [${want}], got [${sent}])`;
 }
 
+// ── Supplément couleur foncée (10.12.2026, Mel) ─────────────────────────
+// Un supplément par gâteau dès que la base ou une couleur du décor (bordure,
+// roses comprises) est noire ou bordeaux. Écriture et rubans exclus. Pas en
+// Rectangle L. Même règle que le site : src/lib/colourRules.ts (DARK_COLOUR_*).
+export const DARK_COLOUR_IDS: readonly string[] = ["black", "burgundy"];
+export const DARK_COLOUR_EXTRA = "dark-colour";
+export const DARK_COLOUR_PRICE: SizePriceMap = { bento: 1.5, retro: 1.5, medium: 2.5, large: 3.5, "rectangle-40": 4.5 };
+
+type DarkInput = { size?: string | null; base_color?: string | null; decoration_color?: string | null };
+export function darkColourExpected(c: DarkInput): string[] {
+  const deco = String(c.decoration_color ?? "").split(",").map((x) => x.trim().toLowerCase().replace(/^(roses|border)-/, "")).filter(Boolean);
+  const cols = [String(c.base_color ?? "").trim().toLowerCase(), ...deco];
+  const priced = (DARK_COLOUR_PRICE as Record<string, number>)[String(c.size ?? "")] !== undefined;
+  return priced && cols.some((x) => DARK_COLOUR_IDS.includes(x)) ? [DARK_COLOUR_EXTRA] : [];
+}
+/** null si le supplément couleur foncée envoyé correspond aux couleurs, sinon la raison. */
+export function darkColourMismatch(extras: string[] | null | undefined, c: DarkInput): string | null {
+  const sent = (extras ?? []).filter((e) => e === DARK_COLOUR_EXTRA).join(",");
+  const want = darkColourExpected(c).join(",");
+  return sent === want ? null : `dark colour supplement does not match the colours (expected [${want}], got [${sent}])`;
+}
+
 export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
+  [DARK_COLOUR_EXTRA]: DARK_COLOUR_PRICE,
   ...Object.fromEntries(EXTRA_COLOUR_IDS.map((id, i) => [id, extraColoursPrice(i + 1)])),
   [GOLD_TEXT_EXTRA]: GOLD_TEXT_PRICE,
   [GOLD_HEARTS_EXTRA]: GOLD_HEARTS_PRICE,
@@ -388,7 +411,9 @@ export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
   gems: { bento: 5, retro: 8, medium: 15, large: 25 },
   // Commandes manuelles de l'admin seulement (27.11.2026) : intérieur Gender
   // Reveal sur n'importe quel design, même prix que le design Gender Reveal.
-  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 },
+  // Depuis le 10.12.2026 aussi sur le site : Gender Reveal avec un style de
+  // déco (Retro, Heart Bomb, Shag, Bordure, Butterfly).
+  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 },
 };
 
 // ── Candles (shared by embedded and standalone purchases) ─────────────────

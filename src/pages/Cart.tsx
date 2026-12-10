@@ -1,7 +1,7 @@
 import { digitSoldOut } from "@/lib/numberCandleStock";
 import { flavourAllowedForDesign, isGenderRevealCake } from "@/lib/genderReveal";
 import { useState, useRef, useEffect } from "react";
-import { EXTRA_COLOUR_IDS, SHAG_STYLE, colourExtrasFor, colourRuleFor, colourUsage, textColourAllowed, type ColourContext } from "@/lib/colourRules";
+import { DARK_COLOUR_EXTRA, EXTRA_COLOUR_IDS, SHAG_STYLE, darkColourExtrasFor, colourExtrasFor, colourRuleFor, colourUsage, textColourAllowed, type ColourContext } from "@/lib/colourRules";
 
 // Règles de couleurs (10.12.2026) : couleurs du gâteau pour le calcul du
 // supplément (pas de couleur de base sur un Shag).
@@ -11,6 +11,13 @@ const colourCtxOf = (it: any, size: string = it.size): ColourContext => ({
   baseColor: it.style === SHAG_STYLE ? "" : it.baseColor,
   decorationColor: it.decorationColor, textColor: it.textColor, cakeText: it.cakeText,
 });
+// Suppléments automatiques qui suivent les couleurs : couleurs en plus + couleur foncée.
+const AUTO_COLOUR_IDS = [...EXTRA_COLOUR_IDS, DARK_COLOUR_EXTRA];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const autoColourExtrasOf = (it: any): string[] => [
+  ...colourExtrasFor(colourCtxOf(it)),
+  ...darkColourExtrasFor({ size: it.size, baseColor: it.baseColor, decorationColor: it.decorationColor }),
+];
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
 // @ts-ignore
@@ -231,8 +238,8 @@ const Cart = () => {
   useEffect(() => {
     for (const it of items) {
       if (it.product !== "bento_cake" && it.product !== "rectangle_cake") continue;
-      const want = colourExtrasFor(colourCtxOf(it)).join(",");
-      const have = (it.extras || []).filter((id: string) => EXTRA_COLOUR_IDS.includes(id)).join(",");
+      const want = autoColourExtrasOf(it).join(",");
+      const have = (it.extras || []).filter((id: string) => AUTO_COLOUR_IDS.includes(id)).join(",");
       if (want !== have) recalcAndUpdate(it.id, {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -332,8 +339,8 @@ const Cart = () => {
     if (merged.product === "bento_cake" || merged.product === "rectangle_cake") {
       // Règles de couleurs (10.12.2026) : « couleurs en plus » suit les couleurs, l'écriture et la taille.
       const synced = [
-        ...withGoldExtras((merged.extras || []).filter((id: string) => !EXTRA_COLOUR_IDS.includes(id)), { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor }),
-        ...colourExtrasFor(colourCtxOf(merged)),
+        ...withGoldExtras((merged.extras || []).filter((id: string) => !AUTO_COLOUR_IDS.includes(id)), { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor }),
+        ...autoColourExtrasOf(merged),
       ];
       if (synced.join(",") !== (merged.extras || []).join(",")) {
         merged.extras = synced;
@@ -378,7 +385,7 @@ const Cart = () => {
         updates.shape = "round";
         updates.shapeName = shapes.find(s => s.id === "round")?.name || "Round";
       }
-      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || EXTRA_COLOUR_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
+      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || AUTO_COLOUR_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
       if (kept.length !== (item.extras || []).length) {
         updates.extras = kept;
         updates.extrasNames = kept.map((id: string) => extras.find(e => e.id === id)?.name || "");
@@ -1579,7 +1586,8 @@ const CartItemEditor = ({
             .map(id => extras.find(e => e.id === id))
             .filter((extra): extra is typeof extras[0] => !!extra && !excludedExtras.includes(extra.id))
             .filter(extra => extra.id !== "printed-picture" || (item.extras || []).includes(extra.id))
-            .filter(extra => !ADMIN_ONLY_EXTRAS.includes(extra.id) || (item.extras || []).includes(extra.id))
+            // Gender Reveal : choisi dans le catalogue (couleur intérieure), jamais décoché ici.
+            .filter(extra => !ADMIN_ONLY_EXTRAS.includes(extra.id))
             .filter(extra => {
               const price = extra.price[item.size as keyof typeof extra.price];
               return price !== undefined && price > 0;

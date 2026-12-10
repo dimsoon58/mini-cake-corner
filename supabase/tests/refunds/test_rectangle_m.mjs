@@ -73,7 +73,8 @@ ok(typeof total(cake("heart-bomb", "vanilla", { shape: "heart" })) === "string",
 for (const f of ["vanilla-gf", "chocolate-gf-berrylicious", "tiramisu-gf", "pistachio-lovers"]) ok(typeof total(cake("normal-with-border", f)) === "string", `Parfum ${f} refusé en M`);
 // Sauf « couleurs en plus » (10.12.2026) : en M, CHF 5 la couleur au-delà des
 // incluses (contrôlé par colourExtrasMismatch, pas un extra au choix).
-for (const e of Object.keys(m.CAKE_EXTRAS).filter((id) => !m.EXTRA_COLOUR_IDS.includes(id))) ok(typeof total(cake("heart-bomb", "vanilla", { extras: [e] })) === "string", `Extra ${e} refusé en M`);
+// Ni la couleur foncée (CHF 4.50 en M) ni l'intérieur Gender Reveal (CHF 15 en M), 10.12.2026.
+for (const e of Object.keys(m.CAKE_EXTRAS).filter((id) => !m.EXTRA_COLOUR_IDS.includes(id) && id !== "dark-colour" && id !== "gender-reveal")) ok(typeof total(cake("heart-bomb", "vanilla", { extras: [e] })) === "string", `Extra ${e} refusé en M`);
 ok(total(cake("shag-cake", "vanilla", { extras: ["extra-colours-1"] })) === total(cake("shag-cake", "vanilla")) + 5, "Shag M : 1 couleur en plus = + CHF 5");
 ok(typeof total({ ...cake("normal-with-border"), product: "bento_cake" }) === "string", "rectangle-40 refusé pour bento_cake");
 ok(typeof total(cake("glitter-base")) === "string", "Design hors liste (Glitter Base) refusé en M");

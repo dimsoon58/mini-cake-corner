@@ -47,7 +47,7 @@ ok(srv.genderRevealFlavourError({ design: "gender-reveal", extras: [], flavors: 
 // Site : messages et remise à zéro
 const srcOf = (f) => fs.readFileSync(path.join(REPO, f), "utf8");
 const catalog = srcOf("src/pages/Catalog.tsx"), cart = srcOf("src/pages/Cart.tsx"), checkout = srcOf("src/pages/Checkout.tsx");
-ok(/styleId !== "gender-reveal"[\s\S]{0,200}flavourAllowedForDesign\(selections\.flavor[\s\S]{0,120}flavor: ""/.test(catalog), "Fiche : un autre parfum déjà choisi est effacé pour un Gender Reveal");
+ok(/!isGenderReveal \|\| !selections\.flavor[\s\S]{0,200}flavourAllowedForDesign\(selections\.flavor[\s\S]{0,120}flavor: ""/.test(catalog), "Fiche : un autre parfum déjà choisi est effacé pour un Gender Reveal");
 ok(catalog.includes("Pour un Gender Reveal, choisissez Vanille ou Chocolat.") && catalog.includes('data-testid="gender-reveal-flavour-hint"'), "Fiche : « choisissez Vanille ou Chocolat » affiché");
 ok(cart.includes('data-testid="gender-reveal-flavour-warning"') && cart.includes("(f.id === item.flavor && flavourAllowedForDesign(f.id, item.style, item.extras))"), "Panier : ancien parfum plus proposé ni sélectionné, message affiché");
 ok(checkout.includes("Merci de choisir Vanille ou Chocolat dans le panier.") && !/Red Velvet ou Chocolat/.test(catalog + cart + checkout), "Validation : message Vanille ou Chocolat, plus de Red Velvet");

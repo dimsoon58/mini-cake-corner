@@ -116,3 +116,28 @@ export function textColourAllowed(c: ColourContext, textColor: string): boolean 
 
 /** Prix d'une couleur en plus dans cette taille pour ce design (0 sans règle). */
 export const extraColourPriceFor = (style: string | null | undefined, size: string | null | undefined) => colourRuleFor(style, size)?.price ?? 0;
+
+// ── Supplément couleur foncée (10.12.2026, Mel) ─────────────────────────
+// Noir et Bordeaux sont longs à préparer : un supplément par gâteau dès que
+// la base ou une couleur du décor (bordure, roses comprises) est noire ou
+// bordeaux. L'écriture et les rubans ne comptent pas. Pas de supplément en
+// Rectangle L. Même règle côté serveur : _shared/pricing.ts (DARK_COLOUR_*).
+export const DARK_COLOUR_IDS: readonly string[] = ["black", "burgundy"];
+export const DARK_COLOUR_EXTRA = "dark-colour";
+export const DARK_COLOUR_PRICE: Readonly<Record<string, number>> = {
+  bento: 1.5, retro: 1.5, medium: 2.5, large: 3.5, "rectangle-40": 4.5,
+};
+export const darkColourName = (lang: "en" | "fr" = "en") =>
+  lang === "fr" ? "Supplément couleur foncée (noir / bordeaux)" : "Dark colour supplement (black / burgundy)";
+
+export interface DarkContext { size?: string | null; baseColor?: string | null; decorationColor?: string | string[] | null }
+/** Le gâteau a-t-il du noir ou du bordeaux en base ou en décor ? */
+export function hasDarkColour(c: DarkContext): boolean {
+  const cols = [String(c.baseColor ?? "").trim().toLowerCase(), ...tokens(c.decorationColor).map((t) => t.replace(/^(roses|border)-/, ""))];
+  return cols.some((x) => DARK_COLOUR_IDS.includes(x));
+}
+/** Supplément dû : [] ou ["dark-colour"] (jamais en Rectangle L). */
+export function darkColourExtrasFor(c: DarkContext): string[] {
+  return DARK_COLOUR_PRICE[String(c.size ?? "")] !== undefined && hasDarkColour(c) ? [DARK_COLOUR_EXTRA] : [];
+}
+export const darkColourPrice = (size: string | null | undefined) => DARK_COLOUR_PRICE[String(size ?? "")] ?? 0;

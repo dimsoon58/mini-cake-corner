@@ -28,15 +28,15 @@ fs.writeFileSync(sEntry, [
 await build({ entryPoints: [sEntry], bundle: true, format: "esm", platform: "node", outfile: path.join(tmp, "s.mjs"), logLevel: "error" });
 const S = await import(path.join(tmp, "s.mjs"));
 const sb = { rpc: async () => ({ data: [], error: null }) };
-const PRICES = { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 };
+const PRICES = { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 };
 
 const cat = await S.buildManualOrderCatalog(sb);
 for (const size of Object.keys(PRICES)) ok(cat.cake.extras[size].includes("gender-reveal"), `Formulaire : Gender Reveal proposé en ${size}`);
 ok(JSON.stringify(S.CAKE_EXTRAS["gender-reveal"]) === JSON.stringify(PRICES), "Prix serveur = design Gender Reveal", S.CAKE_EXTRAS["gender-reveal"]);
 
 const cake = (size, extras, design = "heart-bomb") => ({
-  product: size === "rectangle" ? "rectangle_cake" : "bento_cake", size, shape: size === "rectangle" ? null : "round",
-  design: size === "rectangle" ? "rectangle-signature" : design, flavors: ["vanilla"], extras, candles: [],
+  product: size.startsWith("rectangle") ? "rectangle_cake" : "bento_cake", size, shape: size.startsWith("rectangle") ? null : "round",
+  design: size === "rectangle" ? "rectangle-signature" : size === "rectangle-40" ? "shag-cake" : design, flavors: ["vanilla"], extras, candles: [],
 });
 const quote = (items) => S.quoteManualOrder(sb, { items, fulfillments: [{ date: "2026-12-02", deliveryMethod: "pickup", slot: "14:00 – 15:00", itemIndexes: items.map((_, i) => i) }] });
 for (const [size, p] of Object.entries(PRICES)) {

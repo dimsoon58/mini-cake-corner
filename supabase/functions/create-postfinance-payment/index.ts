@@ -17,7 +17,7 @@ import {
 import { recordPaymentAttempt } from "../_shared/payment-attempts.ts";
 import { alertTime, sendTechnicalAlert } from "../_shared/admin-alert.ts";
 import { ORDER_CLIENT_FIELDS, ORDER_ITEM_CLIENT_FIELDS, pickAllowed } from "../_shared/order-whitelist.ts";
-import { goldExtrasMismatch, priceOrderItem, colourExtrasMismatch, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
+import { goldExtrasMismatch, priceOrderItem, colourExtrasMismatch, darkColourMismatch, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
 import { resolvePartnerReferral, computePartnerLineAmounts, partnerBasePriceFor, partnerGivesDiscount, type ResolvedPartner } from "../_shared/partner-referral.ts";
 import {
   expressSurchargeRate,
@@ -1154,6 +1154,20 @@ serve(async (req) => {
           decoration_color: orderItems[i].decoration_color, text_color: orderItems[i].text_color, cake_text: orderItems[i].cake_text,
         });
         if (shagErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${shagErr}`);
+        // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+        const darkErr = darkColourMismatch(pricingItems[i].extras, {
+          size: pricingItems[i].size, base_color: orderItems[i].base_color, decoration_color: orderItems[i].decoration_color,
+        });
+        if (darkErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${darkErr}`);
+        // Gender Reveal avec un style de déco (10.12.2026) : une seule fois,
+        // jamais sur le design Gender Reveal, et la couleur intérieure est obligatoire.
+        const grCount = (pricingItems[i].extras ?? []).filter((e) => e === "gender-reveal").length;
+        if (grCount > 1 || (grCount === 1 && pricingItems[i].design === "gender-reveal")) {
+          throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): Gender Reveal can only be added once`);
+        }
+        if (grCount === 1 && !String(orderItems[i].inside_color ?? "").trim()) {
+          throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): Gender Reveal inside colour is required`);
+        }
         // Gender Reveal (05.12.2026) : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.
         const grErr = genderRevealFlavourError(pricingItems[i]);
         if (grErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${grErr}`);

@@ -1,7 +1,7 @@
 import { NUMBER_CANDLE_SOLD_OUT_UNTIL, SOLD_OUT_NUMBER_DIGITS } from "@/lib/numberCandleStock";
 import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useRef, useState } from "react";
-import { EXTRA_COLOUR_IDS, SHAG_STYLE, colourExtrasFor, colourUsage, type ColourContext } from "@/lib/colourRules";
+import { DARK_COLOUR_EXTRA, EXTRA_COLOUR_IDS, SHAG_STYLE, darkColourExtrasFor, colourExtrasFor, colourUsage, type ColourContext } from "@/lib/colourRules";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
@@ -76,9 +76,11 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
     const next = { ...item, ...patch };
     if (next.product === "bento_cake" || next.product === "rectangle_cake") {
       next.extras = [
-        ...withGoldExtras(next.extras.filter((e) => !EXTRA_COLOUR_IDS.includes(e)), { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color }),
+        ...withGoldExtras(next.extras.filter((e) => !EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA), { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color }),
         // Règles de couleurs (10.12.2026) : couleurs au-delà des incluses, prix selon la taille.
         ...colourExtrasFor(adminColourCtx(next)),
+        // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+        ...darkColourExtrasFor({ size: next.size, baseColor: next.base_color, decorationColor: next.decoration_color }),
       ];
     }
     onChange(next);
@@ -168,7 +170,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const flavours = isCake ? (catalog.cake.flavours[size] ?? []).filter((f) => flavourAllowedForDesign(f.id, item.design, item.extras)) : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
   // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
-  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e) && !EXTRA_COLOUR_IDS.includes(e)) : [];
+  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e) && !EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA) : [];
   const pack = item.product === "dot_cakes" ? catalog.dotCakes.packs.find((p) => p.id === item.size) : undefined;
   const session = item.product === "workshop" ? catalog.workshops.find((s) => s.id === item.workshop_session_id) : undefined;
 

@@ -92,7 +92,7 @@ import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
 import { isRetiredColour } from "@/lib/retiredColours";
-import { EXTRA_COLOUR_IDS, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/colourRules";
+import { DARK_COLOUR_EXTRA, DARK_COLOUR_PRICE, EXTRA_COLOUR_IDS, darkColourName, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/colourRules";
 
 // Toutes les couleurs, retirées comprises : pour AFFICHER les commandes passées.
 export const allBaseColors = [
@@ -287,7 +287,8 @@ export const extras = [
   { id: "sprinkles", name: "Sprinkles", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 } as Record<string, number>, image: extraSprinkles },
   { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designGemsWithoutBorder },
   // Commandes manuelles seulement (27.11.2026) : intérieur Gender Reveal sur n'importe quel design.
-  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 } as Record<string, number> },
+  // Depuis le 10.12.2026 aussi sur le site (Gender Reveal avec un style de déco).
+  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 } as Record<string, number> },
   // Option Gold (01.12.2026) : suppléments AUTOMATIQUES (jamais cochés à la
   // main), ajoutés quand le texte ou les cœurs du Heart Bomb sont dorés —
   // voir src/lib/goldOptions.ts.
@@ -296,11 +297,14 @@ export const extras = [
   // Règles de couleurs (10.12.2026) : supplément AUTOMATIQUE par couleur
   // au-delà des couleurs incluses (prix selon la taille) — voir src/lib/colourRules.ts.
   ...EXTRA_COLOUR_IDS.map((id) => ({ id, name: extraColoursName(extraColoursCount(id)), price: extraColoursPrice(extraColoursCount(id)) })),
+  // Supplément couleur foncée (10.12.2026) : AUTOMATIQUE dès qu'il y a du noir
+  // ou du bordeaux en base ou en décor.
+  { id: DARK_COLOUR_EXTRA, name: darkColourName(), price: DARK_COLOUR_PRICE as Record<string, number> },
 ];
 
 // Suppléments qui suivent les couleurs (Gold, couleurs du Shag) : jamais
 // proposés comme case à cocher.
-export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...EXTRA_COLOUR_IDS];
+export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...EXTRA_COLOUR_IDS, DARK_COLOUR_EXTRA];
 
 // Extras réservés aux commandes manuelles de l'admin : jamais proposés au
 // panier public (le catalogue public a sa propre liste).

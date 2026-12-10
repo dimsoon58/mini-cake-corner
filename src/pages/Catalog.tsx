@@ -183,7 +183,7 @@ import bentoGallery16 from "@/assets/bento-gallery-16.jpg";
 import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
-import { colourExtrasFor, colourRuleFor, colourUsage, extraColoursCount, extraColoursName, textColourAllowed, textColourIsNew, type ColourContext } from "@/lib/colourRules";
+import { darkColourExtrasFor, darkColourName, darkColourPrice, colourExtrasFor, colourRuleFor, colourUsage, extraColoursCount, extraColoursName, textColourAllowed, textColourIsNew, type ColourContext } from "@/lib/colourRules";
 import { isRetiredColour } from "@/lib/retiredColours";
 import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { useSeo } from "@/hooks/useSeo";
@@ -359,6 +359,14 @@ const ribbonColorGroups = [
   { key: "satin", label: "Satin", labelFr: "Satin", colors: ribbonColors.filter(c => c.material === "satin") },
   { key: "velours", label: "Velours", labelFr: "Velours", colors: ribbonColors.filter(c => c.material === "velours") },
 ];
+
+// Gender Reveal avec un style de déco (10.12.2026, Mel) : dans la fiche
+// Gender Reveal, la cliente choisit le style ; la fiche passe alors aux options
+// de ce design, et l'intérieur Gender Reveal s'ajoute en supplément
+// (extra « gender-reveal », même prix que le design Gender Reveal).
+const GENDER_REVEAL_STYLE_IDS = ["gender-reveal", "retro-vintage", "heart-bomb", "shag-cake", "normal-with-border", "butterfly-garden"] as const;
+const GENDER_REVEAL_EXTRA = "gender-reveal";
+const GENDER_REVEAL_EXTRA_PRICE: Record<string, number> = { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 };
 
 const genderColors = [
   { id: "pink", name: "Pink", color: "#F9A8D4" },
@@ -1214,6 +1222,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   const { toast } = useToast();
   const { t, lang } = useLang();
   const [selectedCake, setSelectedCake] = useState<typeof catalog[0] | null>(null);
+  // Gender Reveal avec un style de déco : le design choisi + l'intérieur Gender Reveal.
+  const [grAddon, setGrAddon] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -1296,6 +1306,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
   const handleSelectCake = (cake: typeof catalog[0], imageIndex = 0) => {
     setSelectedCake(cake);
+    setGrAddon(false);
     // Pick the first available size for this design
     const availableSizeIds = Object.keys(cake.stylePrice);
     const defaultSize = availableSizeIds.includes("bento") ? "bento" : availableSizeIds[0] || "bento";
@@ -1334,6 +1345,27 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     setSheetOpen(true);
   };
 
+  // Gender Reveal : changement de style de déco. Le design change (ses options
+  // s'affichent), ce qui est commun est gardé : date, heure, taille si elle
+  // existe, parfum, couleur intérieure, texte, bougies, commentaire.
+  const switchGenderRevealStyle = (styleId: string) => {
+    const cake = catalog.find((c) => c.styleId === styleId);
+    if (!cake || !selectedCake || cake.styleId === selectedCake.styleId) return;
+    const prev = selections;
+    handleSelectCake(cake, 0);
+    setGrAddon(styleId !== "gender-reveal");
+    setSelections((s) => ({
+      ...s,
+      orderDate: prev.orderDate, orderTime: prev.orderTime,
+      size: prev.size in cake.stylePrice ? prev.size : s.size,
+      flavor: prev.flavor, genderColor: prev.genderColor,
+      wantsText: prev.wantsText, cakeText: prev.cakeText, textColor: prev.textColor, textStyle: prev.textStyle,
+      candles: prev.candles, comment: prev.comment, commentImages: prev.commentImages,
+    }));
+  };
+  const isGenderReveal = selectedCake?.styleId === "gender-reveal" || grAddon;
+  const grExtras = grAddon ? [GENDER_REVEAL_EXTRA] : [];
+
   // Changement de taille : retire tout ce qui n'existe pas dans la nouvelle
   // taille — forme (et son supplément), extras, doré — pour que le total
   // affiché soit celui que le serveur recalcule. Un parfum indisponible
@@ -1341,11 +1373,11 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   // Gender Reveal (09.12.2026) : Vanille ou Chocolat seulement. Un autre
   // parfum déjà choisi est effacé : la cliente doit choisir Vanille ou Chocolat.
   useEffect(() => {
-    if (selectedCake?.styleId !== "gender-reveal" || !selections.flavor) return;
-    if (!flavourAllowedForDesign(selections.flavor, selectedCake.styleId)) {
+    if (!isGenderReveal || !selections.flavor) return;
+    if (!flavourAllowedForDesign(selections.flavor, "gender-reveal")) {
       setSelections((prev) => ({ ...prev, flavor: "" }));
     }
-  }, [selectedCake?.styleId, selections.flavor]);
+  }, [isGenderReveal, selections.flavor]);
 
   const changeSize = (size: string) => {
     setSelections((prev) => {
@@ -1535,7 +1567,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     }, 0);
     // Option Gold : texte doré / cœurs dorés, selon la taille.
     const goldTotal = getGoldExtras().reduce((acc, id) => acc + goldExtraPrice(id, sizeId), 0)
-      + (colourUsage(colourCtx(sizeId))?.extra ?? 0) * (colourRuleFor(selectedCake.styleId, sizeId)?.price ?? 0);
+      + (colourUsage(colourCtx(sizeId))?.extra ?? 0) * (colourRuleFor(selectedCake.styleId, sizeId)?.price ?? 0)
+      + (darkColourExtrasFor(darkCtx(sizeId)).length ? darkColourPrice(sizeId) : 0)
+      + (grAddon ? GENDER_REVEAL_EXTRA_PRICE[sizeId] ?? 0 : 0);
 
     return basePrice + shapeExtra + flavorExtra + styleExtra + candlesTotal + extrasTotal + goldTotal;
   };
@@ -1565,6 +1599,22 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   function getShagExtras(): string[] {
     return colourExtrasFor(colourCtx());
   }
+  // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en
+  // décor (roses, bordure du Heart Bomb comprises), mêmes valeurs que celles
+  // envoyées au serveur à l'ajout au panier.
+  function darkCtx(size: string = selections.size) {
+    const genderWhite = selectedCake?.styleId === "gender-reveal" || selectedCake?.styleId === "raspberry-cloud";
+    const border = selectedCake?.styleId === "heart-bomb" && selections.shagDesignPreference === 1 ? selections.borderColor : "";
+    return {
+      size,
+      baseColor: genderWhite ? "white" : selections.baseColor,
+      decorationColor: [...selections.decorationColors, selections.roseColor, border].filter(Boolean),
+    };
+  }
+  function getDarkExtras(): string[] {
+    return darkColourExtrasFor(darkCtx());
+  }
+  const chf = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
   const goldLabel = (id: string) => (id === GOLD_TEXT_EXTRA ? t("Gold text", "Texte doré") : t("Gold hearts", "Cœurs dorés"));
   const goldPriceTag = (id: string) => {
     const p = goldExtraPrice(id, selections.size);
@@ -1615,6 +1665,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     getGoldExtras().forEach((id) => {
       const price = goldExtraPrice(id, selections.size);
       if (price > 0) lines.push({ key: `extra-${id}`, label: goldLabel(id), price });
+    });
+    if (grAddon && (GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0) > 0) {
+      lines.push({ key: "extra-gender-reveal", label: t("Gender Reveal inside", "Intérieur Gender Reveal"), price: GENDER_REVEAL_EXTRA_PRICE[selections.size] });
+    }
+    getDarkExtras().forEach((id) => {
+      lines.push({ key: `extra-${id}`, label: darkColourName(lang === "fr" ? "fr" : "en"), price: darkColourPrice(selections.size) });
     });
     getShagExtras().forEach((id) => {
       const n = extraColoursCount(id);
@@ -1670,10 +1726,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
     // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
     // Gender Reveal : Vanille ou Chocolat (normal ou sans gluten) seulement.
-    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake.styleId))) {
+    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake.styleId, grExtras))) {
       toast({
         title: t("Flavour required", "Parfum requis"),
-        description: selectedCake.styleId === "gender-reveal"
+        description: isGenderReveal
           ? t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")
           : t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."),
         variant: "destructive",
@@ -1750,7 +1806,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return;
     }
 
-    if (selectedCake?.styleId === "gender-reveal" && !selections.genderColor) {
+    if (isGenderReveal && !selections.genderColor) {
       toast({ title: t("Inside colour required", "Couleur intérieure requise"), description: t("Please choose blue or pink for the inside of your cake.", "Veuillez choisir bleu ou rose pour l'intérieur de votre gâteau."), variant: "destructive" });
       return;
     }
@@ -1795,7 +1851,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     // this reaches Notion's production agenda, an internal FR-speaking
     // surface, not the customer-facing language. "" (-> null) for every
     // design other than Gender Reveal.
-    const insideColorFr = selectedCake.styleId === "gender-reveal"
+    const insideColorFr = isGenderReveal
       ? (selections.genderColor === "pink" ? "Rose" : selections.genderColor === "blue" ? "Bleu" : "")
       : "";
     const roseColorName = selections.roseColor ? baseColors.find(c => c.id === selections.roseColor)?.name : "";
@@ -1803,6 +1859,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     const textColorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === selections.textColor);
     const goldExtras = getGoldExtras();
     const shagExtras = getShagExtras();
+    const darkExtras = getDarkExtras();
 
     // Format the cake text according to style
     let finalText = selections.cakeText;
@@ -1814,6 +1871,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       ...selections.extras.map(id => catalogExtras.find(e => e.id === id)?.name || ""),
       ...goldExtras.map((id) => (id === GOLD_TEXT_EXTRA ? "Gold text" : "Gold hearts")),
       ...shagExtras.map((id) => extraColoursName(extraColoursCount(id))),
+      ...darkExtras.map(() => darkColourName()),
+      ...grExtras.map(() => "Gender Reveal"),
     ];
     const selectedRibbonColor = ribbonColors.find(c => c.id === selections.ribbonColor);
     const selectedButterflyColor = butterflyColors.find(c => c.id === selections.butterflyColor);
@@ -1859,7 +1918,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       // design/style actually priced and stored, only for this one case.
       style: selectedCake.styleId === "inspiration" ? selectedCake.id : selectedCake.styleId,
       // Nom du design dans la langue du parcours (designs qui ont un nom français).
-      styleName: styleNamesFr[selectedCake.styleId] ? t(selectedCake.styleName, styleNamesFr[selectedCake.styleId]) : selectedCake.styleName,
+      styleName: (grAddon ? "Gender Reveal · " : "") + (styleNamesFr[selectedCake.styleId] ? t(selectedCake.styleName, styleNamesFr[selectedCake.styleId]) : selectedCake.styleName),
       baseColor: genderWhite ? "white" : selections.baseColor,
       baseColorName: baseColorObj?.name || "",
       decorationColor: [
@@ -1873,7 +1932,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       textColor: selections.textColor,
       textColorName: textColorObj?.name || "",
       textStyle: selections.textStyle,
-      extras: [...selections.extras, ...goldExtras, ...shagExtras],
+      extras: [...selections.extras, ...goldExtras, ...shagExtras, ...darkExtras, ...grExtras],
       extrasNames,
       ribbonColor: selections.ribbonColor,
       ribbonColorName: selectedRibbonColor?.name || "",
@@ -1996,7 +2055,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
         <SheetContent className="w-[95vw] max-w-3xl lg:max-w-5xl max-h-[88vh] overflow-y-auto rounded-none p-6 md:p-10">
           <SheetHeader>
             <SheetTitle className="font-sans uppercase tracking-[0.105em] text-lg font-semibold">
-              {selectedCake ? t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
+              {selectedCake ? (grAddon ? "Gender Reveal · " : "") + t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
             </SheetTitle>
             <SheetDescription>
               {t("Customise your cake options", "Personnalisez les options de votre gâteau")}
@@ -2019,6 +2078,39 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   className="w-full h-full object-cover"
                 />
               </div>
+
+              {/* Gender Reveal : style de déco (Simple, Retro, Heart Bomb, Shag, Bordure, Butterfly) */}
+              {isGenderReveal && (
+                <div className="space-y-2" data-testid="gender-reveal-styles">
+                  <p className="text-[14px] font-semibold text-foreground">{t("Decoration style", "Style de déco")}</p>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {GENDER_REVEAL_STYLE_IDS.map((sid) => {
+                      const c = catalog.find((x) => x.styleId === sid);
+                      if (!c) return null;
+                      const active = selectedCake.styleId === sid;
+                      const label = sid === "gender-reveal" ? t("Simple", "Simple") : sid === "normal-with-border" ? t("Border", "Bordure") : t(c.name, cakeNameFr[c.id] ?? c.name);
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => switchGenderRevealStyle(sid)}
+                          aria-pressed={active}
+                          className={cn("flex flex-col items-center gap-1 p-1 rounded-none border transition-all", active ? "border-primary ring-2 ring-primary" : "border-border hover:border-primary/50")}
+                        >
+                          <img src={c.image} alt={label} className="w-full aspect-square object-cover" loading="lazy" />
+                          <span className="text-[11px] leading-tight text-center text-foreground">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {grAddon
+                      ? t(`The options below are those of this design. Gender Reveal inside: + CHF ${GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0}.`,
+                          `Les options ci-dessous sont celles de ce design. Intérieur Gender Reveal : + CHF ${GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0}.`)
+                      : t("Choose a style to add its decorations (ribbons, hearts, border…).", "Choisissez un style pour ajouter ses décorations (rubans, cœurs, bordure…).")}
+                  </p>
+                </div>
+              )}
 
               {/* Pickup Date Selection */}
               <div className="space-y-2">
@@ -2313,7 +2405,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                       ];
                   // Rectangle M : seulement les parfums qui ont un tarif dans cette taille (pas de sans gluten).
                   // Gender Reveal : seulement Vanille et Chocolat (normal ou sans gluten).
-                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake?.styleId));
+                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake?.styleId, grExtras));
                   const sizeGroups = groups.map((g) => ({ ...g, items: forSize(g.items) })).filter((g) => g.items.length > 0);
                   const glutenFreeOffered = forSize([...glutenFreeStandardFlavors, ...glutenFreePremiumFlavors, ...glutenFreeDeluxeFlavors]).length > 0;
                   return (
@@ -2341,7 +2433,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     </>
                   );
                 })()}
-                {selectedCake?.styleId === "gender-reveal" && (
+                {isGenderReveal && (
                   <p className={`text-xs ${selections.flavor ? "text-muted-foreground" : "text-destructive font-medium"}`} data-testid="gender-reveal-flavour-hint">
                     {t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")}
                   </p>
@@ -2461,6 +2553,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     ))}
                   </SelectContent>
                 </Select>
+                {darkColourPrice(selections.size) > 0 && (
+                  <p className="text-xs text-muted-foreground" data-testid="dark-colour-note">
+                    {t(`Black or burgundy: dark colour supplement + CHF ${chf(darkColourPrice(selections.size))} per cake.`,
+                      `Noir ou Bordeaux : supplément couleur foncée + CHF ${chf(darkColourPrice(selections.size))} par gâteau.`)}
+                  </p>
+                )}
               </div>
               )}
 
@@ -2518,6 +2616,12 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                 <p className="text-xs text-muted-foreground">
                   {t(`Choose up to ${maxColors} colours. Tell us how you'd like them arranged in the comments.`, `Choisissez jusqu'à ${maxColors} couleurs. Précisez leur disposition dans les commentaires.`)}
                 </p>
+                )}
+                {darkColourPrice(selections.size) > 0 && (
+                  <p className="text-xs text-muted-foreground" data-testid="dark-colour-note-deco">
+                    {t(`Black or burgundy: dark colour supplement + CHF ${chf(darkColourPrice(selections.size))} per cake.`,
+                      `Noir ou Bordeaux : supplément couleur foncée + CHF ${chf(darkColourPrice(selections.size))} par gâteau.`)}
+                  </p>
                 )}
 <div
                   className={cn(
@@ -3047,7 +3151,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                 )}
 
                 {/* Gender Reveal, couleur interieure */}
-                {selectedCake?.styleId === "gender-reveal" && (
+                {isGenderReveal && (
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-foreground">{t("Inside Colour", "Couleur intérieure")} <span className="text-destructive">*</span></p>
                     <div className="flex flex-wrap gap-2">

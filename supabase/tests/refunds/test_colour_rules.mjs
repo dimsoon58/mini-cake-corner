@@ -103,7 +103,7 @@ const cart = read(path.join(SRC, "pages/Cart.tsx"));
 check("Panier : resynchronisation à l'ouverture, lecture seule, tailles et écriture filtrées, blocage", cart.includes("if (want !== have) recalcAndUpdate(it.id, {});")
   && cart.includes("{itemRule && (") && cart.includes("!colourUsage(colourCtxOf(item, id))?.over") && cart.includes("textColourAllowed({ ...colourCtxOf(item)") && cart.includes('data-testid="cart-too-many-colours"'));
 const editor = read(path.join(SRC, "components/admin/manual-order/ItemEditor.tsx"));
-check("Admin : supplément automatique + note", editor.includes("...colourExtrasFor(adminColourCtx(next))") && editor.includes("!EXTRA_COLOUR_IDS.includes(e)) : []"));
+check("Admin : supplément automatique + note", editor.includes("...colourExtrasFor(adminColourCtx(next))") && editor.includes("!EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA) : []"));
 check("Textes client sans tiret long", !/—/.test((catalog.match(/(couleurs? incluses?|Couleurs de votre gâteau|Autre couleur|couleurs du dessin|Trop de couleurs)[^\n]*/g) ?? []).join("")));
 
 console.log(`\n${passes} PASS, ${fails} FAIL`);

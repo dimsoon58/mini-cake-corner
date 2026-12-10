@@ -36,6 +36,7 @@ import {
   INSPIRATION_DESIGNS,
   goldExtrasMismatch,
   colourExtrasMismatch,
+  darkColourMismatch,
   priceCandle,
   priceOrderItem,
   roundToCents,
@@ -446,6 +447,11 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
         decoration_color: it.decoration_color ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null,
       });
       if (shagErr) return { index, product, total: null, error: shagErr };
+      // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+      const darkErr = darkColourMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        size: it.size ?? null, base_color: it.base_color ?? null, decoration_color: it.decoration_color ?? null,
+      });
+      if (darkErr) return { index, product, total: null, error: darkErr };
     }
     const priced = priceOrderItem({
       product,
