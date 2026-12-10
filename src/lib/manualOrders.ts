@@ -4,7 +4,7 @@
 // from quote-manual-order itself. Only DISPLAY names are resolved here, from
 // the site's existing label sources.
 import {
-  baseColors, butterflyColors, candles as candleCatalogue, extraGroups, extras as extrasCatalogue, glitterCherriesColors, glitterColors, ribbonColors,
+  allBaseColors, baseColors, butterflyColors, candles as candleCatalogue, extraGroups, extras as extrasCatalogue, glitterCherriesColors, glitterColors, ribbonColors,
 } from "@/data/customization";
 import { designLabel, shapeLabel, sizeLabel } from "@/lib/orderLabels";
 
@@ -307,6 +307,14 @@ function catalogueExtraFields(item: EditorItem): ExtraFields {
 }
 
 export const COLOURS = baseColors.map((c) => ({ id: c.id, name: c.name, color: c.color }));
+// Couleurs retirées (10.12.2026) : plus proposées, mais encore affichées (et
+// retirables) sur une commande qui les a déjà.
+const ALL_COLOURS = allBaseColors.map((c) => ({ id: c.id, name: c.name, color: c.color }));
+/** Les couleurs proposées + les couleurs retirées encore présentes dans `picked`. */
+export const coloursWithPicked = (picked: string[]) => [
+  ...COLOURS,
+  ...ALL_COLOURS.filter((c) => !COLOURS.some((k) => k.id === c.id) && picked.includes(c.id)),
+];
 
 // Several decoration colours are kept in the single order_items.decoration_color
 // text column as "pink, gold" (a lone id, as the checkout stores it, reads

@@ -12,7 +12,7 @@ import { colourFr } from "@/data/catalogLabelsFr";
 import { CHRISTMAS_CAKES, CHRISTMAS_LOGS } from "@/data/christmas";
 import {
   BUTTERFLY_COLOURS,
-  COLOURS,
+  coloursWithPicked,
   type ColourOption,
   colourNeeds,
   GLITTER_CHERRIES_COLOURS,
@@ -300,7 +300,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
       <>
       <div className="flex flex-wrap gap-1.5">
         {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
-        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
+        {[...coloursWithPicked(picked), ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
           const on = picked.includes(c.id);
           return (
             <button
@@ -350,7 +350,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const renderColourSelect = (id: string, value: string, onPick: (v: string) => void, gold?: string) => (
     <select id={id} value={value} onChange={(e) => onPick(e.target.value)} className={field}>
       <option value="">{t("—", "—")}</option>
-      {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {coloursWithPicked([value]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       {gold && goldAvailableFor(gold, size) && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
     </select>
   );
@@ -740,7 +740,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                       aria-label={`${t("Colour", "Couleur")} ${ci + 1}`}
                     >
                       <option value="">{ci + 1}. {t("Colour?", "Couleur ?")}</option>
-                      {COLOURS.map((c) => <option key={c.id} value={c.id}>{ci + 1}. {c.name}</option>)}
+                      {coloursWithPicked([item.workshop_base_colors?.[ci] ?? ""]).map((c) => <option key={c.id} value={c.id}>{ci + 1}. {c.name}</option>)}
                     </select>
                   ))}
                 </div>

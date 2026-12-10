@@ -91,9 +91,11 @@ import candleBlueCar from "@/assets/candle-blue-car-new.png";
 import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
+import { isRetiredColour } from "@/lib/retiredColours";
 import { SHAG_EXTRA_IDS, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/shagColours";
 
-export const baseColors = [
+// Toutes les couleurs, retirées comprises : pour AFFICHER les commandes passées.
+export const allBaseColors = [
   { id: "white", name: "White", color: "#FFFFFF" },
   { id: "cream", name: "Cream", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", color: "#FFE4EC" },
@@ -118,6 +120,9 @@ export const baseColors = [
   { id: "dark-brown", name: "Dark Brown", color: "#654321" },
   { id: "black", name: "Black", color: "#000000" },
 ];
+
+// Couleurs proposées aux clients et dans l'admin (sans les couleurs retirées).
+export const baseColors = allBaseColors.filter((c) => !isRetiredColour(c.id));
 
 // Couleur du texte : couleurs du site + Gold (peinture dorée, supplément selon la taille).
 export const textColors = [...baseColors, GOLD_COLOUR];

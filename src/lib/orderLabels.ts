@@ -7,7 +7,7 @@
 // @/data/customization) — no new data source, no raw id ever shown to
 // either audience when a real catalogue name exists for it.
 import { isRectangleSize } from "@/lib/rectangleM";
-import { sizes, shapes, styles, styleNamesFr, baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { sizes, shapes, styles, styleNamesFr, allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { christmasDesignName } from "@/data/christmas";
 import { colourFr } from "@/data/catalogLabelsFr";
 
@@ -167,7 +167,7 @@ export function splitComment(comment: string | null | undefined): { designPhoto:
 // visible name — and "dark-red" is shown on the site as "Red" / "Rouge".
 // Resolved here to the exact word the customer clicked, never the raw ID.
 // Same mapping as supabase/functions/_shared/catalog-colours.ts (e-mails).
-const COLOUR_LISTS = [baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
+const COLOUR_LISTS = [allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
 
 export function colourLabel(token: string | null | undefined, lang: "en" | "fr" = "en"): string {
   const t = (token ?? "").trim();

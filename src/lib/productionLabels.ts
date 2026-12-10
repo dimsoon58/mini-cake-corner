@@ -1,5 +1,5 @@
 import { RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
-import { allFlavors, baseColors, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { allFlavors, allBaseColors, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { candleLineText, candleLines, type CandleLine } from "@/lib/candleLines";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { inspirationReference } from "@/data/inspirationReference";
@@ -189,7 +189,7 @@ export const EXCLUDED_LABELS: Record<NonNullable<LabelSourceItem["excluded"]>, s
 
 // ── Libellés du catalogue ────────────────────────────────────────────────
 const clean = (v: string | null | undefined) => (v ?? "").trim();
-const COLOUR_LISTS = [baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
+const COLOUR_LISTS = [allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
 
 /** Couleur du catalogue en français (id ou nom anglais) ; valeur inconnue rendue telle quelle. */
 export function colourLabel(token: string): string {

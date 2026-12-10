@@ -76,6 +76,7 @@ import candleNum7 from "@/assets/candle-number-7.png";
 import candleNum8 from "@/assets/candle-number-8.png";
 import candleNum9 from "@/assets/candle-number-9.png";
 import { useSeo } from "@/hooks/useSeo";
+import { isRetiredColour } from "@/lib/retiredColours";
 export const NUMBER_CANDLE_IMAGES_KIT: Record<string, string> = {"0":candleNum0,"1":candleNum1,"2":candleNum2,"3":candleNum3,"4":candleNum4,"5":candleNum5,"6":candleNum6,"7":candleNum7,"8":candleNum8,"9":candleNum9};
 
 const BASE_PRICE = 40;
@@ -161,7 +162,7 @@ export const glutenFreeFlavorCategories = [
   },
 ];
 
-const baseColors = [
+const allBaseColorsList = [
   { id: "white", name: "White", nameFr: "Blanc", color: "#FFFFFF" },
   { id: "cream", name: "Cream", nameFr: "Crème", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", nameFr: "Rose Pastel", color: "#FFE4EC" },
@@ -186,6 +187,8 @@ const baseColors = [
   { id: "dark-brown", name: "Dark Brown", nameFr: "Brun Foncé", color: "#654321" },
   { id: "black", name: "Black", nameFr: "Noir", color: "#000000" },
 ];
+// Couleurs retirées (10.12.2026) : plus proposées.
+const baseColors = allBaseColorsList.filter((c) => !isRetiredColour(c.id));
 
 const pipingBagOptions = [
   { id: "2-bags", name: "2 Piping Bags", nameFr: "2 Poches à douille", count: 2, price: 0 },

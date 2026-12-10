@@ -9,7 +9,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { flavorCategories, flavorAvailableForSize } from "@/data/customization";
 import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { CHRISTMAS_CAKES, CLASSIC_CAKE_FLAVOURS, LOG_FLAVOURS } from "@/data/christmas";
-import { COLOURS, RIBBON_COLOURS, BUTTERFLY_COLOURS } from "@/lib/manualOrders";
+import { coloursWithPicked, RIBBON_COLOURS, BUTTERFLY_COLOURS } from "@/lib/manualOrders";
 import { splitComment } from "@/lib/orderLabels";
 import { effectiveSteps, isHandedOver } from "@/lib/productionSteps";
 import { cn } from "@/lib/utils";
@@ -121,8 +121,8 @@ export function EditOrderItemDialog({ orderId, item, onSaved }: { orderId: strin
   const colourSelect = (value: string, onChange: (v: string) => void) => (
     <select value={value} onChange={(e) => onChange(e.target.value)} className={field}>
       <option value="">{t("None", "Aucune")}</option>
-      {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      {value && !COLOURS.some((c) => c.id === value) && <option value={value}>{value}</option>}
+      {coloursWithPicked([value]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {value && !coloursWithPicked([value]).some((c) => c.id === value) && <option value={value}>{value}</option>}
     </select>
   );
 
@@ -182,7 +182,7 @@ export function EditOrderItemDialog({ orderId, item, onSaved }: { orderId: strin
                 <div>
                   <label className={label}>{t("Decoration colours", "Couleurs de décoration")}</label>
                   <div className="flex flex-wrap gap-1.5">
-                    {COLOURS.map((c) => {
+                    {coloursWithPicked(form.deco).map((c) => {
                       const on = form.deco.includes(c.id);
                       return (
                         <button key={c.id} type="button" aria-pressed={on}

@@ -184,10 +184,11 @@ import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
 import { EXTRA_COLOUR_PRICE, SHAG_MAX_COLOURS, SHAG_STYLE, extraColoursCount, extraColoursName, shagExtraColourCount, shagExtrasFor, shagIncluded } from "@/lib/shagColours";
+import { isRetiredColour } from "@/lib/retiredColours";
 import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { useSeo } from "@/hooks/useSeo";
 
-const baseColors = [
+const allBaseColorsList = [
   { id: "white", name: "White", color: "#FFFFFF" },
   { id: "cream", name: "Cream", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", color: "#FFE4EC" },
@@ -212,6 +213,8 @@ const baseColors = [
   { id: "dark-brown", name: "Dark Brown", color: "#654321" },
   { id: "black", name: "Black", color: "#000000" },
 ];
+// Couleurs retirées (10.12.2026) : plus proposées.
+const baseColors = allBaseColorsList.filter((c) => !isRetiredColour(c.id));
 
 // Colour IDs considered "dark" — triggers the lip-stain contextual notice
 const DARK_COLOR_IDS = new Set([
