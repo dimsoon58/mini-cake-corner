@@ -17,7 +17,7 @@ import {
 import { recordPaymentAttempt } from "../_shared/payment-attempts.ts";
 import { alertTime, sendTechnicalAlert } from "../_shared/admin-alert.ts";
 import { ORDER_CLIENT_FIELDS, ORDER_ITEM_CLIENT_FIELDS, pickAllowed } from "../_shared/order-whitelist.ts";
-import { goldExtrasMismatch, priceOrderItem, shagExtrasMismatch, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
+import { goldExtrasMismatch, priceOrderItem, colourExtrasMismatch, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
 import { resolvePartnerReferral, computePartnerLineAmounts, partnerBasePriceFor, partnerGivesDiscount, type ResolvedPartner } from "../_shared/partner-referral.ts";
 import {
   expressSurchargeRate,
@@ -1148,9 +1148,10 @@ serve(async (req) => {
           cake_text: orderItems[i].cake_text, decoration_color: orderItems[i].decoration_color,
         });
         if (goldErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${goldErr}`);
-        // Shag Cake (10.12.2026) : couleurs en plus = CHF 2 chacune, 8 au maximum.
-        const shagErr = shagExtrasMismatch(pricingItems[i].extras, {
-          design: pricingItems[i].design, size: pricingItems[i].size, decoration_color: orderItems[i].decoration_color,
+        // Règles de couleurs (10.12.2026) : couleurs en plus payantes, maximum par taille.
+        const shagErr = colourExtrasMismatch(pricingItems[i].extras, {
+          design: pricingItems[i].design, size: pricingItems[i].size, base_color: orderItems[i].base_color,
+          decoration_color: orderItems[i].decoration_color, text_color: orderItems[i].text_color, cake_text: orderItems[i].cake_text,
         });
         if (shagErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${shagErr}`);
         // Gender Reveal (05.12.2026) : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.

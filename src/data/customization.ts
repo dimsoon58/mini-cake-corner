@@ -92,7 +92,7 @@ import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
 import { isRetiredColour } from "@/lib/retiredColours";
-import { SHAG_EXTRA_IDS, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/shagColours";
+import { EXTRA_COLOUR_IDS, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/colourRules";
 
 // Toutes les couleurs, retirées comprises : pour AFFICHER les commandes passées.
 export const allBaseColors = [
@@ -293,14 +293,14 @@ export const extras = [
   // voir src/lib/goldOptions.ts.
   { id: GOLD_TEXT_EXTRA, name: "Gold text", price: GOLD_TEXT_PRICE },
   { id: GOLD_HEARTS_EXTRA, name: "Gold hearts", price: GOLD_HEARTS_PRICE },
-  // Shag Cake (10.12.2026) : supplément AUTOMATIQUE par couleur au-delà des
-  // couleurs incluses (CHF 2 chacune) — voir src/lib/shagColours.ts.
-  ...SHAG_EXTRA_IDS.map((id) => ({ id, name: extraColoursName(extraColoursCount(id)), price: extraColoursPrice(extraColoursCount(id)) })),
+  // Règles de couleurs (10.12.2026) : supplément AUTOMATIQUE par couleur
+  // au-delà des couleurs incluses (prix selon la taille) — voir src/lib/colourRules.ts.
+  ...EXTRA_COLOUR_IDS.map((id) => ({ id, name: extraColoursName(extraColoursCount(id)), price: extraColoursPrice(extraColoursCount(id)) })),
 ];
 
 // Suppléments qui suivent les couleurs (Gold, couleurs du Shag) : jamais
 // proposés comme case à cocher.
-export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...SHAG_EXTRA_IDS];
+export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...EXTRA_COLOUR_IDS];
 
 // Extras réservés aux commandes manuelles de l'admin : jamais proposés au
 // panier public (le catalogue public a sa propre liste).

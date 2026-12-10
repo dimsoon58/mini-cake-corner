@@ -294,50 +294,81 @@ export function goldExtrasMismatch(extras: string[] | null | undefined, c: Param
   return sent === want ? null : `gold supplements do not match the colours (expected [${want}], got [${sent}])`;
 }
 
-// ── Shag Cake : couleurs incluses, puis CHF 2 par couleur (10.12.2026, Mel) ──
-// Retro 3, Medium 4, Large 5 (Rectangle M et L : 5) couleurs incluses,
-// 8 au maximum ; l'écriture ne compte pas. Supplément automatique : un seul
-// extra « extra-colours-N » (N = couleurs en plus). Mêmes règles que le site :
-// src/lib/shagColours.ts — garder les deux en phase.
+// ── Règles de couleurs (10.12.2026, Mel) ─────────────────────────────────
+// Couleurs incluses selon la taille, puis un supplément par couleur en plus
+// (prix selon la taille), avec un maximum. Mêmes règles que le site :
+// src/lib/colourRules.ts — garder les deux en phase.
+//   • Shag : 3 / 4 / 5 incluses (Rectangles 5), une seule en plus.
+//   • Designs à palette : base toujours incluse ; décor Bento/Retro 1,
+//     Medium 2, Large 3 (Rectangles 3) inclus ; 5 couleurs au total.
+//   • Écriture : offerte si elle reprend la base ou le décor, sinon elle
+//     compte comme une couleur en plus (l'or a son propre supplément).
+// Supplément automatique : un seul extra « extra-colours-N ».
 export const SHAG_STYLE = "shag-cake";
-export const SHAG_MAX_COLOURS = 8;
-export const EXTRA_COLOUR_PRICE = 2;
-export const SHAG_INCLUDED_COLOURS: Readonly<Record<string, number>> = {
-  retro: 3, medium: 4, large: 5, rectangle: 5, "rectangle-40": 5,
+export const EXTRA_COLOUR_PRICE: Readonly<Record<string, number>> = {
+  bento: 2, retro: 2, medium: 3, large: 4, "rectangle-40": 5, rectangle: 6,
 };
-export const SHAG_MAX_EXTRA = SHAG_MAX_COLOURS - Math.min(...Object.values(SHAG_INCLUDED_COLOURS));
+interface ColourRule { included: Readonly<Record<string, number>>; max: Readonly<Record<string, number>> }
+const SHAG_RULE: ColourRule = {
+  included: { retro: 3, medium: 4, large: 5, rectangle: 5, "rectangle-40": 5 },
+  max: { retro: 4, medium: 5, large: 6, rectangle: 6, "rectangle-40": 6 },
+};
+const PALETTE_RULE: ColourRule = {
+  included: { bento: 1, retro: 1, medium: 2, large: 3, rectangle: 3, "rectangle-40": 3 },
+  max: { bento: 3, retro: 3, medium: 4, large: 4, rectangle: 4, "rectangle-40": 4 },
+};
+export const PALETTE_STYLES: readonly string[] = [
+  "retro-vintage", "pearl-border-retro", "retro-ribbons", "retro-glitter-cake", "cherries-retro",
+  "glitter-cherries-retro", "scattered-retro-pearls", "retro-ribbons-glitter", "custom-drawing",
+  "rectangle-signature", "rectangle-raspberries", "rectangle-flowers", "gold-leaves-style",
+  "sprinkles-with-border", "glitter-base", "pearl-number",
+];
+const colourRuleOf = (design: string | null | undefined): ColourRule | undefined =>
+  design === SHAG_STYLE ? SHAG_RULE : PALETTE_STYLES.includes(String(design ?? "")) ? PALETTE_RULE : undefined;
+export const MAX_EXTRA_COLOURS = Math.max(
+  ...[SHAG_RULE, PALETTE_RULE].flatMap((r) => Object.keys(r.included).map((s) => r.max[s] - r.included[s])),
+);
 export const extraColoursId = (n: number) => `extra-colours-${n}`;
-export const SHAG_EXTRA_IDS: string[] = Array.from({ length: SHAG_MAX_EXTRA }, (_, i) => extraColoursId(i + 1));
+export const EXTRA_COLOUR_IDS: string[] = Array.from({ length: MAX_EXTRA_COLOURS }, (_, i) => extraColoursId(i + 1));
 const extraColoursPrice = (n: number): SizePriceMap =>
-  Object.fromEntries(Object.keys(SHAG_INCLUDED_COLOURS).map((s) => [s, n * EXTRA_COLOUR_PRICE])) as SizePriceMap;
+  Object.fromEntries(Object.entries(EXTRA_COLOUR_PRICE).map(([s, p]) => [s, n * p])) as SizePriceMap;
 
 const colourTokens = (v: string | null | undefined): string[] =>
   String(v ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
 
+type ColourInput = { design?: string | null; size?: string | null; base_color?: string | null; decoration_color?: string | null; text_color?: string | null; cake_text?: string | null };
+
+/** Couleurs utilisées / incluses / maximum pour ce gâteau (null : pas de règle). */
+export function colourUsageOf(c: ColourInput): { used: number; included: number; max: number } | null {
+  const r = colourRuleOf(c.design);
+  const size = String(c.size ?? "");
+  if (!r || r.included[size] === undefined) return null;
+  const deco = colourTokens(c.decoration_color);
+  const t = String(c.text_color ?? "").trim().toLowerCase();
+  const textNew = !!t && t !== "gold" && !!String(c.cake_text ?? "").trim()
+    && t !== String(c.base_color ?? "").trim().toLowerCase() && !deco.includes(t);
+  return { used: deco.length + (textNew ? 1 : 0), included: r.included[size], max: r.max[size] };
+}
+
 /** Supplément « couleurs en plus » dû : [] ou ["extra-colours-N"]. */
-export function shagExtrasExpected(c: { design?: string | null; size?: string | null; decoration_color?: string | null }): string[] {
-  if (c.design !== SHAG_STYLE) return [];
-  const included = SHAG_INCLUDED_COLOURS[String(c.size ?? "")];
-  if (included === undefined) return [];
-  const n = Math.min(SHAG_MAX_EXTRA, Math.max(0, colourTokens(c.decoration_color).length - included));
+export function colourExtrasExpected(c: ColourInput): string[] {
+  const u = colourUsageOf(c);
+  if (!u) return [];
+  const n = Math.max(0, Math.min(u.used, u.max) - u.included);
   return n > 0 ? [extraColoursId(n)] : [];
 }
 
-/**
- * null si le supplément envoyé correspond au nombre de couleurs du Shag
- * (et qu'il n'y en a pas plus de 8), sinon la raison.
- */
-export function shagExtrasMismatch(extras: string[] | null | undefined, c: Parameters<typeof shagExtrasExpected>[0]): string | null {
-  if (c.design === SHAG_STYLE && colourTokens(c.decoration_color).length > SHAG_MAX_COLOURS) {
-    return `a Shag Cake takes at most ${SHAG_MAX_COLOURS} colours`;
-  }
-  const sent = (extras ?? []).filter((e) => SHAG_EXTRA_IDS.includes(e)).sort().join(",");
-  const want = shagExtrasExpected(c).join(",");
+/** null si le supplément envoyé suit les couleurs (et le maximum est respecté), sinon la raison. */
+export function colourExtrasMismatch(extras: string[] | null | undefined, c: ColourInput): string | null {
+  const u = colourUsageOf(c);
+  if (u && u.used > u.max) return `too many colours for this design and size (${u.used}, at most ${u.max})`;
+  const sent = (extras ?? []).filter((e) => EXTRA_COLOUR_IDS.includes(e)).sort().join(",");
+  const want = colourExtrasExpected(c).join(",");
   return sent === want ? null : `extra colour supplement does not match the colours (expected [${want}], got [${sent}])`;
 }
 
 export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
-  ...Object.fromEntries(SHAG_EXTRA_IDS.map((id, i) => [id, extraColoursPrice(i + 1)])),
+  ...Object.fromEntries(EXTRA_COLOUR_IDS.map((id, i) => [id, extraColoursPrice(i + 1)])),
   [GOLD_TEXT_EXTRA]: GOLD_TEXT_PRICE,
   [GOLD_HEARTS_EXTRA]: GOLD_HEARTS_PRICE,
   "gold-leaves": { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 },

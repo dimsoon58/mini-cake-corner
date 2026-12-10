@@ -35,7 +35,7 @@ import {
   EDIBLE_PRINTING_PRICE,
   INSPIRATION_DESIGNS,
   goldExtrasMismatch,
-  shagExtrasMismatch,
+  colourExtrasMismatch,
   priceCandle,
   priceOrderItem,
   roundToCents,
@@ -67,6 +67,8 @@ export interface QuoteItemInput {
   text_color?: string | null;
   cake_text?: string | null;
   decoration_color?: string | null;
+  // Règles de couleurs (10.12.2026) : l'écriture est offerte si elle reprend la base.
+  base_color?: string | null;
   // Supplément fruits (commandes manuelles uniquement, 02.11.2026) : fruits
   // frais en décoration sur un gâteau, montant en CHF choisi par l'admin
   // (pas de tarif fixe). null = pas de fruits.
@@ -438,9 +440,10 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
         design: it.design ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null, decoration_color: it.decoration_color ?? null,
       });
       if (goldErr) return { index, product, total: null, error: goldErr };
-      // Shag Cake (10.12.2026) : couleurs en plus = CHF 2 chacune, 8 au maximum.
-      const shagErr = shagExtrasMismatch(Array.isArray(it.extras) ? it.extras : [], {
-        design: it.design ?? null, size: it.size ?? null, decoration_color: it.decoration_color ?? null,
+      // Règles de couleurs (10.12.2026) : couleurs en plus payantes, maximum par taille.
+      const shagErr = colourExtrasMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        design: it.design ?? null, size: it.size ?? null, base_color: it.base_color ?? null,
+        decoration_color: it.decoration_color ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null,
       });
       if (shagErr) return { index, product, total: null, error: shagErr };
     }

@@ -183,7 +183,7 @@ import bentoGallery16 from "@/assets/bento-gallery-16.jpg";
 import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
-import { EXTRA_COLOUR_PRICE, SHAG_MAX_COLOURS, SHAG_STYLE, extraColoursCount, extraColoursName, shagExtraColourCount, shagExtrasFor, shagIncluded } from "@/lib/shagColours";
+import { colourExtrasFor, colourRuleFor, colourUsage, extraColoursCount, extraColoursName, textColourAllowed, textColourIsNew, type ColourContext } from "@/lib/colourRules";
 import { isRetiredColour } from "@/lib/retiredColours";
 import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { useSeo } from "@/hooks/useSeo";
@@ -788,17 +788,16 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
     secondaryMax: 1,
     secondaryOptional: true,
   },
-  "custom-drawing": {
-    secondaryLabel: "Second colour (optional)",
-    secondaryMax: 1,
-    secondaryOptional: true,
-  },
+  // Drawing (10.12.2026) : même règle que les Retro (couleurs du dessin
+  // incluses selon la taille, puis payantes).
+  "custom-drawing": { secondaryLabel: "Drawing colours", secondaryMax: 4 },
   "gender-reveal": { showBase: false, secondaryLabel: null, hideExtras: true },
   "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1 },
   "gems": { secondaryLabel: null },
 
-  // Couleurs incluses selon la taille, puis CHF 2 chacune (src/lib/shagColours.ts).
-  "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: SHAG_MAX_COLOURS },
+  // Couleurs incluses selon la taille, puis payantes ; le maximum dépend de la
+  // taille (src/lib/colourRules.ts), secondaryMax n'est que le plafond général.
+  "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: 6 },
   "rainbow-cake": { secondaryLabel: null },
   "printed-picture": { secondaryLabel: "Border colour", secondaryMax: 1 },
   // Inspiration orders: shape, flavour, text and candles only
@@ -1064,6 +1063,7 @@ const secondaryLabelFr: Record<string, string> = {
   "Second colour (optional)": "Deuxième couleur (optionnel)",
   "Choose your colours": "Choisissez vos couleurs",
   "Heart colour": "Couleur du cœur",
+  "Drawing colours": "Couleurs du dessin",
 };
 const candleNameFr: Record<string, string> = {
   "blue-ombre": "Dégradé bleu",
@@ -1357,14 +1357,20 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       });
       const dropGoldText = prev.textColor === GOLD_COLOUR.id && !goldAvailableFor(GOLD_TEXT_EXTRA, size);
       const dropGoldHearts = selectedCake?.styleId === HEART_BOMB_STYLE && !goldAvailableFor(GOLD_HEARTS_EXTRA, size);
+      // Règles de couleurs : au-delà du maximum de la nouvelle taille, les
+      // dernières couleurs choisies sont retirées (puis l'écriture, si nouvelle).
+      const rule = colourRuleFor(selectedCake?.styleId, size);
+      const decoKept = (dropGoldHearts ? prev.decorationColors.filter((c) => c !== GOLD_COLOUR.id) : prev.decorationColors).slice(0, rule ? rule.max : undefined);
+      const textCtx = { style: selectedCake?.styleId, size, baseColor: prev.baseColor, decorationColor: decoKept, cakeText: prev.cakeText || "x" };
+      const dropNewText = !!rule && !!prev.textColor && !textColourAllowed(textCtx, prev.textColor);
       return {
         ...prev,
         size,
         shape: shapeOk ? prev.shape : "round",
         flavor: flavourOk ? prev.flavor : "",
         extras,
-        textColor: dropGoldText ? "" : prev.textColor,
-        decorationColors: dropGoldHearts ? prev.decorationColors.filter((c) => c !== GOLD_COLOUR.id) : prev.decorationColors,
+        textColor: dropGoldText || dropNewText ? "" : prev.textColor,
+        decorationColors: decoKept,
       };
     });
   };
@@ -1529,7 +1535,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     }, 0);
     // Option Gold : texte doré / cœurs dorés, selon la taille.
     const goldTotal = getGoldExtras().reduce((acc, id) => acc + goldExtraPrice(id, sizeId), 0)
-      + getShagExtraCount(sizeId) * EXTRA_COLOUR_PRICE;
+      + (colourUsage(colourCtx(sizeId))?.extra ?? 0) * (colourRuleFor(selectedCake.styleId, sizeId)?.price ?? 0);
 
     return basePrice + shapeExtra + flavorExtra + styleExtra + candlesTotal + extrasTotal + goldTotal;
   };
@@ -1545,12 +1551,19 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       decorationColor: selections.decorationColors,
     });
   }
-  // Shag Cake (10.12.2026) : couleurs au-delà des couleurs incluses, CHF 2 chacune.
-  function getShagExtraCount(size: string = selections.size): number {
-    return shagExtraColourCount({ style: selectedCake?.styleId, size, decorationColor: selections.decorationColors });
+  // Règles de couleurs (10.12.2026) : couleurs incluses selon la taille, puis
+  // payantes (écriture comprise si elle n'est pas une couleur du gâteau).
+  function colourCtx(size: string = selections.size): ColourContext {
+    return {
+      style: selectedCake?.styleId, size,
+      baseColor: getColorConfig(selectedCake?.styleId).showBase ? selections.baseColor : "",
+      decorationColor: selections.decorationColors,
+      textColor: selections.wantsText ? selections.textColor : "",
+      cakeText: selections.wantsText ? selections.cakeText : "",
+    };
   }
   function getShagExtras(): string[] {
-    return shagExtrasFor({ style: selectedCake?.styleId, size: selections.size, decorationColor: selections.decorationColors });
+    return colourExtrasFor(colourCtx());
   }
   const goldLabel = (id: string) => (id === GOLD_TEXT_EXTRA ? t("Gold text", "Texte doré") : t("Gold hearts", "Cœurs dorés"));
   const goldPriceTag = (id: string) => {
@@ -1605,7 +1618,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     });
     getShagExtras().forEach((id) => {
       const n = extraColoursCount(id);
-      lines.push({ key: `extra-${id}`, label: extraColoursName(n, lang === "fr" ? "fr" : "en"), price: n * EXTRA_COLOUR_PRICE });
+      lines.push({ key: `extra-${id}`, label: extraColoursName(n, lang === "fr" ? "fr" : "en"), price: n * (colourRuleFor(selectedCake.styleId, selections.size)?.price ?? 0) });
     });
     selections.candles.forEach((entry) => {
       const price = getCandleTotalPrice(entry.id);
@@ -1695,6 +1708,17 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
     if (selections.wantsText && !selections.textColor) {
       toast({ title: t("Text Colour required", "Couleur du texte requise"), description: t("Please select a colour for your text.", "Veuillez sélectionner une couleur pour votre texte."), variant: "destructive" });
+      return;
+    }
+    // Règles de couleurs (10.12.2026) : jamais plus que le maximum de la taille.
+    const colourCheck = colourUsage(colourCtx());
+    if (colourCheck?.over) {
+      toast({
+        title: t("Too many colours", "Trop de couleurs"),
+        description: t(`At most ${colourCheck.rule.max} colours for this design in this size (text colour included if it isn't on the cake).`,
+          `${colourCheck.rule.max} couleurs au maximum pour ce design dans cette taille (écriture comprise si elle n'est pas une couleur du gâteau).`),
+        variant: "destructive",
+      });
       return;
     }
 
@@ -2442,20 +2466,25 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
               {/* Secondary colour section, label and limit depend on the design */}
               {colorCfg.secondaryLabel && (() => {
-                const maxColors = colorCfg.secondaryMax;
-                // Shag Cake : N couleurs incluses selon la taille, puis + CHF 2 chacune.
+                // Règles de couleurs (10.12.2026) : N couleurs incluses selon la
+                // taille, puis + CHF (prix de la taille) chacune, jusqu'au maximum
+                // (une écriture d'une autre couleur prend une place).
                 // Les cases s'ouvrent une à une au-delà des couleurs incluses.
-                const included = selectedCake.styleId === SHAG_STYLE ? shagIncluded(selections.size) : undefined;
+                const rule = colourRuleFor(selectedCake.styleId, selections.size);
+                const usage = colourUsage(colourCtx());
+                const maxColors = rule ? rule.max - (usage?.textNew ? 1 : 0) : colorCfg.secondaryMax;
+                const included = rule?.included;
                 const slotCount = included !== undefined
-                  ? Math.min(maxColors, Math.max(included, selections.decorationColors.length + 1))
+                  ? Math.min(Math.max(maxColors, selections.decorationColors.length), Math.max(included, selections.decorationColors.length + 1))
                   : maxColors;
-                const extraCount = getShagExtraCount();
+                const extraCount = usage?.extra ?? 0;
+                const unitPrice = rule?.price ?? 0;
                 const slotPlaceholder = (i: number) => {
                   if (included !== undefined) {
                     if (i === 0) return t("Colour 1 * (included)", "Couleur 1 * (incluse)");
                     return i < included
                       ? t(`Colour ${i + 1} (included)`, `Couleur ${i + 1} (incluse)`)
-                      : t(`Colour ${i + 1} (+ CHF ${EXTRA_COLOUR_PRICE})`, `Couleur ${i + 1} (+ CHF ${EXTRA_COLOUR_PRICE})`);
+                      : t(`Colour ${i + 1} (+ CHF ${unitPrice})`, `Couleur ${i + 1} (+ CHF ${unitPrice})`);
                   }
                   return maxColors > 1 ? (i === 0 ? t("Colour 1 *", "Couleur 1 *") : t(`Colour ${i + 1} (optional)`, `Couleur ${i + 1} (optionnel)`)) : t("Select a colour", "Choisir une couleur");
                 };
@@ -2476,11 +2505,13 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                 {included !== undefined ? (
                 <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 space-y-0.5" data-testid="shag-included-colours">
                   <p className="text-sm font-semibold text-primary">
-                    {t(`${included} colours included`, `${included} couleurs incluses`)}
+                    {included === 1 ? t("1 colour included", "1 couleur incluse") : t(`${included} colours included`, `${included} couleurs incluses`)}
+                    {colorCfg.showBase && t(" (plus the base colour)", " (en plus de la couleur de base)")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t(`Each extra colour: + CHF ${EXTRA_COLOUR_PRICE}, up to ${maxColors} colours. Tell us how you'd like them arranged in the comments.`,
-                      `Chaque couleur en plus : + CHF ${EXTRA_COLOUR_PRICE}, jusqu'à ${maxColors} couleurs. Précisez leur disposition dans les commentaires.`)}
+                    {t(`Each extra colour: + CHF ${unitPrice}, up to ${rule?.max} colours. A text colour that isn't on the cake counts as one. Tell us how you'd like them arranged in the comments.`,
+                      `Chaque couleur en plus : + CHF ${unitPrice}, jusqu'à ${rule?.max} couleurs. Une écriture d'une autre couleur que le gâteau compte comme une couleur. Précisez leur disposition dans les commentaires.`)}
+                    {selectedCake.styleId === "custom-drawing" && t(" The drawing colours are chosen here.", " Les couleurs du dessin se choisissent ici.")}
                   </p>
                 </div>
                 ) : maxColors > 1 && (
@@ -2548,9 +2579,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                 {selections.decorationColors.length > 0 && included !== undefined ? (
                   <p className="text-xs text-primary font-medium" data-testid="shag-colour-count">
                     {extraCount > 0
-                      ? t(`${selections.decorationColors.length} colours: ${included} included + ${extraCount} × CHF ${EXTRA_COLOUR_PRICE} = CHF ${extraCount * EXTRA_COLOUR_PRICE}`,
-                          `${selections.decorationColors.length} couleurs : ${included} incluses + ${extraCount} × CHF ${EXTRA_COLOUR_PRICE} = CHF ${extraCount * EXTRA_COLOUR_PRICE}`)
-                      : t(`${selections.decorationColors.length}/${included} included colours`, `${selections.decorationColors.length}/${included} couleurs incluses`)}
+                      ? t(`${usage?.used} colours${usage?.textNew ? " (text included)" : ""}: ${included} included + ${extraCount} × CHF ${unitPrice} = CHF ${extraCount * unitPrice}`,
+                          `${usage?.used} couleurs${usage?.textNew ? " (écriture comprise)" : ""} : ${included} incluse${included === 1 ? "" : "s"} + ${extraCount} × CHF ${unitPrice} = CHF ${extraCount * unitPrice}`)
+                      : t(`${usage?.used ?? selections.decorationColors.length}/${included} included colours`, `${usage?.used ?? selections.decorationColors.length}/${included} couleur${included === 1 ? "" : "s"} incluse${included === 1 ? "" : "s"}`)}
                   </p>
                 ) : selections.decorationColors.length > 0 && (
                   <p className="text-xs text-primary font-medium">{selections.decorationColors.length}/{maxColors} {t("colours selected", "couleurs sélectionnées")}</p>
@@ -2717,14 +2748,44 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         <SelectValue placeholder={t("Select a colour", "Choisir une couleur")} />
                       </SelectTrigger>
                       <SelectContent className="w-[min(90vw,280px)]">
-                        {baseColors.map(color => (
-                          <SelectItem key={color.id} value={color.id} itemText={t(color.name, colourFr[color.name] ?? color.name)}>
-                            <span className="flex items-center gap-2.5">
-                              <span className="w-4 h-4 rounded-full flex-shrink-0 border" style={{ backgroundColor: color.color, borderColor: (color.id === "white" || color.id === "cream") ? "#bbb" : "transparent" }} />
-                              <span>{t(color.name, colourFr[color.name] ?? color.name)}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
+                        {(() => {
+                          const item = (color: (typeof baseColors)[number], tag?: string) => (
+                            <SelectItem key={color.id} value={color.id} itemText={t(color.name, colourFr[color.name] ?? color.name)}>
+                              <span className="flex items-center gap-2.5">
+                                <span className="w-4 h-4 rounded-full flex-shrink-0 border" style={{ backgroundColor: color.color, borderColor: (color.id === "white" || color.id === "cream") ? "#bbb" : "transparent" }} />
+                                <span>{t(color.name, colourFr[color.name] ?? color.name)}</span>
+                                {tag && <span className="text-primary font-medium">{tag}</span>}
+                              </span>
+                            </SelectItem>
+                          );
+                          // Règles de couleurs (10.12.2026) : d'abord les couleurs du
+                          // gâteau (offertes), puis les autres (une couleur en plus),
+                          // proposées seulement s'il reste de la place.
+                          const rule = colourRuleFor(selectedCake.styleId, selections.size);
+                          if (!rule) return baseColors.map((c) => item(c));
+                          const ctx = { ...colourCtx(), cakeText: selections.cakeText || "x" };
+                          const onCake = baseColors.filter((c) => !textColourIsNew(ctx, c.id));
+                          const others = baseColors.filter((c) => textColourIsNew(ctx, c.id));
+                          const othersAllowed = others.length > 0 && textColourAllowed(ctx, others[0].id);
+                          return (
+                            <>
+                              {onCake.length > 0 && (
+                                <SelectGroup data-testid="text-colour-on-cake">
+                                  <SelectLabel className="text-xs">{t("Colours of your cake (included)", "Couleurs de votre gâteau (offertes)")}</SelectLabel>
+                                  {onCake.map((c) => item(c))}
+                                </SelectGroup>
+                              )}
+                              <SelectGroup data-testid="text-colour-other">
+                                <SelectLabel className="text-xs">
+                                  {othersAllowed
+                                    ? t(`Other colour (+ CHF ${rule.price})`, `Autre couleur (+ CHF ${rule.price})`)
+                                    : t("Other colour: maximum number of colours reached", "Autre couleur : nombre maximum de couleurs atteint")}
+                                </SelectLabel>
+                                {othersAllowed && others.map((c) => item(c))}
+                              </SelectGroup>
+                            </>
+                          );
+                        })()}
                         {/* Option Gold (01.12.2026) : supplément selon la taille (pas en Rectangle M, tarif non validé). */}
                         {goldAvailableFor(GOLD_TEXT_EXTRA, selections.size) && (
                         <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="text-colour-gold">
