@@ -35,11 +35,14 @@ import {
   labelSize,
   type ManualOrderCatalog,
   MAX_EXTRA_QUANTITY,
+  OFFERED_SEAT_REASONS,
+  offeredSeatsOf,
   parseColours,
   PRODUCT_OPTIONS,
   type ProductId,
   QUANTITY_EXTRAS,
   type QuoteResult,
+  withOfferedSeats,
 } from "@/lib/manualOrders";
 
 // One product of an Admin manual order. Only the fields that apply to the
@@ -696,7 +699,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                 <option value="">{t("Choose…", "Choisir…")}</option>
                 {catalog.workshops.map((s) => (
                   <option key={s.id} value={s.id} disabled={!s.isOpen}>
-                    {s.date} {s.time ?? ""} — {s.type === "paint" ? t("Paint", "Peinture") : "Signature"} — CHF {s.unitPrice} — {s.remainingSeats} {t("seats left", "places restantes")}{!s.isOpen ? ` (${t("closed", "fermée")})` : ""}
+                    {s.date} {s.time ?? ""} — {s.type === "paint" ? t("Paint", "Peinture") : s.type === "piping" ? t("Piping", "Pochage") : "Signature"} — CHF {s.unitPrice} — {s.remainingSeats} {t("seats left", "places restantes")}{!s.isOpen ? ` (${t("closed", "fermée")})` : ""}
                   </option>
                 ))}
               </select>
@@ -710,6 +713,29 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
             <div>
               <label className={label}>{t("Seats", "Places")}</label>
               <input type="number" min={1} value={item.workshop_participants ?? 1} onChange={(e) => setParticipants(Number(e.target.value))} className={field} />
+            </div>
+            {/* 15.12.2026 : places offertes (concours, collaboration…) — comptées dans la session et la Production, à CHF 0. */}
+            <div data-testid="offered-seats">
+              <label className={label}>{t("Offered seats", "Places offertes")}</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={Number(item.workshop_participants) || 1}
+                  value={offeredSeatsOf(item.free_options, item.workshop_participants)}
+                  onChange={(e) => {
+                    const n = Math.max(0, Math.min(Number(e.target.value) || 0, Number(item.workshop_participants) || 1));
+                    set({ free_options: withOfferedSeats(n), offered_reason: n > 0 ? item.offered_reason ?? null : null });
+                  }}
+                  className={cn(field, "w-20")}
+                />
+                {offeredSeatsOf(item.free_options, item.workshop_participants) > 0 && (
+                  <select value={item.offered_reason ?? ""} onChange={(e) => set({ offered_reason: e.target.value || null })} className={field} aria-label={t("Reason", "Raison")}>
+                    <option value="">{t("Reason?", "Raison ?")}</option>
+                    {OFFERED_SEAT_REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.en, r.fr)}</option>)}
+                  </select>
+                )}
+              </div>
             </div>
             <div className="md:col-span-2">
               <label className={label}>{t("Sponge per participant", "Génoise par participant")}</label>

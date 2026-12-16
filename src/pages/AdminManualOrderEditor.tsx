@@ -41,6 +41,9 @@ import {
   labelBreakdownLine,
   FREE_ALL,
   freeKeyOf,
+  offeredReasonFromLabel,
+  offeredSeatsLabel,
+  offeredSeatsOf,
   MANUAL_STATUS_LABELS,
   LOCK_LABELS,
   PAYMENT_METHODS,
@@ -229,12 +232,13 @@ const AdminManualOrderEditor = () => {
         const groupOfItem = new Map<number, string>();
         (o.fulfillments ?? []).forEach((f: { itemIndexes: number[] }, gi: number) => f.itemIndexes.forEach((ii) => groupOfItem.set(ii, loadedGroups[gi].key)));
         setGroups(loadedGroups.length > 0 ? loadedGroups : [emptyGroup()]);
-        setItems((o.items ?? []).map((it: Omit<Partial<EditorItem>, "fruit_supplement" | "custom_extras"> & { product: EditorItem["product"]; extra?: string | null; fruit_supplement?: number | null; custom_extras?: { label?: string; amount?: number | string }[] | null }, ii: number) => ({
+        setItems((o.items ?? []).map((it: Omit<Partial<EditorItem>, "fruit_supplement" | "custom_extras"> & { product: EditorItem["product"]; extra?: string | null; fruit_supplement?: number | null; custom_extras?: { label?: string; amount?: number | string }[] | null; free_label?: string | null }, ii: number) => ({
           ...emptyItem(it.product),
           ...coloursFromExtra(it.extra),
           ...Object.fromEntries(Object.entries(it).filter(([k, v]) => v !== null && v !== undefined && k !== "extra" && k !== "fruit_supplement" && k !== "custom_extras")),
           fruit_supplement: it.fruit_supplement != null && Number(it.fruit_supplement) > 0 ? String(it.fruit_supplement) : null,
           free_options: Array.isArray(it.free_options) ? it.free_options : [],
+          offered_reason: it.product === "workshop" ? offeredReasonFromLabel(it.free_label) : null,
           custom_extras: Array.isArray(it.custom_extras)
             ? it.custom_extras.map((e) => ({ label: String(e?.label ?? ""), amount: e?.amount != null ? String(e.amount) : "" }))
             : [],
@@ -354,6 +358,12 @@ const AdminManualOrderEditor = () => {
     if (physical && groups.some((g) => !g.date)) out.push(t("The date (section 3)", "La date (section 3)"));
     quote?.items.forEach((r, i) => { if (r.error) out.push(`${t("Product", "Produit")} ${i + 1} : ${friendlyMessage(r.error, l)}`); });
     items.forEach((it, i) => missingColours(it, l).forEach((c) => out.push(`${t("Product", "Produit")} ${i + 1} : ${c}`)));
+    // 15.12.2026 : places de workshop offertes → raison obligatoire.
+    items.forEach((it, i) => {
+      if (it.product === "workshop" && offeredSeatsOf(it.free_options, it.workshop_participants) > 0 && !it.offered_reason) {
+        out.push(`${t("Product", "Produit")} ${i + 1} : ${t("reason for the offered seats", "raison des places offertes")}`);
+      }
+    });
     quote?.errors.forEach((e) => out.push(friendlyMessage(e, l)));
     return Array.from(new Set(out));
   }, [customer, items, groups, quote, lang, t]);
@@ -381,6 +391,9 @@ const AdminManualOrderEditor = () => {
   const freeLabelOf = (index: number): string | null => {
     const keys = items[index]?.free_options ?? [];
     if (keys.length === 0 || keys.includes(FREE_ALL)) return null;
+    // 15.12.2026 : places de workshop offertes, avec leur raison.
+    const seats = offeredSeatsOf(keys, items[index].workshop_participants);
+    if (seats > 0) return offeredSeatsLabel(seats, items[index].offered_reason, customer.lang === "en" ? "en" : "fr");
     const lines = quote?.items[index]?.breakdown ?? [];
     const names = keys.map((k) => {
       const line = lines.find((l) => freeKeyOf(l) === k);

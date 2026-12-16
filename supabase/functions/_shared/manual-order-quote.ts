@@ -114,6 +114,19 @@ export function customExtrasOf(it: QuoteItemInput): { extras: CustomExtra[]; amo
 }
 
 export const FREE_ALL = "all";
+// 15.12.2026 — places de workshop offertes (concours, collaboration,
+// invitation, geste commercial) : clé « seats:N » dans free_options. Les N
+// places comptent dans la capacité et la Production, à CHF 0. « all »
+// (article entier offert) l'emporte.
+export const OFFERED_SEATS_PREFIX = "seats:";
+export function offeredSeatsOf(freeOptions: unknown, participants: number): number {
+  if (!Array.isArray(freeOptions) || freeOptions.includes(FREE_ALL)) return 0;
+  for (const k of freeOptions) {
+    const m = typeof k === "string" ? /^seats:(\d{1,3})$/.exec(k) : null;
+    if (m) return Math.max(0, Math.min(Number(m[1]), Math.max(0, Math.floor(participants) || 0)));
+  }
+  return 0;
+}
 export const freeKeyOf = (line: { kind: string; id: string }) => `${line.kind}:${line.id}`;
 
 // F46 — Options offertes. Retire du prix de l'article le montant des lignes
@@ -394,7 +407,10 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
       const unitPrice = roundToCents(Number(sess.unit_price));
       const remaining = remainingById.has(sid) ? remainingById.get(sid)! : null;
       const full = roundToCents(unitPrice * participants);
-      const free = applyFreeOptions(it.free_options, [{ kind: "workshop", id: sess.workshop_type, amount: full, quantity: participants }], full);
+      const seats = offeredSeatsOf(it.free_options, participants);
+      const free = seats > 0
+        ? { amount: roundToCents(unitPrice * seats), keys: [`${OFFERED_SEATS_PREFIX}${seats}`], lines: [{ kind: "workshop" as const, id: sess.workshop_type, amount: full, quantity: participants }], error: null }
+        : applyFreeOptions(it.free_options, [{ kind: "workshop", id: sess.workshop_type, amount: full, quantity: participants }], full);
       return {
         index,
         product,

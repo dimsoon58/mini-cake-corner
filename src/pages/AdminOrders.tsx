@@ -131,6 +131,14 @@ const AdminOrders = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(0, Number(searchParams.get("page")) || 0);
   const search = searchParams.get("q") ?? "";
+  // 15.12.2026 : « Afficher les supprimées » (?deleted=1) — commandes supprimées seulement.
+  const showDeleted = searchParams.get("deleted") === "1";
+  const toggleDeleted = () => {
+    const p = new URLSearchParams(searchParams);
+    if (showDeleted) p.delete("deleted"); else p.set("deleted", "1");
+    p.delete("page");
+    setSearchParams(p, { replace: true });
+  };
   const setListState = (next: { page?: number; search?: string }) => {
     const p = new URLSearchParams(searchParams);
     const nextPage = next.page ?? page;
@@ -157,7 +165,7 @@ const AdminOrders = () => {
     const fetchOrders = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data, error } = await supabase.functions.invoke("list-orders", { body: { page, search } });
+      const { data, error } = await supabase.functions.invoke("list-orders", { body: { page, search, showDeleted } });
       if (cancelled) return;
       if (error) {
         const reason = await extractFunctionErrorMessage(error, "");
@@ -178,7 +186,7 @@ const AdminOrders = () => {
     };
     fetchOrders();
     return () => { cancelled = true; };
-  }, [page, search, authLoading, isAdmin, t, staff.loading]);
+  }, [page, search, showDeleted, authLoading, isAdmin, t, staff.loading]);
 
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -276,6 +284,17 @@ const AdminOrders = () => {
             </Button>
           )}
         </form>
+
+        {!employee && (
+          <div className="max-w-md mx-auto -mt-4 mb-4 text-right">
+            <button type="button" onClick={toggleDeleted} className="text-xs text-muted-foreground hover:text-foreground underline" data-testid="toggle-deleted">
+              {showDeleted ? t("Back to the orders", "Retour aux commandes") : t("Show deleted orders", "Afficher les supprimées")}
+            </button>
+          </div>
+        )}
+        {showDeleted && (
+          <p className="text-sm text-center text-destructive mb-4">{t("Deleted orders only (kept in the database, hidden everywhere else).", "Commandes supprimées seulement (gardées en base, cachées partout ailleurs).")}</p>
+        )}
 
         {/* No grand total shown — computing it would need the same
             expensive COUNT(*) that was just removed for speed. Just the

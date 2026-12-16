@@ -435,7 +435,8 @@ b = bodyOf(g, (x) => { x.items.push({ ...cakeItem("vanilla") }); x.fulfillments[
 r = await saveEdit(b);
 check("Ajouter un gâteau : inséré, supplément = 40 de plus (45 encore dû + 40)", r.status === 200 && (await items(SITE)).length === 3 && r.body.data.supplement_due === 85, r.body);
 r = await saveEdit({ ...bodyOf(await get(SITE), (x) => { x.items.push(wsItem("00000000-0000-0000-0000-000000000000", 1)); }) });
-check("Ajouter un workshop à une commande payée → refusé", r.status === 422, r.body);
+// 15.12.2026 : un workshop s'ajoute à une commande payée (test_manual_delete_workshop.mjs) ; une session inconnue est refusée.
+check("Ajouter un workshop d'une session inconnue → refusé", r.status === 422, r.body);
 
 // ═══ 7. Échec pendant l'enregistrement : tout est remis comme avant ═════
 g = await get(SITE);

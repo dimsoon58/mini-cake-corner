@@ -11,7 +11,7 @@ import { roundToCents } from "../_shared/pricing.ts";
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
 import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { renderPaymentLinkEmail } from "../_shared/payment-link-email.ts";
-import { flavourIdsOf, lockReasonOf } from "../_shared/order-edit.ts";
+import { flavourIdsOf, lockReasonOf, markWorkshopLocks } from "../_shared/order-edit.ts";
 import { buildItemRow, editorItemOfRow, matchItemRows, sortItemRows, str, strOrNull, type EditorItem } from "./rows.ts";
 import { handlePlacedEdit, PLACED_ACTIONS, placedState } from "./placed-edit.ts";
 import { normaliseInstagram } from "./instagram.ts";
@@ -172,6 +172,11 @@ serve(async (req) => {
       // Gâteaux annulés : jamais dans l'éditeur d'une commande payée (ils restent tels quels).
       // deno-lint-ignore no-explicit-any
       const shownItems = sortItemRows(items ?? []).filter((it: any) => !placed.placed || it.production_status !== "cancelled");
+      // 15.12.2026 : un workshop avec des places déjà annulées reste gardé tel quel.
+      if (placed.placed && shownItems.some((it: { product: string }) => it.product === "workshop")) {
+        const { data: res } = await supabase.from("workshop_reservations").select("order_item_id, cancelled_seats, status").eq("order_id", orderId);
+        markWorkshopLocks(shownItems, res ?? []);
+      }
       // deno-lint-ignore no-explicit-any
       let fulRows: any[] = fuls ?? [];
       // Ancienne commande sans ligne de date : une date tirée de la commande.
@@ -233,6 +238,27 @@ serve(async (req) => {
         lastEditedAt: o.last_edited_at,
         placed: placed.placed ? await placed.summary(supabase) : null,
       });
+    }
+
+    // ── delete (15.12.2026) ────────────────────────────────────────────
+    // « Supprimer la commande » : suppression logique d'une commande créée
+    // dans l'Admin (SQL manual_order_soft_delete). Places de workshop
+    // libérées, commande retirée de toutes les vues ; paiements et compta
+    // gardés, aucun remboursement, aucun e-mail.
+    if (action === "delete") {
+      if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
+      const orderId = String(body?.orderId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json(cors, { error: "Commande introuvable", reason: "not_found" }, 404);
+      const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+      const { data, error } = await supabase.rpc("manual_order_soft_delete", {
+        p_order_id: orderId, p_by: admin.email, p_reason: reason || null, p_confirm_paid: body?.confirmPaid === true,
+      });
+      if (error) {
+        const reasonCode = error.code === "P0002" ? "not_found" : error.code === "P0030" ? "not_manual"
+          : error.code === "P0031" ? "gift_card_or_reward" : error.code === "P0032" ? "paid_needs_confirmation" : "failed";
+        return json(cors, { error: error.message, reason: reasonCode }, reasonCode === "not_found" ? 404 : reasonCode === "failed" ? 500 : 409);
+      }
+      return json(cors, { success: true, ...data });
     }
 
     // ── F47 : modifier une commande déjà payée (site ou manuelle) ──────

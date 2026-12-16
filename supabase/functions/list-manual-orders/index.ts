@@ -54,6 +54,8 @@ serve(async (req) => {
         "pickup_delivery_date, manual_confirmation_status, created_at, last_edited_at, paid_at, cancelled_at, is_historical, customer_instagram",
       )
       .or("order_number.like.ORDM-%,created_via.eq.admin")
+      // Commandes supprimées (15.12.2026) : jamais dans cette liste.
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(MAX_ORDERS);
     if (error) throw new Error(`Failed to load manual orders: ${error.message}`);

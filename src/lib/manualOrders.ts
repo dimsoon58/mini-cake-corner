@@ -46,6 +46,8 @@ export interface EditorItem {
   workshop_base_colors: string[];  // F45 — Pochage : couleur de base (id du catalogue) par participant
   workshop_has_minor: boolean;
   workshop_minor_consent_confirmed: boolean;
+  // 15.12.2026 — raison des places de workshop offertes (« seats:N » dans free_options).
+  offered_reason?: string | null;
   item_comment: string;
   internal_notes: string;
   reference_images: string[];
@@ -115,6 +117,40 @@ export interface QuoteBreakdownLine {
 }
 
 export const FREE_ALL = "all";
+
+// ── Places de workshop offertes (15.12.2026) ───────────────────────────
+// Clé « seats:N » dans free_options (même règle que le serveur) ; la raison
+// est écrite dans le libellé « Offert » de la facture (free_label).
+export const OFFERED_SEATS_PREFIX = "seats:";
+export const OFFERED_SEAT_REASONS: { id: string; en: string; fr: string }[] = [
+  { id: "contest", en: "contest", fr: "concours" },
+  { id: "collaboration", en: "collaboration", fr: "collaboration" },
+  { id: "invitation", en: "invitation", fr: "invitation" },
+  { id: "goodwill", en: "goodwill gesture", fr: "geste commercial" },
+];
+export function offeredSeatsOf(freeOptions: string[] | null | undefined, participants: number | null | undefined): number {
+  if (!Array.isArray(freeOptions) || freeOptions.includes(FREE_ALL)) return 0;
+  const k = freeOptions.find((x) => /^seats:\d{1,3}$/.test(x));
+  if (!k) return 0;
+  return Math.max(0, Math.min(Number(k.slice(OFFERED_SEATS_PREFIX.length)), Math.max(0, Math.floor(Number(participants) || 0))));
+}
+/** free_options avec N places offertes (0 = aucune) ; les autres options offertes sont retirées. */
+export const withOfferedSeats = (n: number): string[] => (n > 0 ? [`${OFFERED_SEATS_PREFIX}${Math.floor(n)}`] : []);
+export function offeredSeatsLabel(n: number, reasonId: string | null | undefined, lang: "en" | "fr"): string | null {
+  const r = OFFERED_SEAT_REASONS.find((x) => x.id === reasonId);
+  if (n <= 0 || !r) return null;
+  return lang === "en"
+    ? `${n} seat${n > 1 ? "s" : ""} offered (${r.en})`
+    : `${n} place${n > 1 ? "s" : ""} offerte${n > 1 ? "s" : ""} (${r.fr})`;
+}
+/** Raison relue dans un libellé déjà enregistré (« 2 places offertes (concours) »). */
+export function offeredReasonFromLabel(label: string | null | undefined): string | null {
+  const m = /\(([^)]+)\)\s*$/.exec(String(label ?? ""));
+  if (!m) return null;
+  const v = m[1].trim().toLowerCase();
+  return OFFERED_SEAT_REASONS.find((x) => x.en === v || x.fr === v)?.id ?? null;
+}
+
 export const freeKeyOf = (line: { kind: string; id: string }) => `${line.kind}:${line.id}`;
 
 export interface QuoteResult {
@@ -518,6 +554,6 @@ export interface PlacedPreview {
 }
 
 export const LOCK_LABELS: Record<string, { en: string; fr: string }> = {
-  workshop: { en: "Workshop seats: change them with « Cancel seats ».", fr: "Places de workshop : à changer avec « Annuler des places »." },
+  workshop: { en: "Some seats of this workshop were already cancelled: change them with « Cancel seats ».", fr: "Des places de ce workshop ont déjà été annulées : à changer avec « Annuler des places »." },
   unsupported: { en: "This product can't be changed in this editor.", fr: "Ce produit ne se modifie pas dans cet éditeur." },
 };

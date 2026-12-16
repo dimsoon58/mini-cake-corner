@@ -15,6 +15,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { PRODUCT_LABELS, sizeLabel, shapeLabel, designLabel, splitComment, colourSwatches } from "@/lib/orderLabels";
 import { itemDisplayImage } from "@/lib/itemDisplayImage";
 import { ManualOrderPanel } from "@/components/admin/manual-order/ManualOrderPanel";
+import { DeleteManualOrderPanel } from "@/components/admin/manual-order/DeleteManualOrderPanel";
 import { CustomerDetailsEditor } from "@/components/admin/manual-order/CustomerDetailsEditor";
 import { ReferencePhotos } from "@/components/ReferencePhotos";
 import { ProductionSteps } from "@/components/admin/ProductionSteps";
@@ -524,6 +525,11 @@ const AdminOrder = () => {
 
           {order.created_via === "admin" && !employee && (
             <ManualOrderPanel order={order} items={items} invoiceUrl={invoiceUrl} onChanged={() => setReloadKey((k) => k + 1)} />
+          )}
+
+          {/* 15.12.2026 : « Supprimer la commande » (suppression logique, commandes de l'Admin). */}
+          {order.created_via === "admin" && !employee && order.id && (
+            <DeleteManualOrderPanel order={order} items={items} onChanged={() => setReloadKey((k) => k + 1)} />
           )}
 
           {/* F47 : modifier une commande du site, ou manuelle déjà payée (Mel / Eli). */}

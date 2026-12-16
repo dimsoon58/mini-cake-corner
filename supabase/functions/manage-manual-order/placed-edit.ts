@@ -36,7 +36,8 @@
 //   proposal_withdraw  retirer la proposition (le lien du client est désactivé)
 
 import { adminPinOk, type AdminCaller } from "../_shared/admin-auth.ts";
-import { applyPriceAdjustment, quoteManualOrder, type AdjustmentType, type QuoteResult } from "../_shared/manual-order-quote.ts";
+import { applyPriceAdjustment, offeredSeatsOf, quoteManualOrder, type AdjustmentType, type QuoteResult } from "../_shared/manual-order-quote.ts";
+import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { roundToCents } from "../_shared/pricing.ts";
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
 import { renderPaymentLinkEmail } from "../_shared/payment-link-email.ts";
@@ -48,6 +49,7 @@ import {
   flavourIdsOf,
   itemLabel,
   lockReasonOf,
+  markWorkshopLocks,
   priceSignature,
   REFUND_DEADLINE_DAYS,
   settle,
@@ -72,7 +74,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const REASONS = ["goodwill", "loyal_customer", "agreed_price", "b2b", "partner", "custom_supplement", "other"];
 const NOT_STARTED = new Set(["to_assign", "pending"]);
 const LOCK_TEXT: Record<string, string> = {
-  workshop: "les places de workshop se changent avec « Annuler des places »",
+  workshop: "des places de ce workshop ont déjà été annulées : changez-les avec « Annuler des places »",
   unsupported: "ce produit ne se modifie pas dans cet éditeur",
 };
 
@@ -171,15 +173,78 @@ async function load(supabase: Supa, orderId: string) {
   const { data: fuls, error: fErr } = await supabase.from("order_fulfillments").select("*").eq("order_id", orderId);
   if (fErr) throw new Error(`Failed to load dates: ${fErr.message}`);
   const { data: due } = await supabase.from("order_edits").select("supplement_amount").eq("order_id", orderId).eq("supplement_status", "due");
+  // 15.12.2026 : workshops modifiables sauf si des places sont déjà annulées.
+  const { data: res, error: rErr } = await supabase.from("workshop_reservations").select("order_item_id, cancelled_seats, status").eq("order_id", orderId);
+  if (rErr) throw new Error(`Failed to load workshop seats: ${rErr.message}`);
   return {
     o,
-    rows: sortItemRows(items ?? []) as Row[],
+    rows: markWorkshopLocks(sortItemRows(items ?? []), res ?? []) as Row[],
     fuls: (fuls ?? []) as Row[],
     duePrev: r2((due ?? []).reduce((s: number, d: Row) => s + Number(d.supplement_amount), 0)),
   };
 }
 
 const eligible = (product: string) => product !== "workshop" && product !== "candles";
+
+/** Message clair d'un refus de workshop_reservations_resync. */
+export function workshopSeatError(e: { code?: string; message?: string }): string {
+  if (e.code === "P0004") return `Plus assez de places dans cette session (${e.message ?? ""}). Rien n'a été modifié.`;
+  if (e.code === "P0003") return `Cette session est fermée. Rien n'a été modifié.`;
+  if (e.code === "P0007") return "Participant mineur : confirmez l'accord du représentant légal.";
+  return `Places de workshop : ${e.message ?? "erreur"}. Rien n'a été modifié.`;
+}
+
+/**
+ * Workshops d'une commande payée (15.12.2026) : génoise et couleur par
+ * participant, au moins 1 participant, places disponibles dans la session
+ * (les places déjà prises par cette commande comptent), session ouverte et
+ * à venir si elle change, raison des places offertes. Le SQL refait le
+ * contrôle des places sous verrou à l'enregistrement.
+ */
+export function workshopProblems(items: EditorItem[], rowById: Map<string, Row>, quote: QuoteResult, today = zurichToday()): string[] {
+  const out: string[] = [];
+  // Places demandées par session (plusieurs lignes peuvent viser la même session).
+  const need = new Map<string, number>();
+  items.forEach((it, i) => {
+    if (it.product !== "workshop") return;
+    const row = it.rowId ? rowById.get(it.rowId) : null;
+    if (row && lockReasonOf(row)) return;
+    const n = Number(it.workshop_participants);
+    const q = quote.items[i];
+    const ws = q?.workshop;
+    if (!Number.isInteger(n) || n < 1) { out.push(`Article ${i + 1} : au moins 1 participant.`); return; }
+    const sponges = Array.isArray(it.workshop_sponge_choices) ? it.workshop_sponge_choices : [];
+    if (sponges.length !== n || !sponges.every((x) => x === "vanilla" || x === "chocolate")) {
+      out.push(`Article ${i + 1} : choisissez la génoise de chaque participant.`);
+    }
+    if (ws?.type === "piping") {
+      const colours = Array.isArray(it.workshop_base_colors) ? it.workshop_base_colors : [];
+      if (colours.length !== n || !colours.every((x) => isCatalogColourId(x))) out.push(`Article ${i + 1} : choisissez la couleur de base de chaque participant.`);
+    }
+    if (it.workshop_has_minor && !it.workshop_minor_consent_confirmed) out.push(`Article ${i + 1} : confirmez l'accord du représentant légal.`);
+    if (offeredSeatsOf(it.free_options, n) > 0 && !strOrNull(it.free_label)) out.push(`Article ${i + 1} : choisissez la raison des places offertes.`);
+    if (!ws) return; // erreur du moteur déjà signalée
+    const sid = String(it.workshop_session_id ?? "");
+    const sameSession = !!row && row.workshop_session_id === sid;
+    if (!sameSession) {
+      if (!ws.isOpen) out.push(`Article ${i + 1} : la session du ${dateCH(ws.date)} est fermée.`);
+      if (ws.date && ws.date < today) out.push(`Article ${i + 1} : la session du ${dateCH(ws.date)} est passée.`);
+    }
+    const own = sameSession ? Number(row!.workshop_participants) || 0 : 0;
+    need.set(sid, (need.get(sid) ?? 0) + (n - own));
+  });
+  items.forEach((it, i) => {
+    const ws = quote.items[i]?.workshop;
+    if (it.product !== "workshop" || !ws || ws.remainingSeats == null) return;
+    const sid = String(it.workshop_session_id ?? "");
+    const extra = need.get(sid) ?? 0;
+    if (extra > 0 && extra > ws.remainingSeats) {
+      out.push(`Article ${i + 1} : plus assez de places le ${dateCH(ws.date)} (${ws.remainingSeats} libre${ws.remainingSeats > 1 ? "s" : ""}, ${extra} de plus demandée${extra > 1 ? "s" : ""}).`);
+      need.set(sid, 0); // un seul message par session
+    }
+  });
+  return out;
+}
 
 async function computePlan(supabase: Supa, o: Row, rows: Row[], fuls: Row[], duePrev: number, body: Row): Promise<Plan> {
   const problems: string[] = [];
@@ -209,10 +274,7 @@ async function computePlan(supabase: Supa, o: Row, rows: Row[], fuls: Row[], due
   const seen = new Set<string>();
   const items: EditorItem[] = incoming.map((it, i) => {
     const rowId = typeof it?.rowId === "string" && it.rowId ? it.rowId : null;
-    if (!rowId) {
-      if (it?.product === "workshop") problems.push(`Article ${i + 1} : un workshop ne s'ajoute pas à une commande déjà payée.`);
-      return { ...it, rowId: null };
-    }
+    if (!rowId) return { ...it, rowId: null };
     const row = rowById.get(rowId);
     if (!row || seen.has(rowId)) { problems.push(`Article ${i + 1} : article inconnu, rechargez la page.`); return { ...it, rowId: null }; }
     seen.add(rowId);
@@ -224,6 +286,8 @@ async function computePlan(supabase: Supa, o: Row, rows: Row[], fuls: Row[], due
   for (const r of removedRows) {
     const lock = lockReasonOf(r);
     if (lock) problems.push(`« ${itemLabel(r)} » ne se retire pas ici : ${LOCK_TEXT[lock]}${lock === "workshop" ? "" : " ou « Annuler ce gâteau »"}.`);
+    // Un workshop garde sa réservation (historique, compta) : ses places s'annulent, la ligne reste.
+    else if (r.product === "workshop") problems.push(`« ${itemLabel(r)} » ne se retire pas ici : utilisez « Annuler des places » sur la fiche (ou baissez le nombre de participants).`);
   }
 
   // ── Dates ────────────────────────────────────────────────────────────
@@ -294,6 +358,9 @@ async function computePlan(supabase: Supa, o: Row, rows: Row[], fuls: Row[], due
     if (!row) summary.push(`Article ajouté : ${itemLabel(it)}`);
   });
   for (const r of removedRows) summary.push(`Article retiré : ${itemLabel(r)}`);
+
+  // ── Workshops (15.12.2026) : participants, goûts, couleurs, session ─
+  problems.push(...workshopProblems(items, rowById, quote));
   groupsIn.forEach((g, gi) => {
     if (!changedGroup[gi]) return;
     const old = g.fulfillmentId ? oldGroupById.get(g.fulfillmentId) : null;
@@ -410,6 +477,7 @@ async function savePlaced(supabase: Supa, admin: AdminCaller, o: Row, rows: Row[
     "price_adjustment_value", "price_adjustment_amount", "price_adjustment_reason", "price_adjustment_note",
   ];
   for (const c of ORDER_COLS) if (c in o) orderBefore[c] = o[c];
+  let resynced = false;
 
   try {
     // 1. Dates : retirées, modifiées sur place, nouvelles.
@@ -521,6 +589,19 @@ async function savePlaced(supabase: Supa, admin: AdminCaller, o: Row, rows: Row[
     const { error: oErr } = await supabase.from("orders").update(fields).eq("id", orderId);
     if (oErr) throw new Error(`Failed to update order: ${oErr.message}`);
 
+    // 3 bis. Places de workshop : la réservation suit la ligne (sous verrou,
+    //        jamais plus que la capacité). Avant les montants : une session
+    //        complète annule toute la modification.
+    if (plan.items.some((it) => it.product === "workshop")) {
+      resynced = true;
+      const { error: wErr } = await supabase.rpc("workshop_reservations_resync", { p_order_id: orderId });
+      if (wErr) {
+        const e = new Error(workshopSeatError(wErr));
+        (e as Error & { code?: string }).code = wErr.code === "P0004" ? "P0040" : wErr.code === "P0003" ? "P0041" : wErr.code;
+        throw e;
+      }
+    }
+
     // 4. Montants, supplément / remboursement et historique : tout ou rien.
     const before = {
       total: r2(o.total_amount), delivery: plan.totals.oldDelivery, express: plan.totals.oldExpress,
@@ -574,6 +655,11 @@ async function savePlaced(supabase: Supa, admin: AdminCaller, o: Row, rows: Row[
     }
     if (insertedFuls.length) await supabase.from("order_fulfillments").delete().in("id", insertedFuls);
     await supabase.from("orders").update(orderBefore).eq("id", orderId);
+    // Places de workshop remises comme les lignes restaurées.
+    if (resynced) {
+      const { error: back } = await supabase.rpc("workshop_reservations_resync", { p_order_id: orderId });
+      if (back) console.error(`Workshop seats not restored for ${orderId}:`, back);
+    }
     throw e;
   }
 }
@@ -661,7 +747,7 @@ async function sendSupplementEmail(supabase: Supa, orderId: string, editId: stri
 const refusal = (e: { code?: string; message?: string }) => {
   const c = e.code ?? "";
   const reason = c === "P0020" ? "changed" : c === "P0022" ? "awaiting" : c === "P0012" ? "cancelled" : c === "P0013" ? "not_paid"
-    : c === "P0016" ? "nothing_to_pay" : c === "P0001" ? "refund_limit" : c === "22023" ? "invalid_input" : c === "P0002" ? "not_found" : "failed";
+    : c === "P0016" ? "nothing_to_pay" : c === "P0040" ? "workshop_full" : c === "P0041" ? "workshop_closed" : c === "P0001" ? "refund_limit" : c === "22023" ? "invalid_input" : c === "P0002" ? "not_found" : "failed";
   return { reason, error: e.message ?? "Erreur" };
 };
 
