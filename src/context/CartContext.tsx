@@ -405,9 +405,18 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         setPartnerReferral(resolved);
         setStoredPartnerReferral(resolved);
 
-        // Commission-only partner (0 %): attributed silently, the customer
-        // gets no partner benefit, so nothing to announce.
-        if (resolved.discountRate <= 0) return;
+        // Commission-only partner (0 %): no benefit for the customer, only a
+        // welcome naming the partner (16.12.2026, Mel), so the link visibly works.
+        if (resolved.discountRate <= 0) {
+          toast({
+            title: t("Welcome to Bento Cake Studio", "Bienvenue chez Bento Cake Studio"),
+            description: t(
+              `You come from our partner: ${resolved.partnerName}.`,
+              `Vous venez de la part de notre partenaire : ${resolved.partnerName}.`,
+            ),
+          });
+          return;
+        }
 
         // Display only — the fraction is converted to a whole percentage
         // purely for the toast wording, never stored or used for pricing.
