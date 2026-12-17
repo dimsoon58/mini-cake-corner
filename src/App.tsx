@@ -51,6 +51,7 @@ import AdminEvents from "./pages/AdminEvents";
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminProduction from "./pages/AdminProduction";
 import AdminManualOrders from "./pages/AdminManualOrders";
+import AdminClientOrders from "./pages/AdminClientOrders";
 import AdminManualOrderEditor from "./pages/AdminManualOrderEditor";
 import AdminLabels from "./pages/AdminLabels";
 import WorkshopBooking from "./pages/WorkshopBooking";
@@ -157,6 +158,7 @@ const App = () => (
             <Route path="/admin/events" element={<AdminEvents />} />
             <Route path="/admin/dashboard" element={<AdminDashboard />} />
             <Route path="/admin/production" element={<AdminProduction />} />
+            <Route path="/admin/client-orders" element={<AdminClientOrders />} />
             <Route path="/admin/manual-orders" element={<AdminManualOrders />} />
             <Route path="/admin/manual-orders/new" element={<AdminManualOrderEditor />} />
             <Route path="/admin/manual-orders/:id/edit" element={<AdminManualOrderEditor />} />

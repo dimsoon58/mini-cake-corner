@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Calculator, CakeSlice, CalendarCheck, CalendarDays, ChevronDown, ClipboardList, Gift, Handshake, LayoutDashboard, MoreHorizontal, Palette, PartyPopper, PencilLine, RotateCcw, Sparkles, Sun, UserRoundCog, Users, X } from "lucide-react";
+import { Calculator, CakeSlice, CalendarCheck, CalendarDays, ChevronDown, ClipboardList, Gift, Handshake, LayoutDashboard, MoreHorizontal, Palette, PartyPopper, PencilLine, RotateCcw, ShoppingCart, Sparkles, Sun, UserRoundCog, Users, X } from "lucide-react";
 import Layout from "@/components/Layout";
 import { useLang } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
@@ -28,6 +28,7 @@ const ITEMS = [
   { to: "/admin/orders", en: "Orders", fr: "Commandes", short: { en: "Orders", fr: "Commandes" }, icon: ClipboardList, also: ["/admin/order/"] },
   { to: "/admin/calendar", en: "Planning", fr: "Planning", short: { en: "Planning", fr: "Planning" }, icon: CalendarDays, also: ["/admin/labels"] },
   { to: "/admin/customers", en: "Customers", fr: "Clients", short: { en: "Clients", fr: "Clients" }, icon: Users },
+  { to: "/admin/client-orders", en: "Client orders", fr: "Commandes clients", short: { en: "Clients", fr: "Cmd. cl." }, icon: ShoppingCart },
   { to: "/admin/manual-orders", en: "Manual orders", fr: "Commandes manuelles", short: { en: "Manual", fr: "Manu." }, icon: PencilLine },
   { to: "/admin/events", en: "Events", fr: "Événements", short: { en: "Events", fr: "Évén." }, icon: PartyPopper },
   { to: "/admin/workshops", en: "Workshops", fr: "Workshops", short: { en: "Wksp.", fr: "Wksp." }, icon: Palette },
