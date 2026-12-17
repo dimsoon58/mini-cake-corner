@@ -35,6 +35,8 @@ const REFUSALS: Record<string, string> = {
   P0003: "Session de workshop fermée",
   P0004: "Session de workshop complète",
   P0007: "Accord du représentant légal manquant",
+  // 09.12.2026 — supplément proposé : la modification ne peut plus s'appliquer.
+  P0040: "Supplément proposé : la modification ne peut plus s'appliquer",
 };
 
 export type AttemptResult = {
@@ -102,9 +104,22 @@ export async function finalizePaymentAttempt(supabase: Supa, attemptId: string):
   if (!state) return { status: "pending", orderId: att.order_id };
 
   // F47 — lien d'un supplément (modification d'une commande déjà payée).
-  const { data: linkRow } = await supabase.from("order_payment_links").select("edit_id").eq("id", att.link_id).maybeSingle();
+  const { data: linkRow } = await supabase.from("order_payment_links").select("edit_id, proposal_id").eq("id", att.link_id).maybeSingle();
   const editId: string | null = linkRow?.edit_id ?? null;
-  const record = async () => editId
+  // 09.12.2026 — supplément proposé : la modification est enregistrée à ce
+  // moment (supplement-proposal, action apply), puis le supplément payé.
+  const proposalId: string | null = linkRow?.proposal_id ?? null;
+  let applyPending = false;
+  const applyProposal = async (): Promise<{ error: { code?: string; message: string } | null }> => {
+    const { data, error } = await supabase.functions.invoke("supplement-proposal", {
+      body: { action: "apply", proposalId, attemptId: att.id, txId },
+    });
+    if (error) return { error: { message: `apply failed: ${error.message ?? error}` } };
+    if (data?.ok) return { error: null };
+    if (data?.pending) { applyPending = true; return { error: { message: "apply in progress" } }; }
+    return { error: { code: data?.code ?? "", message: data?.message ?? "apply refused" } };
+  };
+  const record = async () => proposalId ? await applyProposal() : editId
     ? await supabase.rpc("record_order_supplement_payment", {
       p_edit_id: editId, p_method: "postfinance", p_paid_at: new Date().toISOString(),
       p_note: "Lien de paiement (supplément)", p_by: "lien de paiement", p_attempt_id: att.id, p_tx: txId,
@@ -116,6 +131,7 @@ export async function finalizePaymentAttempt(supabase: Supa, attemptId: string):
 
   if (state === "AUTHORIZED") {
     const { error: recErr } = await record();
+    if (recErr && applyPending) return { status: "pending", orderId: att.order_id };
     if (recErr) {
       const code = (recErr as { code?: string }).code ?? "";
       if (!REFUSALS[code]) throw new Error(`payment record failed (${code}): ${recErr.message}`);
@@ -127,6 +143,13 @@ export async function finalizePaymentAttempt(supabase: Supa, attemptId: string):
       const after = String(await getTransactionState(credentials, txId) ?? "").toUpperCase();
       if (after !== "VOIDED") return { status: "pending", orderId: att.order_id, detail: `Annulation PostFinance non confirmée (${after})` };
       await supabase.rpc("payment_attempt_update", { p_attempt_id: att.id, p_status: "voided", p_detail: REFUSALS[code] });
+      if (code === "P0040") {
+        const { data: pr } = await supabase.from("order_edit_proposals").select("detail").eq("id", proposalId).maybeSingle();
+        await alertOnce(supabase, att.id, `Supplément proposé non appliqué — ${orderLabel}`, [
+          `Commande : ${orderLabel}`, `Montant : CHF ${Number(att.amount).toFixed(2)}`, `Raison : ${pr?.detail ?? REFUSALS[code]}`,
+          "Le client a voulu payer, mais la modification ne pouvait plus s'appliquer. Le paiement a été annulé, rien n'a été débité. À recontacter.",
+        ]);
+      }
       if (code === "P0004" || code === "P0003" || code === "P0007") {
         await alertOnce(supabase, att.id, `Lien de paiement refusé — ${orderLabel}`, [
           `Commande : ${orderLabel}`, `Montant : CHF ${Number(att.amount).toFixed(2)}`, `Raison : ${REFUSALS[code]}`,
@@ -145,6 +168,7 @@ export async function finalizePaymentAttempt(supabase: Supa, attemptId: string):
 
   if (state === "COMPLETED" || state === "FULFILL") {
     const { error: recErr } = await record();
+    if (recErr && applyPending) return { status: "pending", orderId: att.order_id };
     if (recErr) {
       const code = (recErr as { code?: string }).code ?? "";
       if (!REFUSALS[code]) throw new Error(`payment record failed (${code}): ${recErr.message}`);
@@ -162,7 +186,7 @@ export async function finalizePaymentAttempt(supabase: Supa, attemptId: string):
 
   if (state === "FAILED" || state === "DECLINE" || state === "VOIDED") {
     // Cas très rare : enregistré en base puis débit impossible.
-    const { data: pay } = editId
+    const { data: pay } = editId || proposalId
       ? await supabase.from("order_edits").select("id").eq("supplement_tx", txId).maybeSingle()
       : await supabase.from("manual_order_payments").select("id").eq("postfinance_transaction_id", txId).eq("status", "recorded").maybeSingle();
     await supabase.rpc("payment_attempt_update", { p_attempt_id: att.id, p_status: "failed", p_detail: pay ? `Enregistré mais PostFinance ${state} : à vérifier` : state });

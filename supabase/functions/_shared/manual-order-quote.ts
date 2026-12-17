@@ -35,6 +35,8 @@ import {
   EDIBLE_PRINTING_PRICE,
   INSPIRATION_DESIGNS,
   goldExtrasMismatch,
+  colourExtrasMismatch,
+  darkColourMismatch,
   priceCandle,
   priceOrderItem,
   roundToCents,
@@ -66,6 +68,8 @@ export interface QuoteItemInput {
   text_color?: string | null;
   cake_text?: string | null;
   decoration_color?: string | null;
+  // Règles de couleurs (10.12.2026) : l'écriture est offerte si elle reprend la base.
+  base_color?: string | null;
   // Supplément fruits (commandes manuelles uniquement, 02.11.2026) : fruits
   // frais en décoration sur un gâteau, montant en CHF choisi par l'admin
   // (pas de tarif fixe). null = pas de fruits.
@@ -110,6 +114,19 @@ export function customExtrasOf(it: QuoteItemInput): { extras: CustomExtra[]; amo
 }
 
 export const FREE_ALL = "all";
+// 15.12.2026 — places de workshop offertes (concours, collaboration,
+// invitation, geste commercial) : clé « seats:N » dans free_options. Les N
+// places comptent dans la capacité et la Production, à CHF 0. « all »
+// (article entier offert) l'emporte.
+export const OFFERED_SEATS_PREFIX = "seats:";
+export function offeredSeatsOf(freeOptions: unknown, participants: number): number {
+  if (!Array.isArray(freeOptions) || freeOptions.includes(FREE_ALL)) return 0;
+  for (const k of freeOptions) {
+    const m = typeof k === "string" ? /^seats:(\d{1,3})$/.exec(k) : null;
+    if (m) return Math.max(0, Math.min(Number(m[1]), Math.max(0, Math.floor(participants) || 0)));
+  }
+  return 0;
+}
 export const freeKeyOf = (line: { kind: string; id: string }) => `${line.kind}:${line.id}`;
 
 // F46 — Options offertes. Retire du prix de l'article le montant des lignes
@@ -390,7 +407,10 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
       const unitPrice = roundToCents(Number(sess.unit_price));
       const remaining = remainingById.has(sid) ? remainingById.get(sid)! : null;
       const full = roundToCents(unitPrice * participants);
-      const free = applyFreeOptions(it.free_options, [{ kind: "workshop", id: sess.workshop_type, amount: full, quantity: participants }], full);
+      const seats = offeredSeatsOf(it.free_options, participants);
+      const free = seats > 0
+        ? { amount: roundToCents(unitPrice * seats), keys: [`${OFFERED_SEATS_PREFIX}${seats}`], lines: [{ kind: "workshop" as const, id: sess.workshop_type, amount: full, quantity: participants }], error: null }
+        : applyFreeOptions(it.free_options, [{ kind: "workshop", id: sess.workshop_type, amount: full, quantity: participants }], full);
       return {
         index,
         product,
@@ -437,6 +457,17 @@ export async function quoteManualOrder(supabase: any, input: QuoteInput): Promis
         design: it.design ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null, decoration_color: it.decoration_color ?? null,
       });
       if (goldErr) return { index, product, total: null, error: goldErr };
+      // Règles de couleurs (10.12.2026) : couleurs en plus payantes, maximum par taille.
+      const shagErr = colourExtrasMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        design: it.design ?? null, size: it.size ?? null, base_color: it.base_color ?? null,
+        decoration_color: it.decoration_color ?? null, text_color: it.text_color ?? null, cake_text: it.cake_text ?? null,
+      });
+      if (shagErr) return { index, product, total: null, error: shagErr };
+      // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+      const darkErr = darkColourMismatch(Array.isArray(it.extras) ? it.extras : [], {
+        size: it.size ?? null, base_color: it.base_color ?? null, decoration_color: it.decoration_color ?? null,
+      });
+      if (darkErr) return { index, product, total: null, error: darkErr };
     }
     const priced = priceOrderItem({
       product,

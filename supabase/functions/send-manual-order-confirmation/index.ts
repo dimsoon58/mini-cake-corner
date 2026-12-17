@@ -4,6 +4,7 @@ import { renderCakeOrderConfirmationEmail } from "../_shared/cake-order-confirma
 import { renderWorkshopConfirmationEmail, type WorkshopItem } from "../_shared/workshop-confirmation-email.ts";
 import { generateInvoicePdf } from "../_shared/invoice-pdf.ts";
 import { corsHeaders } from "../_shared/cors.ts";
+import { isOfferedOrder } from "../_shared/confirmation-money.ts";
 
 
 const json = (cors: Record<string, string>, body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -45,7 +46,9 @@ const json = (cors: Record<string, string>, body: unknown, status = 200) => new 
 // renders the pickup/delivery information correctly — no data is
 // reconstructed or guessed here, only genuinely retrieved or genuinely
 // absent.
-async function sendConfirmationEmail(resendApiKey: string, order: any, items: any[], fulfillments: any[], pdfBase64: string) {
+// Commande offerte (09.12.2026, Mel) : total CHF 0 → e-mail sans aucun prix
+// ni paiement, et PAS de facture (ni générée, ni jointe, ni stockée).
+async function sendConfirmationEmail(resendApiKey: string, order: any, items: any[], fulfillments: any[], pdfBase64: string | null) {
   const orderNumber = order.order_number || order.id.slice(0, 8).toUpperCase();
 
   const workshopItems: WorkshopItem[] = items.filter((it: any) => it.product === "workshop");
@@ -57,8 +60,8 @@ async function sendConfirmationEmail(resendApiKey: string, order: any, items: an
   // workshop details block with the cake details block for a mixed order —
   // one email either way, same as the website.
   const { subject, html } = physicalItems.length === 0
-    ? renderWorkshopConfirmationEmail(order, workshopItems, { confirmed: true })
-    : renderCakeOrderConfirmationEmail(order, items, fulfillments);
+    ? renderWorkshopConfirmationEmail(order, workshopItems, { confirmed: true, offered: isOfferedOrder(order) })
+    : renderCakeOrderConfirmationEmail(order, items, fulfillments, isOfferedOrder(order) ? { offered: true } : {});
 
   const invoiceNum = order.invoice_number || orderNumber;
   const resp = await fetch("https://api.resend.com/emails", {
@@ -73,7 +76,7 @@ async function sendConfirmationEmail(resendApiKey: string, order: any, items: an
       to: [order.email],
       subject,
       html,
-      attachments: [{ filename: `Facture_${invoiceNum}.pdf`, content: pdfBase64 }],
+      ...(pdfBase64 ? { attachments: [{ filename: `Facture_${invoiceNum}.pdf`, content: pdfBase64 }] } : {}),
     }),
   });
 
@@ -151,12 +154,17 @@ serve(async (req) => {
     if (fulfillmentsError) console.error(`send-manual-order-confirmation: failed to load order_fulfillments for ${orderId} (non-fatal, falls back to order-level columns):`, fulfillmentsError);
     const fulfillments = fulfillmentsData || [];
 
-    const pdfBase64 = await generateInvoicePdf(order, items, { fulfillments });
+    // Commande offerte : pas de facture.
+    const offered = isOfferedOrder(order);
     const invoiceNum = order.invoice_number || order.order_number || `invoice-${order.id}`;
     const storagePath = `${invoiceNum}.pdf`;
-    const pdfBytes = Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0));
-    const { error: uploadError } = await supabase.storage.from("invoice").upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
-    if (uploadError) throw uploadError;
+    let pdfBase64: string | null = null;
+    if (!offered) {
+      pdfBase64 = await generateInvoicePdf(order, items, { fulfillments });
+      const pdfBytes = Uint8Array.from(atob(pdfBase64), (c) => c.charCodeAt(0));
+      const { error: uploadError } = await supabase.storage.from("invoice").upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: true });
+      if (uploadError) throw uploadError;
+    }
 
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     if (!resendApiKey) throw new Error("RESEND_API_KEY not configured");
@@ -164,7 +172,7 @@ serve(async (req) => {
 
     const sentAt = new Date().toISOString();
     const { error: updateError } = await supabase.from("orders").update({
-      invoice_path: storagePath,
+      ...(offered ? {} : { invoice_path: storagePath }),
       paid_at: order.paid_at || sentAt,
       manual_confirmation_status: "sent",
       manual_confirmation_sent_at: sentAt,
@@ -172,13 +180,14 @@ serve(async (req) => {
     }).eq("id", orderId);
     if (updateError) throw updateError;
 
-    const { data: signed } = await supabase.storage.from("invoice").createSignedUrl(storagePath, 60 * 60 * 24 * 365 * 10);
+    const { data: signed } = offered ? { data: null } : await supabase.storage.from("invoice").createSignedUrl(storagePath, 60 * 60 * 24 * 365 * 10);
 
     return json(cors, {
       success: true,
       alreadySent: false,
-      invoiceNumber: invoiceNum,
-      invoicePath: storagePath,
+      offered,
+      invoiceNumber: offered ? null : invoiceNum,
+      invoicePath: offered ? null : storagePath,
       invoiceUrl: signed?.signedUrl ?? null,
       emailId: email?.id || null,
     });

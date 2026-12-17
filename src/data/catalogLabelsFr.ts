@@ -4,6 +4,8 @@
 // Keyed by the English catalogue name (baseColors[].name, textStyles[].name),
 // extras by their catalogue id.
 
+import { DARK_COLOUR_EXTRA, EXTRA_COLOUR_IDS, darkColourName, extraColoursCount, extraColoursName } from "@/lib/colourRules";
+
 export const textStyleFr: Record<string, string> = {
   "Normal": "Normal", "UPPERCASE": "MAJUSCULES", "Cursive": "Cursive",
 };
@@ -72,4 +74,7 @@ export const extraNameFr: Record<string, string> = {
   "gender-reveal": "Gender Reveal",
   "gold-text": "Texte doré",
   "gold-hearts": "Cœurs dorés",
+  // Règles de couleurs (10.12.2026) : couleurs au-delà des couleurs incluses.
+  ...Object.fromEntries(EXTRA_COLOUR_IDS.map((id) => [id, extraColoursName(extraColoursCount(id), "fr")])),
+  [DARK_COLOUR_EXTRA]: darkColourName("fr"),
 };

@@ -41,9 +41,11 @@ import { itemStockNeeds, orderStatus, type ProdOrder } from "../_shared/producti
 // (Emballé = « fait », Donné = retiré / livré). Déco porte le lien stock
 // ci-dessus (mode au cochage, returnUnits au décochage).
 // L'ancien appel { done } reste accepté (page pas encore rechargée) :
-// done=true coche Déco + Emballé, done=false décoche Emballé puis Déco.
+// done=true coche Monter + Emballé, done=false décoche Emballé puis Monter.
+// 03.12.2026 : étapes Monter et Froster avant Déco ; le lien stock est
+// désormais porté par Monter (plus par Déco).
 
-const STEPS = ["deco", "texte", "extra", "emballe", "donne"];
+const STEPS = ["monter", "froster", "deco", "texte", "extra", "emballe", "donne"];
 const json = (cors: Record<string, string>, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -179,7 +181,7 @@ serve(async (req) => {
 
     // Ancienne page ({ done }) une fois F42 installée : traduit en étapes.
     {
-      const order2 = done ? ["deco", "emballe"] : ["emballe", "deco"];
+      const order2 = done ? ["monter", "emballe"] : ["emballe", "monter"];
       let last: { productionStatus?: string; steps?: unknown } | null = null;
       let installed = true;
       for (const s of order2) {

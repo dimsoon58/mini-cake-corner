@@ -17,10 +17,12 @@ import { useAuth } from "@/context/AuthContext";
 import { isAdminEmail } from "@/lib/adminAccess";
 import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { customersApi, type CustomerDetail } from "@/lib/customers";
+import { CustomerPicker } from "@/components/admin/manual-order/CustomerPicker";
+import { prefillFromRecord, type PickedCustomer } from "@/lib/customerPicker";
 import { cn } from "@/lib/utils";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
-import { markPaidBody, markPaidErrorText, markPaidSuccess, type PaymentDraft, paymentProblems } from "@/lib/manualOrderPayment";
+import { confirmOfferedBody, confirmOfferedErrorText, confirmOfferedSuccess, isOfferedTotal, markPaidBody, markPaidErrorText, markPaidSuccess, type PaymentDraft, paymentProblems } from "@/lib/manualOrderPayment";
 import {
   ADJUSTMENT_REASONS,
   type AdjustmentMode,
@@ -39,6 +41,9 @@ import {
   labelBreakdownLine,
   FREE_ALL,
   freeKeyOf,
+  offeredReasonFromLabel,
+  offeredSeatsLabel,
+  offeredSeatsOf,
   MANUAL_STATUS_LABELS,
   LOCK_LABELS,
   PAYMENT_METHODS,
@@ -155,6 +160,9 @@ const AdminManualOrderEditor = () => {
   const [payNow, setPayNow] = useState(false);
   // F30 « Commande historique — sans email » : commande déjà réalisée avant le site.
   const [historical, setHistorical] = useState(false);
+  // Fiche client choisie (09.12.2026) : la commande y est rattachée, même sans e-mail.
+  const [customerRecord, setCustomerRecord] = useState<PickedCustomer | null>(null);
+  const [updateCustomerRecord, setUpdateCustomerRecord] = useState(false);
   const [pay, setPay] = useState<PaymentDraft>(() => ({ method: "twint", paidOn: zurichToday(), note: "", sendConfirmation: true }));
   const [pin, setPin, pinBySession] = useSessionPin();
 
@@ -184,11 +192,13 @@ const AdminManualOrderEditor = () => {
         try {
           const d = await customersApi<CustomerDetail>({ action: "get", customerId: prefillCustomerId });
           if (!cancelled && d?.customer) {
-            setCustomer((prev) => ({
-              ...prev,
-              first_name: d.customer.firstName ?? "", last_name: d.customer.lastName ?? "",
-              phone: d.customer.phone ?? "", email: d.customer.email ?? "", company: d.customer.company ?? "",
-            }));
+            const picked: PickedCustomer = {
+              id: d.customer.id, firstName: d.customer.firstName, lastName: d.customer.lastName, email: d.customer.email,
+              phone: d.customer.phone, company: d.customer.company, hasAccount: !!d.account,
+              ordersCount: d.stats?.orders_count, lastOrderAt: d.stats?.last_order_at ?? null,
+            };
+            setCustomerRecord(picked);
+            setCustomer((prev) => prefillFromRecord(prev, picked));
           }
         } catch (e) {
           console.error("customer prefill failed:", e);
@@ -213,6 +223,7 @@ const AdminManualOrderEditor = () => {
           email: o.customer.email ?? "", instagram: o.customer.instagram ?? "", company: o.customer.company ?? "", lang: o.customer.lang === "en" ? "en" : "fr",
           channel: o.customer.channel ?? "phone",
         });
+        setCustomerRecord(o.customerRecord ?? null);
         setInternalNotes(o.internal_notes ?? "");
         setOrderComment(o.order_comment ?? "");
         const loadedGroups: DateGroup[] = (o.fulfillments ?? []).map((f: { fulfillmentId?: string | null; date: string; deliveryMethod: "pickup" | "delivery"; deliveryPlaceId: string | null; deliveryAddressLabel: string | null; slot: string | null }) => ({
@@ -221,12 +232,13 @@ const AdminManualOrderEditor = () => {
         const groupOfItem = new Map<number, string>();
         (o.fulfillments ?? []).forEach((f: { itemIndexes: number[] }, gi: number) => f.itemIndexes.forEach((ii) => groupOfItem.set(ii, loadedGroups[gi].key)));
         setGroups(loadedGroups.length > 0 ? loadedGroups : [emptyGroup()]);
-        setItems((o.items ?? []).map((it: Omit<Partial<EditorItem>, "fruit_supplement" | "custom_extras"> & { product: EditorItem["product"]; extra?: string | null; fruit_supplement?: number | null; custom_extras?: { label?: string; amount?: number | string }[] | null }, ii: number) => ({
+        setItems((o.items ?? []).map((it: Omit<Partial<EditorItem>, "fruit_supplement" | "custom_extras"> & { product: EditorItem["product"]; extra?: string | null; fruit_supplement?: number | null; custom_extras?: { label?: string; amount?: number | string }[] | null; free_label?: string | null }, ii: number) => ({
           ...emptyItem(it.product),
           ...coloursFromExtra(it.extra),
           ...Object.fromEntries(Object.entries(it).filter(([k, v]) => v !== null && v !== undefined && k !== "extra" && k !== "fruit_supplement" && k !== "custom_extras")),
           fruit_supplement: it.fruit_supplement != null && Number(it.fruit_supplement) > 0 ? String(it.fruit_supplement) : null,
           free_options: Array.isArray(it.free_options) ? it.free_options : [],
+          offered_reason: it.product === "workshop" ? offeredReasonFromLabel(it.free_label) : null,
           custom_extras: Array.isArray(it.custom_extras)
             ? it.custom_extras.map((e) => ({ label: String(e?.label ?? ""), amount: e?.amount != null ? String(e.amount) : "" }))
             : [],
@@ -346,6 +358,12 @@ const AdminManualOrderEditor = () => {
     if (physical && groups.some((g) => !g.date)) out.push(t("The date (section 3)", "La date (section 3)"));
     quote?.items.forEach((r, i) => { if (r.error) out.push(`${t("Product", "Produit")} ${i + 1} : ${friendlyMessage(r.error, l)}`); });
     items.forEach((it, i) => missingColours(it, l).forEach((c) => out.push(`${t("Product", "Produit")} ${i + 1} : ${c}`)));
+    // 15.12.2026 : places de workshop offertes → raison obligatoire.
+    items.forEach((it, i) => {
+      if (it.product === "workshop" && offeredSeatsOf(it.free_options, it.workshop_participants) > 0 && !it.offered_reason) {
+        out.push(`${t("Product", "Produit")} ${i + 1} : ${t("reason for the offered seats", "raison des places offertes")}`);
+      }
+    });
     quote?.errors.forEach((e) => out.push(friendlyMessage(e, l)));
     return Array.from(new Set(out));
   }, [customer, items, groups, quote, lang, t]);
@@ -373,6 +391,9 @@ const AdminManualOrderEditor = () => {
   const freeLabelOf = (index: number): string | null => {
     const keys = items[index]?.free_options ?? [];
     if (keys.length === 0 || keys.includes(FREE_ALL)) return null;
+    // 15.12.2026 : places de workshop offertes, avec leur raison.
+    const seats = offeredSeatsOf(keys, items[index].workshop_participants);
+    if (seats > 0) return offeredSeatsLabel(seats, items[index].offered_reason, customer.lang === "en" ? "en" : "fr");
     const lines = quote?.items[index]?.breakdown ?? [];
     const names = keys.map((k) => {
       const line = lines.find((l) => freeKeyOf(l) === k);
@@ -384,7 +405,11 @@ const AdminManualOrderEditor = () => {
   // ── Save ──────────────────────────────────────────────────────────────
   const save = async (mode: "draft" | "confirm") => {
     const withPayment = mode === "confirm" && payNow;
-    const payMissing = withPayment ? paymentProblems(pay, pin, pinBySession, zurichToday(), t) : [];
+    // Commande offerte (total CHF 0) : ni moyen ni date de paiement, seulement le PIN.
+    const offeredNow = isOfferedTotal(quote?.final);
+    const payMissing = !withPayment ? []
+      : offeredNow ? (!pinBySession && !pin.trim() ? [t("Admin PIN", "Code PIN administrateur")] : [])
+      : paymentProblems(pay, pin, pinBySession, zurichToday(), t);
     if (mode === "confirm" && (missing.length > 0 || payMissing.length > 0)) {
       setProblems([...missing, ...payMissing]);
       toast.error(t("Some information is missing", "Des informations manquent"));
@@ -397,6 +422,8 @@ const AdminManualOrderEditor = () => {
       orderId,
       mode,
       customer,
+      customerRefId: customerRecord?.id ?? null,
+      updateCustomerRecord: !!customerRecord && updateCustomerRecord,
       internal_notes: internalNotes,
       order_comment: orderComment,
       historical,
@@ -440,6 +467,17 @@ const AdminManualOrderEditor = () => {
     setOrderId(data.orderId);
     setOrderNumber(data.orderNumber);
     setIsDraft(data.isDraft);
+    const link = data.customerLink as { updated?: string[]; skipped?: { field: string }[]; error?: string } | undefined;
+    if (link?.error) toast.warning(t("Order saved, but the customer record could not be updated: check it in Customers.", "Commande enregistrée, mais la fiche client n'a pas pu être mise à jour : vérifiez-la dans Clients."));
+    else if (link?.skipped?.length) toast.warning(t("Order saved. The email or phone already belongs to another record: not copied to this one (merge them in Customers).", "Commande enregistrée. L'e-mail ou le téléphone appartient déjà à une autre fiche : pas copié sur celle-ci (fusionnez-les dans Clients)."));
+    else if (link?.updated?.length) toast.success(t("Customer record updated", "Fiche client mise à jour"));
+    if (link?.updated?.length) setCustomerRecord((r) => r && {
+      ...r,
+      firstName: link.updated?.includes("first_name") ? customer.first_name.trim() : r.firstName,
+      lastName: link.updated?.includes("last_name") ? customer.last_name.trim() : r.lastName,
+      phone: link.updated?.includes("phone") ? customer.phone.trim() : r.phone,
+    });
+    setUpdateCustomerRecord(false);
     if (!withPayment) toast.success(mode === "draft"
       ? t(`Draft ${data.orderNumber ?? ""} saved`, `Brouillon ${data.orderNumber ?? ""} enregistré`)
       : t(`${data.orderNumber ?? "Order"} confirmed — awaiting payment`, `${data.orderNumber ?? "Commande"} confirmée — en attente de paiement`));
@@ -448,7 +486,10 @@ const AdminManualOrderEditor = () => {
       setSaving("confirm");
       let paid: { data: { error?: string; reason?: string; email?: { requested?: boolean; sent?: boolean; error?: string | null } } | null; error: unknown } | null = null;
       try {
-        paid = await supabase.functions.invoke("manage-manual-order", { body: markPaidBody(data.orderId, historical || !customer.email.trim() ? { ...pay, sendConfirmation: false } : pay, pin) });
+        const noMail = historical || !customer.email.trim();
+        paid = await supabase.functions.invoke("manage-manual-order", { body: offeredNow
+          ? confirmOfferedBody(data.orderId, noMail ? false : pay.sendConfirmation, pin)
+          : markPaidBody(data.orderId, noMail ? { ...pay, sendConfirmation: false } : pay, pin) });
       } catch (e) {
         console.error("mark_paid after confirm failed:", e);
       }
@@ -456,10 +497,12 @@ const AdminManualOrderEditor = () => {
       if (!paid || paid.error || paid.data?.error) {
         let detail = paid?.data ?? null;
         if (paid?.error) { try { detail = await (paid.error as { context?: Response }).context?.json(); } catch { /* ignore */ } }
-        toast.error(`${t(`${data.orderNumber ?? "The order"} is confirmed but NOT marked as paid.`, `${data.orderNumber ?? "La commande"} est confirmée mais PAS marquée comme payée.`)} ${markPaidErrorText(detail, t)} ${t("Record the payment from the order page.", "Enregistrez le paiement depuis la fiche de la commande.")}`, { duration: 15000 });
+        toast.error(offeredNow
+          ? `${t(`${data.orderNumber ?? "The order"} is saved but NOT confirmed as offered.`, `${data.orderNumber ?? "La commande"} est enregistrée mais PAS confirmée comme offerte.`)} ${confirmOfferedErrorText(detail, t)} ${t("Confirm it from the order page.", "Confirmez-la depuis la fiche de la commande.")}`
+          : `${t(`${data.orderNumber ?? "The order"} is confirmed but NOT marked as paid.`, `${data.orderNumber ?? "La commande"} est confirmée mais PAS marquée comme payée.`)} ${markPaidErrorText(detail, t)} ${t("Record the payment from the order page.", "Enregistrez le paiement depuis la fiche de la commande.")}`, { duration: 15000 });
       } else {
         setPin("");
-        const r = markPaidSuccess(paid.data, t);
+        const r = offeredNow ? confirmOfferedSuccess(paid.data, t) : markPaidSuccess(paid.data, t);
         if (r.type === "warning") toast.warning(`${data.orderNumber ?? ""} — ${r.text}`, { duration: 15000 });
         else toast.success(`${data.orderNumber ?? ""} — ${r.text}`);
       }
@@ -503,6 +546,8 @@ const AdminManualOrderEditor = () => {
   const status = !orderId ? null : isDraft ? "draft" : "awaiting_payment";
   const readOnly = !!notEditable;
   const q = quote;
+  // Commande offerte (09.12.2026) : total final CHF 0.
+  const offeredTotal = isOfferedTotal(q?.final);
   const adjAmount = q?.adjustment.amount ?? 0;
 
   return (
@@ -550,6 +595,17 @@ const AdminManualOrderEditor = () => {
                   {t("Contact details don't change here. To correct the email of this order: « Confirmation » block on the order page.",
                     "Les coordonnées ne changent pas ici. Pour corriger l'e-mail de cette commande : bloc « Confirmation » de la fiche.")}
                 </p>
+              )}
+              {!placed && !readOnly && (
+                <CustomerPicker
+                  record={customerRecord}
+                  form={customer}
+                  updateRecord={updateCustomerRecord}
+                  onSelect={(c) => { setCustomerRecord(c); setUpdateCustomerRecord(false); setCustomer((prev) => prefillFromRecord(prev, c)); }}
+                  onDetach={() => { setCustomerRecord(null); setUpdateCustomerRecord(false); }}
+                  onUpdateRecord={setUpdateCustomerRecord}
+                  savedOrder={!!orderId}
+                />
               )}
               {!placed && <label className={cn("mx-4 mt-4 flex items-start gap-2 border p-3 text-sm", historical ? "border-amber-400 bg-amber-50" : "border-border")} data-testid="historical-toggle">
                 <input type="checkbox" className="mt-0.5" checked={historical} onChange={(e) => { setHistorical(e.target.checked); if (e.target.checked) setPay((p) => ({ ...p, sendConfirmation: false })); }} />
@@ -969,16 +1025,37 @@ const AdminManualOrderEditor = () => {
 
               {!readOnly && (
                 <fieldset className="border border-border p-3 space-y-2" data-testid="pay-now">
-                  <legend className="px-1 text-xs font-bold uppercase tracking-[0.08em]">{t("Payment", "Paiement")}</legend>
+                  <legend className="px-1 text-xs font-bold uppercase tracking-[0.08em]">{offeredTotal ? t("Offered order", "Commande offerte") : t("Payment", "Paiement")}</legend>
                   <label className="flex items-center gap-2 text-sm">
                     <input type="radio" name="pay-now" checked={!payNow} onChange={() => setPayNow(false)} />
-                    {t("Not paid yet", "Pas encore payée")}
+                    {offeredTotal ? t("Confirm later", "Confirmer plus tard") : t("Not paid yet", "Pas encore payée")}
                   </label>
                   <label className="flex items-center gap-2 text-sm">
-                    <input type="radio" name="pay-now" checked={payNow} onChange={() => setPayNow(true)} />
-                    {t("Already paid", "Déjà payée")}
+                    <input type="radio" name="pay-now" checked={payNow} onChange={() => setPayNow(true)} data-testid="offered-now" />
+                    {offeredTotal ? t("Offered — confirm now, no payment", "Offerte — confirmer maintenant, sans paiement") : t("Already paid", "Déjà payée")}
                   </label>
-                  {payNow && (
+                  {payNow && offeredTotal && (
+                    <div className="space-y-2 pt-1">
+                      <p className="text-xs text-muted-foreground">{t("Total CHF 0: no payment is recorded.", "Total CHF 0 : aucun paiement n'est enregistré.")}</p>
+                      {!pinBySession && (
+                        <div>
+                          <label className="block text-xs mb-1" htmlFor="offer-pin">{t("Admin PIN", "Code PIN administrateur")}</label>
+                          <PasswordInput id="offer-pin" value={pin} onChange={(e) => setPin(e.target.value)} className={field} autoComplete="off" />
+                        </div>
+                      )}
+                      {historical || !customer.email.trim() ? (
+                        <p className="text-xs text-amber-900">{historical
+                          ? t("Historical order: no email is sent.", "Commande historique : aucun e-mail n'est envoyé.")
+                          : t("No email address: no email is sent.", "Pas d'adresse e-mail : aucun e-mail n'est envoyé.")}</p>
+                      ) : (
+                        <label className="flex items-start gap-2 text-sm">
+                          <input type="checkbox" className="mt-0.5" checked={pay.sendConfirmation} onChange={(e) => setPay({ ...pay, sendConfirmation: e.target.checked })} />
+                          {t("Send the confirmation to the customer (no price, no invoice)", "Envoyer la confirmation au client (sans prix, sans facture)")}
+                        </label>
+                      )}
+                    </div>
+                  )}
+                  {payNow && !offeredTotal && (
                     <div className="space-y-2 pt-1">
                       <div className="grid grid-cols-2 gap-2">
                         <div>
@@ -1025,7 +1102,10 @@ const AdminManualOrderEditor = () => {
                   </Button>
                   <Button onClick={() => save("confirm")} disabled={!!saving} className="w-full rounded-none bg-primary hover:bg-primary/90 text-primary-foreground">
                     {saving === "confirm" && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                    {payNow ? t("Confirm and record the payment", "Confirmer et enregistrer le paiement") : t("Confirm — awaiting payment", "Confirmer — en attente de paiement")}
+                    {payNow && offeredTotal ? t("Confirm the offered order", "Confirmer la commande offerte")
+                      : payNow ? t("Confirm and record the payment", "Confirmer et enregistrer le paiement")
+                      : offeredTotal ? t("Confirm — offered, to confirm later", "Confirmer — offerte, à confirmer plus tard")
+                      : t("Confirm — awaiting payment", "Confirmer — en attente de paiement")}
                   </Button>
                   <p className="text-[11px] text-muted-foreground">
                     {historical

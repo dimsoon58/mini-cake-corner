@@ -1,3 +1,5 @@
+import { digitOptionLabel, digitSoldOut, soldOutDigitsNotice } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import CustomRequestForm from "@/components/CustomRequestForm";
@@ -24,7 +26,7 @@ import ExtraImageLightbox from "@/components/ExtraImageLightbox";
 import { GlutenFreeToggle } from "@/components/GlutenFreeToggle";
 import { PriceSummaryBar, PriceSummaryPanel, type PriceLine } from "@/components/PriceSummary";
 import { allergenMap, AllergenNotice } from "@/data/allergens";
-import { getExcludedExtras, designAllowedExtras, extraGroups, extraDescriptions } from "@/data/customization";
+import { getExcludedExtras, designAllowedExtras, extraGroups, extraDescriptions, styleNamesFr } from "@/data/customization";
 import { RibbonStainNotice } from "@/components/RibbonStainNotice";
 import { useCart } from "@/context/CartContext";
 import type { CandleSelection } from "@/context/CartContext";
@@ -115,6 +117,8 @@ import designDrawing from "@/assets/design-drawing-new.jpg";
 import drawing1 from "@/assets/drawing-1.jpg";
 import designRosesPlease from "@/assets/design-roses-please-new.jpg";
 import rectangleCake from "@/assets/home-cat-rectangle.jpg";
+// Vignette de taille Rectangle M (09.12.2026) : boîte transparente au ruban rouge.
+import boxRectangleM from "@/assets/box-rectangle-m.webp";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
 import rectangleRaspberries2 from "@/assets/rectangle-raspberries-2.png";
@@ -179,10 +183,12 @@ import bentoGallery16 from "@/assets/bento-gallery-16.jpg";
 import bentoGallery17 from "@/assets/bento-gallery-17.jpg";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { GOLD_COLOUR, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel } from "@/lib/goldOptions";
+import { darkColourExtrasFor, darkColourName, darkColourPrice, colourExtrasFor, colourRuleFor, colourUsage, extraColoursCount, extraColoursName, textColourAllowed, textColourIsNew, type ColourContext } from "@/lib/colourRules";
+import { isRetiredColour } from "@/lib/retiredColours";
 import { RECTANGLE_M_BASE_PRICE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { useSeo } from "@/hooks/useSeo";
 
-const baseColors = [
+const allBaseColorsList = [
   { id: "white", name: "White", color: "#FFFFFF" },
   { id: "cream", name: "Cream", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", color: "#FFE4EC" },
@@ -207,6 +213,8 @@ const baseColors = [
   { id: "dark-brown", name: "Dark Brown", color: "#654321" },
   { id: "black", name: "Black", color: "#000000" },
 ];
+// Couleurs retirées (10.12.2026) : plus proposées.
+const baseColors = allBaseColorsList.filter((c) => !isRetiredColour(c.id));
 
 // Colour IDs considered "dark" — triggers the lip-stain contextual notice
 const DARK_COLOR_IDS = new Set([
@@ -221,7 +229,7 @@ const sizes = [
   { id: "medium", name: "Medium", price: 85, image: boxMedium },
   { id: "large", name: "Large", price: 165, image: boxLarge },
   // The Rectangle Cake : M (02.12.2026) et L (le grand rectangle, id "rectangle" inchangé).
-  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", price: RECTANGLE_M_BASE_PRICE, image: rectangleCake },
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangleM },
   { id: "rectangle", name: "Rectangle L · 60 servings", price: 450, image: rectangleCake },
 ];
 
@@ -351,6 +359,14 @@ const ribbonColorGroups = [
   { key: "satin", label: "Satin", labelFr: "Satin", colors: ribbonColors.filter(c => c.material === "satin") },
   { key: "velours", label: "Velours", labelFr: "Velours", colors: ribbonColors.filter(c => c.material === "velours") },
 ];
+
+// Gender Reveal avec un style de déco (10.12.2026, Mel) : dans la fiche
+// Gender Reveal, la cliente choisit le style ; la fiche passe alors aux options
+// de ce design, et l'intérieur Gender Reveal s'ajoute en supplément
+// (extra « gender-reveal », même prix que le design Gender Reveal).
+const GENDER_REVEAL_STYLE_IDS = ["gender-reveal", "retro-vintage", "heart-bomb", "shag-cake", "normal-with-border", "butterfly-garden"] as const;
+const GENDER_REVEAL_EXTRA = "gender-reveal";
+const GENDER_REVEAL_EXTRA_PRICE: Record<string, number> = { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 };
 
 const genderColors = [
   { id: "pink", name: "Pink", color: "#F9A8D4" },
@@ -649,6 +665,30 @@ const catalog = [
     stylePrice: { retro: 21, medium: 33, large: 45, [RECTANGLE_M_SIZE]: 55 },
     disableText: true,
   },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris dans le
+  // supplément. PHOTO PROVISOIRE (framboises du Rectangle) en attendant les vraies.
+  {
+    id: "raspberry-cloud",
+    name: "Raspberry Cloud",
+    description: "A white cake decorated with raspberries",
+    priceRange: "CHF 46 – 180",
+    image: rectangleRaspberries,
+    styleId: "raspberry-cloud",
+    styleName: "Raspberry Cloud",
+    stylePrice: { retro: 6, medium: 8, large: 15, [RECTANGLE_M_SIZE]: 20 },
+    disableText: false,
+  },
+  {
+    id: "ruby-sparkle",
+    name: "Ruby Sparkle",
+    description: "A cake decorated with pomegranate and red grapes",
+    priceRange: "CHF 48 – 182",
+    image: rectangleRaspberries,
+    styleId: "ruby-sparkle",
+    styleName: "Ruby Sparkle",
+    stylePrice: { retro: 8, medium: 10, large: 17, [RECTANGLE_M_SIZE]: 23 },
+    disableText: false,
+  },
   {
     id: "rectangle-signature",
     name: "Signature Rectangle Cake",
@@ -746,21 +786,25 @@ const colorSectionOverrides: Record<string, Partial<ColorSectionConfig>> = {
   "normal-with-border": { secondaryLabel: "Border colour", secondaryMax: 1 },
   "normal-without-border": { secondaryLabel: null },
   "golden-cake": { showBase: false, secondaryLabel: null },
+  // Gâteau blanc : ni couleur de base ni couleur de décor (les fruits font le décor).
+  "raspberry-cloud": { showBase: false, secondaryLabel: null },
+  // Couleur de base au choix ; le décor (grenade, raisins) n'a pas de couleur à choisir.
+  "ruby-sparkle": { secondaryLabel: null },
   "roses-please": { secondaryLabel: "Border colour", secondaryMax: 1, roseColor: true }, // rose section labelled "Roses Colour"
   "butterfly-garden": {
     secondaryLabel: "Second colour (optional)",
     secondaryMax: 1,
     secondaryOptional: true,
   },
-  "custom-drawing": {
-    secondaryLabel: "Second colour (optional)",
-    secondaryMax: 1,
-    secondaryOptional: true,
-  },
+  // Drawing (10.12.2026) : même règle que les Retro (couleurs du dessin
+  // incluses selon la taille, puis payantes).
+  "custom-drawing": { secondaryLabel: "Drawing colours", secondaryMax: 4 },
   "gender-reveal": { showBase: false, secondaryLabel: null, hideExtras: true },
   "heart-bomb": { secondaryLabel: "Heart colour", secondaryMax: 1 },
   "gems": { secondaryLabel: null },
 
+  // Couleurs incluses selon la taille, puis payantes ; le maximum dépend de la
+  // taille (src/lib/colourRules.ts), secondaryMax n'est que le plafond général.
   "shag-cake": { showBase: false, secondaryLabel: "Choose your colours", secondaryMax: 6 },
   "rainbow-cake": { secondaryLabel: null },
   "printed-picture": { secondaryLabel: "Border colour", secondaryMax: 1 },
@@ -784,7 +828,7 @@ const collections = [
   { title: "The Best Sellers Collection", anchor: "best-sellers", ids: ["retro-cake", "roses-please", "pearl-border-retro"] },
   { title: "The Iconic Collection", anchor: "iconic", ids: ["shag-cake", "gems", "butterfly-garden", "heart-bomb"] },
   { title: "The Minimal Collection", anchor: "minimal", ids: ["normal-with-border", "normal-without-border"] },
-  { title: "The Original Collection", anchor: "original", ids: ["golden-cake", "rainbow-cake", "retro-ribbons-glitter"] },
+  { title: "The Original Collection", anchor: "original", ids: ["golden-cake", "rainbow-cake", "retro-ribbons-glitter", "raspberry-cloud", "ruby-sparkle"] },
   { title: "The Personalised Collection", anchor: "personalised", ids: ["printed-picture", "gender-reveal", "drawing"] },
   { title: "The Rectangle Cakes", anchor: "rectangle-cakes", ids: ["rectangle-signature", "rectangle-raspberries", "rectangle-flowers"] },
 ];
@@ -906,6 +950,8 @@ const cakeNameFr: Record<string, string> = {
   "rectangle-flowers": "Flowers Rectangle Cake",
   "normal-without-border": "Normal without Border",
   "normal-with-border": "Normal with Border",
+  "raspberry-cloud": styleNamesFr["raspberry-cloud"],
+  "ruby-sparkle": styleNamesFr["ruby-sparkle"],
 };
 const cakeDescFr: Record<string, string> = {
   "rectangle-signature": "Notre gâteau rectangle signature, poché à la main.",
@@ -931,6 +977,8 @@ const cakeDescFr: Record<string, string> = {
   "golden-cake": "Un gâteau entièrement doré et luxueux",
   "pearl-number": "Personnalisez avec un chiffre en perles",
   "retro-ribbons-glitter": "Un gâteau rétro sublimé de paillettes à souffler pour une finition spectaculaire.",
+  "raspberry-cloud": "Un gâteau blanc décoré de framboises",
+  "ruby-sparkle": "Un gâteau décoré de grenade et de raisins rouges",
   "butterfly-garden": "Un gâteau dégradé, orné de perles et de papillons comestibles.",
   "glitter-base": "Une base pailletée et scintillante entourée de feuilles d'or",
   "gender-reveal": "Choisissez la couleur intérieure. Parfait pour votre annonce si spéciale",
@@ -961,6 +1009,7 @@ const styleNameFr: Record<string, string> = {
   "glitter-base": "Glitter Base",
   "gender-reveal": "Gender Reveal",
   "sprinkles-with-border": "Sprinkles with Border",
+  ...styleNamesFr,
 };
 // The two presentations of the Small size — see the size menu in the sheet.
 const SMALL_BOX_IDS = ["bento", "retro"];
@@ -1022,6 +1071,7 @@ const secondaryLabelFr: Record<string, string> = {
   "Second colour (optional)": "Deuxième couleur (optionnel)",
   "Choose your colours": "Choisissez vos couleurs",
   "Heart colour": "Couleur du cœur",
+  "Drawing colours": "Couleurs du dessin",
 };
 const candleNameFr: Record<string, string> = {
   "blue-ombre": "Dégradé bleu",
@@ -1172,6 +1222,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
   const { toast } = useToast();
   const { t, lang } = useLang();
   const [selectedCake, setSelectedCake] = useState<typeof catalog[0] | null>(null);
+  // Gender Reveal avec un style de déco : le design choisi + l'intérieur Gender Reveal.
+  const [grAddon, setGrAddon] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [calOpen, setCalOpen] = useState(false);
   const [showRequestForm, setShowRequestForm] = useState(false);
@@ -1254,6 +1306,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
 
   const handleSelectCake = (cake: typeof catalog[0], imageIndex = 0) => {
     setSelectedCake(cake);
+    setGrAddon(false);
     // Pick the first available size for this design
     const availableSizeIds = Object.keys(cake.stylePrice);
     const defaultSize = availableSizeIds.includes("bento") ? "bento" : availableSizeIds[0] || "bento";
@@ -1292,10 +1345,40 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     setSheetOpen(true);
   };
 
+  // Gender Reveal : changement de style de déco. Le design change (ses options
+  // s'affichent), ce qui est commun est gardé : date, heure, taille si elle
+  // existe, parfum, couleur intérieure, texte, bougies, commentaire.
+  const switchGenderRevealStyle = (styleId: string) => {
+    const cake = catalog.find((c) => c.styleId === styleId);
+    if (!cake || !selectedCake || cake.styleId === selectedCake.styleId) return;
+    const prev = selections;
+    handleSelectCake(cake, 0);
+    setGrAddon(styleId !== "gender-reveal");
+    setSelections((s) => ({
+      ...s,
+      orderDate: prev.orderDate, orderTime: prev.orderTime,
+      size: prev.size in cake.stylePrice ? prev.size : s.size,
+      flavor: prev.flavor, genderColor: prev.genderColor,
+      wantsText: prev.wantsText, cakeText: prev.cakeText, textColor: prev.textColor, textStyle: prev.textStyle,
+      candles: prev.candles, comment: prev.comment, commentImages: prev.commentImages,
+    }));
+  };
+  const isGenderReveal = selectedCake?.styleId === "gender-reveal" || grAddon;
+  const grExtras = grAddon ? [GENDER_REVEAL_EXTRA] : [];
+
   // Changement de taille : retire tout ce qui n'existe pas dans la nouvelle
   // taille — forme (et son supplément), extras, doré — pour que le total
   // affiché soit celui que le serveur recalcule. Un parfum indisponible
   // (ex. sans gluten en Rectangle M) est vidé : la cliente en choisit un autre.
+  // Gender Reveal (09.12.2026) : Vanille ou Chocolat seulement. Un autre
+  // parfum déjà choisi est effacé : la cliente doit choisir Vanille ou Chocolat.
+  useEffect(() => {
+    if (!isGenderReveal || !selections.flavor) return;
+    if (!flavourAllowedForDesign(selections.flavor, "gender-reveal")) {
+      setSelections((prev) => ({ ...prev, flavor: "" }));
+    }
+  }, [isGenderReveal, selections.flavor]);
+
   const changeSize = (size: string) => {
     setSelections((prev) => {
       const shapeOk = shapes.some((sh) => sh.id === prev.shape && size in sh.extraPrice) && !isRectangleSize(size);
@@ -1306,14 +1389,20 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       });
       const dropGoldText = prev.textColor === GOLD_COLOUR.id && !goldAvailableFor(GOLD_TEXT_EXTRA, size);
       const dropGoldHearts = selectedCake?.styleId === HEART_BOMB_STYLE && !goldAvailableFor(GOLD_HEARTS_EXTRA, size);
+      // Règles de couleurs : au-delà du maximum de la nouvelle taille, les
+      // dernières couleurs choisies sont retirées (puis l'écriture, si nouvelle).
+      const rule = colourRuleFor(selectedCake?.styleId, size);
+      const decoKept = (dropGoldHearts ? prev.decorationColors.filter((c) => c !== GOLD_COLOUR.id) : prev.decorationColors).slice(0, rule ? rule.max : undefined);
+      const textCtx = { style: selectedCake?.styleId, size, baseColor: prev.baseColor, decorationColor: decoKept, cakeText: prev.cakeText || "x" };
+      const dropNewText = !!rule && !!prev.textColor && !textColourAllowed(textCtx, prev.textColor);
       return {
         ...prev,
         size,
         shape: shapeOk ? prev.shape : "round",
         flavor: flavourOk ? prev.flavor : "",
         extras,
-        textColor: dropGoldText ? "" : prev.textColor,
-        decorationColors: dropGoldHearts ? prev.decorationColors.filter((c) => c !== GOLD_COLOUR.id) : prev.decorationColors,
+        textColor: dropGoldText || dropNewText ? "" : prev.textColor,
+        decorationColors: decoKept,
       };
     });
   };
@@ -1477,7 +1566,10 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return acc + (extra?.price[sizeId as keyof typeof extra.price] || 0);
     }, 0);
     // Option Gold : texte doré / cœurs dorés, selon la taille.
-    const goldTotal = getGoldExtras().reduce((acc, id) => acc + goldExtraPrice(id, sizeId), 0);
+    const goldTotal = getGoldExtras().reduce((acc, id) => acc + goldExtraPrice(id, sizeId), 0)
+      + (colourUsage(colourCtx(sizeId))?.extra ?? 0) * (colourRuleFor(selectedCake.styleId, sizeId)?.price ?? 0)
+      + (darkColourExtrasFor(darkCtx(sizeId)).length ? darkColourPrice(sizeId) : 0)
+      + (grAddon ? GENDER_REVEAL_EXTRA_PRICE[sizeId] ?? 0 : 0);
 
     return basePrice + shapeExtra + flavorExtra + styleExtra + candlesTotal + extrasTotal + goldTotal;
   };
@@ -1493,6 +1585,36 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       decorationColor: selections.decorationColors,
     });
   }
+  // Règles de couleurs (10.12.2026) : couleurs incluses selon la taille, puis
+  // payantes (écriture comprise si elle n'est pas une couleur du gâteau).
+  function colourCtx(size: string = selections.size): ColourContext {
+    return {
+      style: selectedCake?.styleId, size,
+      baseColor: getColorConfig(selectedCake?.styleId).showBase ? selections.baseColor : "",
+      decorationColor: selections.decorationColors,
+      textColor: selections.wantsText ? selections.textColor : "",
+      cakeText: selections.wantsText ? selections.cakeText : "",
+    };
+  }
+  function getShagExtras(): string[] {
+    return colourExtrasFor(colourCtx());
+  }
+  // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en
+  // décor (roses, bordure du Heart Bomb comprises), mêmes valeurs que celles
+  // envoyées au serveur à l'ajout au panier.
+  function darkCtx(size: string = selections.size) {
+    const genderWhite = selectedCake?.styleId === "gender-reveal" || selectedCake?.styleId === "raspberry-cloud";
+    const border = selectedCake?.styleId === "heart-bomb" && selections.shagDesignPreference === 1 ? selections.borderColor : "";
+    return {
+      size,
+      baseColor: genderWhite ? "white" : selections.baseColor,
+      decorationColor: [...selections.decorationColors, selections.roseColor, border].filter(Boolean),
+    };
+  }
+  function getDarkExtras(): string[] {
+    return darkColourExtrasFor(darkCtx());
+  }
+  const chf = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
   const goldLabel = (id: string) => (id === GOLD_TEXT_EXTRA ? t("Gold text", "Texte doré") : t("Gold hearts", "Cœurs dorés"));
   const goldPriceTag = (id: string) => {
     const p = goldExtraPrice(id, selections.size);
@@ -1544,6 +1666,16 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       const price = goldExtraPrice(id, selections.size);
       if (price > 0) lines.push({ key: `extra-${id}`, label: goldLabel(id), price });
     });
+    if (grAddon && (GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0) > 0) {
+      lines.push({ key: "extra-gender-reveal", label: t("Gender Reveal inside", "Intérieur Gender Reveal"), price: GENDER_REVEAL_EXTRA_PRICE[selections.size] });
+    }
+    getDarkExtras().forEach((id) => {
+      lines.push({ key: `extra-${id}`, label: darkColourName(lang === "fr" ? "fr" : "en"), price: darkColourPrice(selections.size) });
+    });
+    getShagExtras().forEach((id) => {
+      const n = extraColoursCount(id);
+      lines.push({ key: `extra-${id}`, label: extraColoursName(n, lang === "fr" ? "fr" : "en"), price: n * (colourRuleFor(selectedCake.styleId, selections.size)?.price ?? 0) });
+    });
     selections.candles.forEach((entry) => {
       const price = getCandleTotalPrice(entry.id);
       if (price <= 0) return;
@@ -1586,9 +1718,22 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return;
     }
 
+    // Bougies chiffres épuisées (03.12.2026) pour une commande de ce mois-ci.
+    if (numberCandleDigits.some((d) => digitSoldOut(d, selections.orderDate))) {
+      toast({ title: t("Number candle sold out", "Bougie chiffre épuisée"), description: t("Number candle sold out for this date: choose another digit or a later date.", "Bougie chiffre épuisée pour cette date : choisissez un autre chiffre ou une date plus tardive."), variant: "destructive" });
+      return;
+    }
+
     // Parfum indisponible dans la taille choisie (ex. passage au Rectangle M) : nouvelle sélection demandée.
-    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice)) {
-      toast({ title: t("Flavour required", "Parfum requis"), description: t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."), variant: "destructive" });
+    // Gender Reveal : Vanille ou Chocolat (normal ou sans gluten) seulement.
+    if (!flavors.some((f) => f.id === selections.flavor && selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake.styleId, grExtras))) {
+      toast({
+        title: t("Flavour required", "Parfum requis"),
+        description: isGenderReveal
+          ? t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")
+          : t("Please choose a flavour available for this size.", "Veuillez choisir un parfum disponible pour cette taille."),
+        variant: "destructive",
+      });
       return;
     }
 
@@ -1621,6 +1766,17 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       toast({ title: t("Text Colour required", "Couleur du texte requise"), description: t("Please select a colour for your text.", "Veuillez sélectionner une couleur pour votre texte."), variant: "destructive" });
       return;
     }
+    // Règles de couleurs (10.12.2026) : jamais plus que le maximum de la taille.
+    const colourCheck = colourUsage(colourCtx());
+    if (colourCheck?.over) {
+      toast({
+        title: t("Too many colours", "Trop de couleurs"),
+        description: t(`At most ${colourCheck.rule.max} colours for this design in this size (text colour included if it isn't on the cake).`,
+          `${colourCheck.rule.max} couleurs au maximum pour ce design dans cette taille (écriture comprise si elle n'est pas une couleur du gâteau).`),
+        variant: "destructive",
+      });
+      return;
+    }
 
     if (selections.wantsText && !selections.cakeText.trim()) {
       toast({ title: t("Text message required", "Message requis"), description: t("Please enter your message.", "Veuillez saisir votre message."), variant: "destructive" });
@@ -1650,7 +1806,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       return;
     }
 
-    if (selectedCake?.styleId === "gender-reveal" && !selections.genderColor) {
+    if (isGenderReveal && !selections.genderColor) {
       toast({ title: t("Inside colour required", "Couleur intérieure requise"), description: t("Please choose blue or pink for the inside of your cake.", "Veuillez choisir bleu ou rose pour l'intérieur de votre gâteau."), variant: "destructive" });
       return;
     }
@@ -1671,7 +1827,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     const sizeObj = sizes.find(s => s.id === selections.size);
     const shapeObj = shapes.find(s => s.id === selections.shape);
     const flavorObj = flavors.find(f => f.id === selections.flavor);
-    const genderWhite = selectedCake.styleId === "gender-reveal";
+    // Base blanche imposée : Gender Reveal, Nuage de Framboises (gâteau blanc).
+    const genderWhite = selectedCake.styleId === "gender-reveal" || selectedCake.styleId === "raspberry-cloud";
     const baseColorObj = baseColors.find(c => c.id === (genderWhite ? "white" : selections.baseColor));
     const decoColorNames = selections.decorationColors.map(id => [...baseColors, GOLD_COLOUR].find(c => c.id === id)?.name || "").filter(Boolean);
     if (selectedCake.styleId === "rainbow-cake") {
@@ -1694,13 +1851,15 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     // this reaches Notion's production agenda, an internal FR-speaking
     // surface, not the customer-facing language. "" (-> null) for every
     // design other than Gender Reveal.
-    const insideColorFr = selectedCake.styleId === "gender-reveal"
+    const insideColorFr = isGenderReveal
       ? (selections.genderColor === "pink" ? "Rose" : selections.genderColor === "blue" ? "Bleu" : "")
       : "";
     const roseColorName = selections.roseColor ? baseColors.find(c => c.id === selections.roseColor)?.name : "";
     if (roseColorName) decoColorNames.push(`Roses: ${roseColorName}`);
     const textColorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === selections.textColor);
     const goldExtras = getGoldExtras();
+    const shagExtras = getShagExtras();
+    const darkExtras = getDarkExtras();
 
     // Format the cake text according to style
     let finalText = selections.cakeText;
@@ -1711,6 +1870,9 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
     const extrasNames = [
       ...selections.extras.map(id => catalogExtras.find(e => e.id === id)?.name || ""),
       ...goldExtras.map((id) => (id === GOLD_TEXT_EXTRA ? "Gold text" : "Gold hearts")),
+      ...shagExtras.map((id) => extraColoursName(extraColoursCount(id))),
+      ...darkExtras.map(() => darkColourName()),
+      ...grExtras.map(() => "Gender Reveal"),
     ];
     const selectedRibbonColor = ribbonColors.find(c => c.id === selections.ribbonColor);
     const selectedButterflyColor = butterflyColors.find(c => c.id === selections.butterflyColor);
@@ -1755,7 +1917,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       // ("inspiration-N", set in openInspiration()); send THAT as the
       // design/style actually priced and stored, only for this one case.
       style: selectedCake.styleId === "inspiration" ? selectedCake.id : selectedCake.styleId,
-      styleName: selectedCake.styleName,
+      // Nom du design dans la langue du parcours (designs qui ont un nom français).
+      styleName: (grAddon ? "Gender Reveal · " : "") + (styleNamesFr[selectedCake.styleId] ? t(selectedCake.styleName, styleNamesFr[selectedCake.styleId]) : selectedCake.styleName),
       baseColor: genderWhite ? "white" : selections.baseColor,
       baseColorName: baseColorObj?.name || "",
       decorationColor: [
@@ -1769,7 +1932,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
       textColor: selections.textColor,
       textColorName: textColorObj?.name || "",
       textStyle: selections.textStyle,
-      extras: [...selections.extras, ...goldExtras],
+      extras: [...selections.extras, ...goldExtras, ...shagExtras, ...darkExtras, ...grExtras],
       extrasNames,
       ribbonColor: selections.ribbonColor,
       ribbonColorName: selectedRibbonColor?.name || "",
@@ -1892,7 +2055,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
         <SheetContent className="w-[95vw] max-w-3xl lg:max-w-5xl max-h-[88vh] overflow-y-auto rounded-none p-6 md:p-10">
           <SheetHeader>
             <SheetTitle className="font-sans uppercase tracking-[0.105em] text-lg font-semibold">
-              {selectedCake ? t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
+              {selectedCake ? (grAddon ? "Gender Reveal · " : "") + t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
             </SheetTitle>
             <SheetDescription>
               {t("Customise your cake options", "Personnalisez les options de votre gâteau")}
@@ -1915,6 +2078,39 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   className="w-full h-full object-cover"
                 />
               </div>
+
+              {/* Gender Reveal : style de déco (Simple, Retro, Heart Bomb, Shag, Bordure, Butterfly) */}
+              {isGenderReveal && (
+                <div className="space-y-2" data-testid="gender-reveal-styles">
+                  <p className="text-[14px] font-semibold text-foreground">{t("Decoration style", "Style de déco")}</p>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {GENDER_REVEAL_STYLE_IDS.map((sid) => {
+                      const c = catalog.find((x) => x.styleId === sid);
+                      if (!c) return null;
+                      const active = selectedCake.styleId === sid;
+                      const label = sid === "gender-reveal" ? t("Simple", "Simple") : sid === "normal-with-border" ? t("Border", "Bordure") : t(c.name, cakeNameFr[c.id] ?? c.name);
+                      return (
+                        <button
+                          key={sid}
+                          type="button"
+                          onClick={() => switchGenderRevealStyle(sid)}
+                          aria-pressed={active}
+                          className={cn("flex flex-col items-center gap-1 p-1 rounded-none border transition-all", active ? "border-primary ring-2 ring-primary" : "border-border hover:border-primary/50")}
+                        >
+                          <img src={c.image} alt={label} className="w-full aspect-square object-cover" loading="lazy" />
+                          <span className="text-[11px] leading-tight text-center text-foreground">{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {grAddon
+                      ? t(`The options below are those of this design. Gender Reveal inside: + CHF ${GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0}.`,
+                          `Les options ci-dessous sont celles de ce design. Intérieur Gender Reveal : + CHF ${GENDER_REVEAL_EXTRA_PRICE[selections.size] ?? 0}.`)
+                      : t("Choose a style to add its decorations (ribbons, hearts, border…).", "Choisissez un style pour ajouter ses décorations (rubans, cœurs, bordure…).")}
+                  </p>
+                </div>
+              )}
 
               {/* Pickup Date Selection */}
               <div className="space-y-2">
@@ -2121,7 +2317,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   if (!surcharge && surcharge !== 0) return null;
                   return (
                     <p className="mt-2 mb-1 text-[13px] text-foreground/50">
-                      {t("Design", "Design")} : {selectedCake?.name}
+                      {t("Design", "Design")} : {selectedCake ? t(selectedCake.name, cakeNameFr[selectedCake.id] ?? selectedCake.name) : ""}
                       {surcharge > 0 && (
                         <span className="ml-1 font-semibold text-foreground/70">&middot; +CHF {surcharge}</span>
                       )}
@@ -2208,7 +2404,8 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         { label: t("Deluxe", "Deluxe"), items: deluxeFlavors },
                       ];
                   // Rectangle M : seulement les parfums qui ont un tarif dans cette taille (pas de sans gluten).
-                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice);
+                  // Gender Reveal : seulement Vanille et Chocolat (normal ou sans gluten).
+                  const forSize = (items: typeof flavors) => items.filter((f) => selections.size in f.extraPrice && flavourAllowedForDesign(f.id, selectedCake?.styleId, grExtras));
                   const sizeGroups = groups.map((g) => ({ ...g, items: forSize(g.items) })).filter((g) => g.items.length > 0);
                   const glutenFreeOffered = forSize([...glutenFreeStandardFlavors, ...glutenFreePremiumFlavors, ...glutenFreeDeluxeFlavors]).length > 0;
                   return (
@@ -2236,6 +2433,11 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     </>
                   );
                 })()}
+                {isGenderReveal && (
+                  <p className={`text-xs ${selections.flavor ? "text-muted-foreground" : "text-destructive font-medium"}`} data-testid="gender-reveal-flavour-hint">
+                    {t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")}
+                  </p>
+                )}
                 <AllergenNotice className="pt-1" />
               </div>
 
@@ -2351,12 +2553,39 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     ))}
                   </SelectContent>
                 </Select>
+                {darkColourPrice(selections.size) > 0 && (
+                  <p className="text-xs text-muted-foreground" data-testid="dark-colour-note">
+                    {t(`Black or burgundy: dark colour supplement + CHF ${chf(darkColourPrice(selections.size))} per cake.`,
+                      `Noir ou Bordeaux : supplément couleur foncée + CHF ${chf(darkColourPrice(selections.size))} par gâteau.`)}
+                  </p>
+                )}
               </div>
               )}
 
               {/* Secondary colour section, label and limit depend on the design */}
               {colorCfg.secondaryLabel && (() => {
-                const maxColors = colorCfg.secondaryMax;
+                // Règles de couleurs (10.12.2026) : N couleurs incluses selon la
+                // taille, puis + CHF (prix de la taille) chacune, jusqu'au maximum
+                // (une écriture d'une autre couleur prend une place).
+                // Les cases s'ouvrent une à une au-delà des couleurs incluses.
+                const rule = colourRuleFor(selectedCake.styleId, selections.size);
+                const usage = colourUsage(colourCtx());
+                const maxColors = rule ? rule.max - (usage?.textNew ? 1 : 0) : colorCfg.secondaryMax;
+                const included = rule?.included;
+                const slotCount = included !== undefined
+                  ? Math.min(Math.max(maxColors, selections.decorationColors.length), Math.max(included, selections.decorationColors.length + 1))
+                  : maxColors;
+                const extraCount = usage?.extra ?? 0;
+                const unitPrice = rule?.price ?? 0;
+                const slotPlaceholder = (i: number) => {
+                  if (included !== undefined) {
+                    if (i === 0) return t("Colour 1 * (included)", "Couleur 1 * (incluse)");
+                    return i < included
+                      ? t(`Colour ${i + 1} (included)`, `Couleur ${i + 1} (incluse)`)
+                      : t(`Colour ${i + 1} (+ CHF ${unitPrice})`, `Couleur ${i + 1} (+ CHF ${unitPrice})`);
+                  }
+                  return maxColors > 1 ? (i === 0 ? t("Colour 1 *", "Couleur 1 *") : t(`Colour ${i + 1} (optional)`, `Couleur ${i + 1} (optionnel)`)) : t("Select a colour", "Choisir une couleur");
+                };
                 return (
               <div className="space-y-2">
                 <label className="text-[14px] font-semibold text-foreground flex items-center gap-1">
@@ -2371,10 +2600,28 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     <TooltipContent><p className="text-xs max-w-[200px]">{t("Choose the colours for this part of your cake.", "Choisissez les couleurs pour cette partie de votre gâteau.")}</p></TooltipContent>
                   </Tooltip>
                 </label>
-                {maxColors > 1 && (
+                {included !== undefined ? (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 space-y-0.5" data-testid="shag-included-colours">
+                  <p className="text-sm font-semibold text-primary">
+                    {included === 1 ? t("1 colour included", "1 couleur incluse") : t(`${included} colours included`, `${included} couleurs incluses`)}
+                    {colorCfg.showBase && t(" (plus the base colour)", " (en plus de la couleur de base)")}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {t(`Each extra colour: + CHF ${unitPrice}, up to ${rule?.max} colours. A text colour that isn't on the cake counts as one. Tell us how you'd like them arranged in the comments.`,
+                      `Chaque couleur en plus : + CHF ${unitPrice}, jusqu'à ${rule?.max} couleurs. Une écriture d'une autre couleur que le gâteau compte comme une couleur. Précisez leur disposition dans les commentaires.`)}
+                    {selectedCake.styleId === "custom-drawing" && t(" The drawing colours are chosen here.", " Les couleurs du dessin se choisissent ici.")}
+                  </p>
+                </div>
+                ) : maxColors > 1 && (
                 <p className="text-xs text-muted-foreground">
                   {t(`Choose up to ${maxColors} colours. Tell us how you'd like them arranged in the comments.`, `Choisissez jusqu'à ${maxColors} couleurs. Précisez leur disposition dans les commentaires.`)}
                 </p>
+                )}
+                {darkColourPrice(selections.size) > 0 && (
+                  <p className="text-xs text-muted-foreground" data-testid="dark-colour-note-deco">
+                    {t(`Black or burgundy: dark colour supplement + CHF ${chf(darkColourPrice(selections.size))} per cake.`,
+                      `Noir ou Bordeaux : supplément couleur foncée + CHF ${chf(darkColourPrice(selections.size))} par gâteau.`)}
+                  </p>
                 )}
 <div
                   className={cn(
@@ -2392,7 +2639,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   </p>
                 </div>
                 <div className="space-y-2">
-                  {Array.from({ length: maxColors }, (_, i) => (
+                  {Array.from({ length: slotCount }, (_, i) => (
                     <Select
                       key={i}
                       value={selections.decorationColors[i] ?? ""}
@@ -2403,7 +2650,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={maxColors > 1 ? (i === 0 ? t("Colour 1 *", "Couleur 1 *") : t(`Colour ${i + 1} (optional)`, `Couleur ${i + 1} (optionnel)`)) : t("Select a colour", "Choisir une couleur")} />
+                        <SelectValue placeholder={slotPlaceholder(i)} />
                       </SelectTrigger>
                       <SelectContent className="w-[min(90vw,280px)]">
                         {i > 0 && (
@@ -2433,7 +2680,14 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                     </Select>
                   ))}
                 </div>
-                {selections.decorationColors.length > 0 && (
+                {selections.decorationColors.length > 0 && included !== undefined ? (
+                  <p className="text-xs text-primary font-medium" data-testid="shag-colour-count">
+                    {extraCount > 0
+                      ? t(`${usage?.used} colours${usage?.textNew ? " (text included)" : ""}: ${included} included + ${extraCount} × CHF ${unitPrice} = CHF ${extraCount * unitPrice}`,
+                          `${usage?.used} couleurs${usage?.textNew ? " (écriture comprise)" : ""} : ${included} incluse${included === 1 ? "" : "s"} + ${extraCount} × CHF ${unitPrice} = CHF ${extraCount * unitPrice}`)
+                      : t(`${usage?.used ?? selections.decorationColors.length}/${included} included colours`, `${usage?.used ?? selections.decorationColors.length}/${included} couleur${included === 1 ? "" : "s"} incluse${included === 1 ? "" : "s"}`)}
+                  </p>
+                ) : selections.decorationColors.length > 0 && (
                   <p className="text-xs text-primary font-medium">{selections.decorationColors.length}/{maxColors} {t("colours selected", "couleurs sélectionnées")}</p>
                 )}
               </div>
@@ -2598,14 +2852,44 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                         <SelectValue placeholder={t("Select a colour", "Choisir une couleur")} />
                       </SelectTrigger>
                       <SelectContent className="w-[min(90vw,280px)]">
-                        {baseColors.map(color => (
-                          <SelectItem key={color.id} value={color.id} itemText={t(color.name, colourFr[color.name] ?? color.name)}>
-                            <span className="flex items-center gap-2.5">
-                              <span className="w-4 h-4 rounded-full flex-shrink-0 border" style={{ backgroundColor: color.color, borderColor: (color.id === "white" || color.id === "cream") ? "#bbb" : "transparent" }} />
-                              <span>{t(color.name, colourFr[color.name] ?? color.name)}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
+                        {(() => {
+                          const item = (color: (typeof baseColors)[number], tag?: string) => (
+                            <SelectItem key={color.id} value={color.id} itemText={t(color.name, colourFr[color.name] ?? color.name)}>
+                              <span className="flex items-center gap-2.5">
+                                <span className="w-4 h-4 rounded-full flex-shrink-0 border" style={{ backgroundColor: color.color, borderColor: (color.id === "white" || color.id === "cream") ? "#bbb" : "transparent" }} />
+                                <span>{t(color.name, colourFr[color.name] ?? color.name)}</span>
+                                {tag && <span className="text-primary font-medium">{tag}</span>}
+                              </span>
+                            </SelectItem>
+                          );
+                          // Règles de couleurs (10.12.2026) : d'abord les couleurs du
+                          // gâteau (offertes), puis les autres (une couleur en plus),
+                          // proposées seulement s'il reste de la place.
+                          const rule = colourRuleFor(selectedCake.styleId, selections.size);
+                          if (!rule) return baseColors.map((c) => item(c));
+                          const ctx = { ...colourCtx(), cakeText: selections.cakeText || "x" };
+                          const onCake = baseColors.filter((c) => !textColourIsNew(ctx, c.id));
+                          const others = baseColors.filter((c) => textColourIsNew(ctx, c.id));
+                          const othersAllowed = others.length > 0 && textColourAllowed(ctx, others[0].id);
+                          return (
+                            <>
+                              {onCake.length > 0 && (
+                                <SelectGroup data-testid="text-colour-on-cake">
+                                  <SelectLabel className="text-xs">{t("Colours of your cake (included)", "Couleurs de votre gâteau (offertes)")}</SelectLabel>
+                                  {onCake.map((c) => item(c))}
+                                </SelectGroup>
+                              )}
+                              <SelectGroup data-testid="text-colour-other">
+                                <SelectLabel className="text-xs">
+                                  {othersAllowed
+                                    ? t(`Other colour (+ CHF ${rule.price})`, `Autre couleur (+ CHF ${rule.price})`)
+                                    : t("Other colour: maximum number of colours reached", "Autre couleur : nombre maximum de couleurs atteint")}
+                                </SelectLabel>
+                                {othersAllowed && others.map((c) => item(c))}
+                              </SelectGroup>
+                            </>
+                          );
+                        })()}
                         {/* Option Gold (01.12.2026) : supplément selon la taille (pas en Rectangle M, tarif non validé). */}
                         {goldAvailableFor(GOLD_TEXT_EXTRA, selections.size) && (
                         <SelectItem value={GOLD_COLOUR.id} itemText={goldOptionLabel(lang === "fr" ? "fr" : "en")} data-testid="text-colour-gold">
@@ -2867,7 +3151,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                 )}
 
                 {/* Gender Reveal, couleur interieure */}
-                {selectedCake?.styleId === "gender-reveal" && (
+                {isGenderReveal && (
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-foreground">{t("Inside Colour", "Couleur intérieure")} <span className="text-destructive">*</span></p>
                     <div className="flex flex-wrap gap-2">
@@ -3056,6 +3340,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                   <div className="p-2 text-center">
                     <p className="text-xs font-medium text-foreground">{t("Number Candle", "Bougie chiffre")}</p>
                     <p className="text-[10px] text-muted-foreground mb-1.5">CHF {NUMBER_CANDLE_PRICE} {t("each", "/ pièce")}</p>
+                    {soldOutDigitsNotice(lang === "fr" ? "fr" : "en") && <p className="text-[9px] text-amber-800 leading-tight mb-1.5" data-testid="number-candle-sold-out">{soldOutDigitsNotice(lang === "fr" ? "fr" : "en")}</p>}
                     {numberCandleDigits.length > 0 && (
                       <div className="space-y-1 text-left mb-1.5">
                         {numberCandleDigits.map((d, i) => (
@@ -3063,7 +3348,7 @@ const Catalog = ({ embedded = false, inspirationIndex = null, onEmbeddedClose }:
                             <span className="text-[9px] text-muted-foreground shrink-0 w-12">{t(`Candle ${i+1}`,`Bougie ${i+1}`)}</span>
                             <Select value={d} onValueChange={(v) => { const next=[...numberCandleDigits]; next[i]=v; setNumberCandleDigits(next); setNumberCandlePreview(v); }}>
                               <SelectTrigger className="h-5 text-xs flex-1 px-1" aria-label={t("Choose a digit","Choisir un chiffre")}><SelectValue /></SelectTrigger>
-                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit}>{digit}</SelectItem>)}</SelectContent>
+                              <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit} disabled={digitSoldOut(digit, selections.orderDate)}>{digitOptionLabel(digit, selections.orderDate, lang === "fr" ? "fr" : "en")}</SelectItem>)}</SelectContent>
                             </Select>
                             <button onClick={() => setNumberCandleDigits(numberCandleDigits.filter((_,idx)=>idx!==i))} className="text-muted-foreground hover:text-foreground text-xs leading-none px-0.5 shrink-0">×</button>
                           </div>

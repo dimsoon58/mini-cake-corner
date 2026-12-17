@@ -95,9 +95,9 @@ export interface RenderedEmail {
 export function renderWorkshopConfirmationEmail(
   order: any,
   workshopItems: WorkshopItem[],
-  { confirmed, paymentDue, money }: { confirmed: boolean } & ConfirmationOpts,
+  { confirmed, paymentDue, money, offered }: { confirmed: boolean } & ConfirmationOpts,
 ): RenderedEmail {
-  const opts: ConfirmationOpts = { paymentDue, money };
+  const opts: ConfirmationOpts = { paymentDue, money, offered };
   const lang = getCustomerLang(order);
   const tr = (en: string, fr: string) => (lang === "fr" ? fr : en);
 
@@ -157,8 +157,8 @@ export function renderWorkshopConfirmationEmail(
         ${rowCell(tr("Date", "Date"), formatWorkshopDate(it.workshop_date))}
         ${rowCell(tr("Time", "Horaire"), it.workshop_time ?? "—")}
         ${rowCell(tr("Participants", "Participants"), it.workshop_participants != null ? String(it.workshop_participants) : "—")}
-        ${rowCell(tr("Price per person", "Prix par personne"), `CHF ${chf(it.workshop_unit_price)}`)}
-        ${rowCell(tr("Booking total", "Total de la réservation"), `CHF ${chf(it.total)}`)}
+        ${offered ? "" : rowCell(tr("Price per person", "Prix par personne"), `CHF ${chf(it.workshop_unit_price)}`)}
+        ${offered ? "" : rowCell(tr("Booking total", "Total de la réservation"), `CHF ${chf(it.total)}`)}
       </table>`;
   }).join("");
 
@@ -203,7 +203,10 @@ ${brandDarkModeStyle()}
           ${tr("Your workshop booking is confirmed!", "Votre réservation d'atelier est confirmée !")}
         </p>
         <p style="color:#351E13;font-size:15px;line-height:1.7;margin:0 0 20px;">
-          ${paymentDue ? paymentDueSentence(opts, tr) : tr(
+          ${offered ? tr(
+            "Your place is reserved — this booking is offered to you by Bento Cake Studio.",
+            "Votre place est réservée — cette réservation vous est offerte par Bento Cake Studio.",
+          ) : paymentDue ? paymentDueSentence(opts, tr) : tr(
             "Your payment has been received and your place is reserved.",
             "Votre paiement a bien été reçu et votre place est réservée.",
           )}
@@ -220,7 +223,7 @@ ${brandDarkModeStyle()}
 
         ${blocks}
 
-        <table style="border-collapse:collapse;width:100%;margin:16px 0 0;">
+        ${offered ? "" : `<table style="border-collapse:collapse;width:100%;margin:16px 0 0;">
           <tr bgcolor="#78020C" class="bcs-accent-bg" style="background-color:#78020C!important;background-image:linear-gradient(#78020C,#78020C)!important;">
             <td class="bcs-accent-text" style="padding:10px 14px;color:#FFF9DB;-webkit-text-fill-color:#FFF9DB!important;font-size:11px;letter-spacing:0.05em;text-transform:uppercase;font-family:'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif;">${
               !confirmed ? tr("Workshops total", "Total ateliers")
@@ -231,8 +234,8 @@ ${brandDarkModeStyle()}
             }</td>
             <td class="bcs-accent-text" style="padding:10px 14px;color:#FFF9DB;-webkit-text-fill-color:#FFF9DB!important;font-size:15px;font-weight:700;text-align:right;font-family:'Montserrat','Helvetica Neue',Helvetica,Arial,sans-serif;">CHF ${confirmed ? (money ? money.total.toFixed(2) : amountPaid) : chf(workshopSubtotal)}</td>
           </tr>
-        </table>
-${confirmed ? moneyRowsHtml(opts, tr) : ""}
+        </table>`}
+${confirmed && !offered ? moneyRowsHtml(opts, tr) : ""}
         ${confirmed ? `
         <p style="color:#351E13;font-size:15px;line-height:1.7;margin:20px 0 0;">
           ${tr(

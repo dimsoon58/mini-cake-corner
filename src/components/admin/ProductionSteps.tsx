@@ -13,10 +13,11 @@ import {
 import { cn } from "@/lib/utils";
 
 // F42 (06.11.2026) — étapes de production d'un gâteau, à la place de la case
-// « Fait » : Déco, Texte, Extra, Emballé, Donné, chacune de sa couleur.
+// « Fait » : Monter, Froster, Déco, Texte, Extra, Emballé, Donné (Monter et
+// Froster ajoutés le 03.12.2026), chacune de sa couleur.
 // Ordre libre ; un petit avertissement si une étape d'avant est encore vide.
 // Emballé = « fait » pour Production et le tableau de bord ; Donné = retiré
-// ou livré. Déco porte le lien stock de F15 : au cochage, choix « Pris dans
+// ou livré. Monter porte le lien stock de F15 (avant le 03.12.2026 : Déco) : au cochage, choix « Pris dans
 // le stock » / « Préparé frais » ; au décochage, les génoises prises peuvent
 // être remises (rien n'est remis sans votre choix).
 // Écrit par update-production-status, qui revérifie tout côté serveur.
@@ -121,9 +122,9 @@ export const ProductionSteps = ({ itemId, status, steps, item, delivery, disable
     if (saving) return;
     if (disabledReason) { toast.error(disabledReason); return; }
     const on = !current[k];
-    if (k !== "deco") { await commit(k, on); return; }
+    if (k !== "monter") { await commit(k, on); return; }
 
-    // Déco : lien stock.
+    // Monter : lien stock (la génoise est utilisée au montage).
     setSaving(k);
     let p: Preview | null = null;
     try {
@@ -192,7 +193,7 @@ export const ProductionSteps = ({ itemId, status, steps, item, delivery, disable
           {preview && dialog?.on && (
             <>
               <DialogHeader>
-                <DialogTitle>{t("Decoration done", "Déco faite")}</DialogTitle>
+                <DialogTitle>{t("Assembly done", "Montage fait")}</DialogTitle>
                 <DialogDescription>{t("Which génoises were used?", "Quelles génoises ont été utilisées ?")}</DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-sm">
@@ -226,7 +227,7 @@ export const ProductionSteps = ({ itemId, status, steps, item, delivery, disable
               </div>
               <DialogFooter className="gap-2">
                 <Button variant="outline" className="rounded-none" disabled={!!saving} onClick={() => setDialog(null)}>{t("Cancel", "Annuler")}</Button>
-                <Button className="rounded-none" disabled={!!saving} onClick={() => commit("deco", true, { mode: anyStock ? mode : "fresh" })} data-testid="confirm-deco">
+                <Button className="rounded-none" disabled={!!saving} onClick={() => commit("monter", true, { mode: anyStock ? mode : "fresh" })} data-testid="confirm-monter">
                   {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}{t("Confirm", "Confirmer")}
                 </Button>
               </DialogFooter>
@@ -235,7 +236,7 @@ export const ProductionSteps = ({ itemId, status, steps, item, delivery, disable
           {preview && dialog && !dialog.on && (
             <>
               <DialogHeader>
-                <DialogTitle>{t("Untick « Decoration »", "Décocher « Déco »")}</DialogTitle>
+                <DialogTitle>{t("Untick « Assembly »", "Décocher « Monter »")}</DialogTitle>
                 <DialogDescription>{t("Nothing goes back into the stock unless you say so.", "Rien n'est remis en stock sans votre choix.")}</DialogDescription>
               </DialogHeader>
               <div className="space-y-3 text-sm">
@@ -253,8 +254,8 @@ export const ProductionSteps = ({ itemId, status, steps, item, delivery, disable
               </div>
               <DialogFooter className="gap-2">
                 <Button variant="outline" className="rounded-none" disabled={!!saving} onClick={() => setDialog(null)}>{t("Cancel", "Annuler")}</Button>
-                <Button className="rounded-none" disabled={!!saving} data-testid="confirm-undeco"
-                  onClick={() => commit("deco", false, { note, returnUnits: taken.map((u) => ({ base: u.base, category: u.category, units: returnUnits[key(u)] ?? 0 })).filter((u) => u.units > 0) })}>
+                <Button className="rounded-none" disabled={!!saving} data-testid="confirm-unmonter"
+                  onClick={() => commit("monter", false, { note, returnUnits: taken.map((u) => ({ base: u.base, category: u.category, units: returnUnits[key(u)] ?? 0 })).filter((u) => u.units > 0) })}>
                   {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}{t("Confirm", "Confirmer")}
                 </Button>
               </DialogFooter>

@@ -8,7 +8,8 @@ const NewsletterPopup = () => {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
   // F41 : pas d'offre « première commande » sur la page de paiement d'une commande.
-  const onPaymentLink = useLocation().pathname.startsWith("/payer/");
+  const path = useLocation().pathname;
+  const onPaymentLink = path.startsWith("/payer/") || path.startsWith("/supplement/");
 
   useEffect(() => {
     if (typeof window === "undefined") return;

@@ -1,6 +1,6 @@
 import { RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
-import { allFlavors, baseColors, candles as catalogCandles, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
-import { FAMILY_CANDLE_COLORS } from "@/components/ColorFamilyCandleCard";
+import { allFlavors, allBaseColors, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { candleLineText, candleLines, type CandleLine } from "@/lib/candleLines";
 import { colourFr, extraNameFr, textStyleFr } from "@/data/catalogLabelsFr";
 import { inspirationReference } from "@/data/inspirationReference";
 import { PRODUCT_LABELS, designLabel, flavorLabel, formatDateCH, shapeLabel, sizeLabel, splitComment } from "@/lib/orderLabels";
@@ -13,7 +13,9 @@ import type { Category, SpongeBase } from "@/lib/production";
 // produit · taille · forme, goût, couleur de base, design, couleurs du design
 // et des décorations, texte exact, couleur et style du texte ; depuis le
 // 24.11.2026 (Mel) aussi l'heure (« Retrait 14:00 – 15:00 » / « Livraison … »)
-// et les bougies choisies avec le gâteau, sur une ligne. Jamais les notes,
+// et les bougies choisies avec le gâteau : depuis le 09.12.2026, une ligne
+// par variante exacte, quantité d'abord et en gras (« 2 × Bougie chiffre 3 ·
+// Or »), voir src/lib/candleLines.ts. Jamais les notes,
 // les prix ni l'adresse.
 // Aucune valeur n'est inventée : un champ vide est masqué, un champ
 // essentiel manquant est signalé dans l'aperçu (pas sur l'étiquette).
@@ -67,7 +69,7 @@ export interface LabelSourceItem {
   candle_quantity?: number | null;
   excluded: "not_a_cake" | "order_not_eligible" | "item_cancelled" | "no_date" | null;
   badge: "to_accept" | "awaiting_payment" | null;
-  order: { id: string; order_number: string | null; first_name: string | null; last_name: string | null; manual: boolean | null; is_test: boolean; has_comment?: boolean };
+  order: { id: string; order_number: string | null; first_name: string | null; last_name: string | null; customer_instagram?: string | null; manual: boolean | null; is_test: boolean; has_comment?: boolean };
 }
 
 export interface CakeLabel {
@@ -89,7 +91,13 @@ export interface CakeLabel {
   cakeText: string | null;
   textColour: string | null;
   textStyle: string | null;
-  candle?: string | null;    // « Shiny Spiral (Rose ×2, Or) ×3, Bougie chiffre – 2, 5 ×2 »
+  candle?: string | null;    // texte (Excel) : une ligne par variante, « 2 × Bougie chiffre 3 · Or »
+  candles?: CandleLine[];    // les mêmes lignes, pour l'étiquette (quantité mise en évidence)
+  // Gender Reveal (09.12.2026, Mel) : le goût est imprimé DANS un bloc
+  // encadré noir « ATTENTION • GENDER REVEAL », pour ne jamais recouvrir un
+  // Gender Reveal sans le voir. Valeur = 2e ligne du bloc :
+  // « VANILLE • INTÉRIEUR ROSE » (ou « … • COULEUR INTÉRIEURE À CONFIRMER »).
+  genderReveal?: string | null;
   missing: string[];      // informations essentielles absentes (aperçu seulement)
   alerts: string[];       // « COMMENTAIRE CLIENT À LIRE », « PHOTO DE RÉFÉRENCE À VOIR »
   isTest: boolean;
@@ -181,7 +189,7 @@ export const EXCLUDED_LABELS: Record<NonNullable<LabelSourceItem["excluded"]>, s
 
 // ── Libellés du catalogue ────────────────────────────────────────────────
 const clean = (v: string | null | undefined) => (v ?? "").trim();
-const COLOUR_LISTS = [baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
+const COLOUR_LISTS = [allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
 
 /** Couleur du catalogue en français (id ou nom anglais) ; valeur inconnue rendue telle quelle. */
 export function colourLabel(token: string): string {
@@ -268,6 +276,27 @@ function flavourLine(flavors: string[] | null): string | null {
   return [...counts].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(", ");
 }
 
+// Gender Reveal : majuscules françaises, goûts permis en français
+// (« Vanilla Gluten-free » → « VANILLE SANS GLUTEN ») ; un ancien goût reste tel quel.
+const upperFr = (s: string) => s.toLocaleUpperCase("fr-CH");
+const GR_FLAVOUR_FR: Record<string, string> = {
+  "vanilla": "Vanille", "chocolate": "Chocolat",
+  "vanilla gluten-free": "Vanille sans gluten", "chocolate gluten-free": "Chocolat sans gluten",
+};
+const grFlavourFr = (line: string) => line.split(", ").map((part) => {
+  const m = part.match(/^(.*?)( ×\d+)?$/);
+  const name = m?.[1] ?? part;
+  return (GR_FLAVOUR_FR[name.toLowerCase()] ?? name) + (m?.[2] ?? "");
+}).join(", ");
+/** « INTÉRIEUR ROSE » / « INTÉRIEUR BLEU » ; rien d'enregistré → à confirmer. */
+export function insideColourLine(inside: string | null | undefined): string {
+  const v = clean(inside);
+  if (!v) return GENDER_REVEAL_NO_COLOUR;
+  const k = v.toLowerCase();
+  const name = k === "rose" || k === "pink" ? "ROSE" : k === "bleu" || k === "blue" ? "BLEU" : upperFr(v);
+  return `INTÉRIEUR ${name}`;
+}
+
 function productLine(item: LabelSourceItem): string {
   const product = item.product ? (PRODUCT_LABELS[item.product]?.fr ?? item.product) : "";
   const size = item.size ? sizeLabel(item.size, "fr") : "";
@@ -294,33 +323,18 @@ export function timeLineOf(slot: string | null | undefined, method: string | nul
   return [kind ?? "Heure", sl].filter(Boolean).join(" ");
 }
 
-const prettyId = (id: string) => id.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
-function candleColour(candleId: string, colourId: string): string {
-  const fam = FAMILY_CANDLE_COLORS[candleId]?.find((c) => c.id === colourId);
-  return fam ? fam.fr : colourLabel(colourId) === colourId ? prettyId(colourId) : colourLabel(colourId);
+/** Bougies choisies avec le gâteau, une ligne par variante (« 2 × Bougie chiffre 3 · Or »), séparées par des retours à la ligne. */
+export function candleLineOf(item: Pick<LabelSourceItem, "candles" | "candle_name" | "candle_quantity">): string | null {
+  const lines = candleLines(item, "fr");
+  return lines.length ? lines.map(candleLineText).join("\n") : null;
 }
 
-/** Bougies choisies avec le gâteau, sur une ligne : modèle (chiffres, couleurs) ×quantité, séparés par des virgules. */
-export function candleLineOf(item: Pick<LabelSourceItem, "candles" | "candle_name" | "candle_quantity">): string | null {
-  const list = Array.isArray(item.candles) ? (item.candles as Record<string, unknown>[]) : [];
-  const parts = list
-    .map((c) => {
-      const id = String(c?.id ?? "");
-      const qty = Number(c?.quantity) || 0;
-      if (!id || qty <= 0) return null;
-      const name = id === "number-candle" ? "Bougie chiffre" : (catalogCandles.find((x) => x.id === id)?.name ?? prettyId(id));
-      const digits = Array.isArray(c.digits) && c.digits.length ? (c.digits as unknown[]).map(String) : c.digit ? [String(c.digit)] : [];
-      const counts = new Map<string, number>();
-      for (const col of Array.isArray(c.colors) ? (c.colors as unknown[]).map(String) : []) counts.set(col, (counts.get(col) ?? 0) + 1);
-      const colours = [...counts].map(([col, n]) => `${candleColour(id, col)}${n > 1 ? ` ×${n}` : ""}`);
-      return `${name}${digits.length ? ` – ${digits.join(", ")}` : ""}${colours.length ? ` (${colours.join(", ")})` : ""} ×${qty}`;
-    })
-    .filter((x): x is string => !!x);
-  if (parts.length) return parts.join(", ");
-  const flat = clean(item.candle_name);
-  if (!flat) return null;
-  const q = Number(item.candle_quantity) || 0;
-  return q > 0 && !/×\s*\d/.test(flat) ? `${flat} ×${q}` : flat;
+/** Nom imprimé : prénom + nom ; sans les deux, le pseudo Instagram (« @pseudo », 10.12.2026). */
+export function labelCustomerName(o: Pick<LabelSourceItem["order"], "first_name" | "last_name" | "customer_instagram">): string {
+  const name = [clean(o.first_name), clean(o.last_name)].filter(Boolean).join(" ");
+  if (name) return name;
+  const ig = clean(o.customer_instagram).replace(/^@*/, "");
+  return ig ? `@${ig}` : "";
 }
 
 const NEEDS_SIZE = new Set(["bento_cake", "rectangle_cake", "dot_cakes"]);
@@ -329,18 +343,27 @@ const NEEDS_FLAVOUR = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy
 /** Une ou plusieurs étiquettes de gâteau (selon la quantité) pour un article. */
 export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
   const o = item.order;
-  const customer = [clean(o.first_name), clean(o.last_name)].filter(Boolean).join(" ");
+  const customer = labelCustomerName(o);
   const photo = splitComment(item.item_comment).designPhoto;
   // Inspiration : n° vu dans la galerie (pas l'identifiant interne) + design de référence.
   const ref = inspirationReference(clean(item.design));
   const design = ref
     ? `Inspiration n°${ref.position}${ref.design ? ` — ${ref.design}` : ""}`
-    : clean(item.design) ? `${designLabel(clean(item.design))}${photo ? ` — photo ${photo}` : ""}` : null;
+    : clean(item.design) ? `${designLabel(clean(item.design), "fr")}${photo ? ` — photo ${photo}` : ""}` : null;
   // Valeur de référence de l'inspiration, seulement si la commande n'a rien.
   const refOnly = (v: string | null | undefined) => (v ? `${v} (réf.)` : null);
+  // Gender Reveal : design, extra admin « Gender Reveal » ou couleur intérieure.
+  const inside = clean(item.inside_color);
+  const isGenderReveal = clean(item.design) === "gender-reveal"
+    || clean(item.extra).split(",").some((p) => /^gender[\s-]reveal$/i.test(p.trim()))
+    || !!inside;
+  const flavourForBlock = flavourLine(item.flavors);
+  const genderReveal = isGenderReveal
+    ? [flavourForBlock ? upperFr(grFlavourFr(flavourForBlock)) : null, insideColourLine(inside)].filter(Boolean).join(" • ")
+    : null;
   const colours = [
     ...decorationColours(item.decoration_color),
-    ...(clean(item.inside_color) ? [`Intérieur : ${clean(item.inside_color)}`] : []),
+    // (couleur intérieure : dans le bandeau Gender Reveal, pas répétée ici)
     ...(clean(item.ribbon_color) ? [`Rubans : ${colourLabel(clean(item.ribbon_color))}`] : []),
     ...(clean(item.butterfly_color) ? [`Papillons : ${colourLabel(clean(item.butterfly_color))}`] : []),
     ...glitterColours(item.extra),
@@ -392,6 +415,8 @@ export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
     textColour: clean(item.text_color) ? colourLabel(clean(item.text_color)) : refOnly(ref?.writingColour),
     textStyle: !chosenStyle && ref?.writingStyle ? refOnly(ref.writingStyle) : styleName ? (textStyleFr[styleName] ?? styleName) : null,
     candle: candleLineOf(item),
+    candles: candleLines(item, "fr"),
+    genderReveal,
     missing,
     alerts,
     isTest: o.is_test,
@@ -458,6 +483,10 @@ const F0 = {
   footer: { size: 20, bold: true },
   time: { size: 28, bold: true },
   alert: { size: 20, bold: true },
+  candleQty: { size: 30, bold: true },          // « 2 × » devant chaque bougie
+  candle: { size: 24, bold: true },
+  genderReveal: { size: 24, bold: true },      // « ATTENTION • GENDER REVEAL » (blanc sur noir)
+  genderRevealDetail: { size: 32, bold: true }, // « VANILLE • INTÉRIEUR ROSE » (taille maximale)
 } satisfies Record<string, FontSpec>;
 // Polices et espacements de la mise en page EN COURS, à l'échelle `SC`
 // (layoutCake essaie 1, puis réduit jusqu'à ce que tout tienne sur 1 étiquette).
@@ -520,14 +549,96 @@ function paraUnits(text: string, font: FontSpec, measure: Measure): Unit[] {
   }));
 }
 
+// Bloc Gender Reveal (09.12.2026) : le goût est DANS le bloc, pour qu'on le
+// voie au moment de lire le goût, avant de recouvrir le gâteau de crème.
+// Cadre noir épais ; en haut bandeau noir, triangle dessiné + « ATTENTION •
+// GENDER REVEAL » en blanc ; dessous, en gras : « VANILLE • INTÉRIEUR ROSE ».
+// (La NIIMBOT B1 n'imprime qu'en noir : pas de couleur possible.)
+// Plus grande taille (jusqu'à `min`) qui tient sur UNE ligne ; sinon `min`.
+function fitOneLine(text: string, font: FontSpec, width: number, measure: Measure, min: number): FontSpec {
+  for (let size = font.size; size > min; size -= 1) {
+    const f = { ...font, size };
+    if (measure(text, f) <= width) return f;
+  }
+  return { ...font, size: min };
+}
+function genderRevealUnits(detail: string, measure: Measure): Unit[] {
+  const border = Math.max(4, sp(6)), icon = sp(22), gap = sp(5), pad = sp(6);
+  const innerW = CONTENT_W - 2 * border;
+  const titleW = innerW - icon - 2 * pad - gap;
+  const fTitle = fitOneLine(GENDER_REVEAL_TITLE, F.genderReveal, titleW, measure, Math.round(F.genderReveal.size * 0.75));
+  const titleLines = wrap(GENDER_REVEAL_TITLE, fTitle, titleW, measure);
+  const titleH = titleLines.length * lh(fTitle) + 2 * pad;
+  // Détail en GRAND : « VANILLE • INTÉRIEUR ROSE » sur une ligne s'il tient
+  // assez gros ; sinon goût et couleur chacun sur sa ligne, plus gros encore.
+  const dW = innerW - 2 * pad;
+  const bigEnough = Math.round(F.genderRevealDetail.size * 0.8);
+  const oneLine = fitOneLine(detail, F.genderRevealDetail, dW, measure, bigEnough);
+  const parts = detail.split(" • ");
+  const fDetail = measure(detail, oneLine) <= dW
+    ? oneLine
+    : { ...F.genderRevealDetail, size: Math.min(...parts.map((p) => fitOneLine(p, F.genderRevealDetail, dW, measure, Math.round(F.genderRevealDetail.size * 0.75)).size)) };
+  const detailLines = measure(detail, fDetail) <= dW ? [detail] : parts.flatMap((p) => wrap(p, fDetail, dW, measure));
+  const detailH = detailLines.length * lh(fDetail) + 2 * pad;
+  const hh = border + titleH + detailH + border;
+  return [{
+    h: hh + sp(8),
+    ops: (y0: number) => {
+      const y = y0 + sp(4);
+      const ty = y + border;               // haut du bandeau (collé au cadre)
+      const dy = ty + titleH;              // haut de la ligne goût + intérieur
+      return [
+        // cadre épais : 4 côtés pleins
+        { type: "fill" as const, x: PAD_X, y, w: CONTENT_W, h: border },
+        { type: "fill" as const, x: PAD_X, y: y + hh - border, w: CONTENT_W, h: border },
+        { type: "fill" as const, x: PAD_X, y, w: border, h: hh },
+        { type: "fill" as const, x: PAD_X + CONTENT_W - border, y, w: border, h: hh },
+        // bandeau titre
+        { type: "fill" as const, x: PAD_X, y: ty, w: CONTENT_W, h: titleH },
+        { type: "warn" as const, x: PAD_X + border + pad, y: ty + (titleH - icon) / 2, size: icon },
+        ...titleLines.map((ln, k) => ({ type: "text" as const, x: PAD_X + border + pad + icon + gap, y: ty + pad + k * lh(fTitle), text: ln, font: fTitle, white: true })),
+        ...detailLines.map((ln, k) => ({ type: "text" as const, x: PAD_X + border + pad, y: dy + pad + k * lh(fDetail), text: ln, font: fDetail })),
+      ];
+    },
+  }];
+}
+
+// Bougies (09.12.2026) : une ligne par variante. La quantité « 2 × » en gros
+// et gras dans une colonne à gauche ; le modèle, le chiffre et la couleur à
+// droite, retour à la ligne aligné sous le modèle (jamais sous la quantité).
+function candleUnits(lines: CandleLine[], measure: Measure): Unit[] {
+  const fq = F.candleQty, fv = F.candle;
+  const qtyText = (l: CandleLine) => (l.quantity != null ? `${l.quantity} ×` : "");
+  const colW = Math.max(0, ...lines.map((l) => (qtyText(l) ? measure(qtyText(l), fq) : 0)));
+  const x = colW ? PAD_X + colW + sp(8) : PAD_X;
+  const width = PAD_X + CONTENT_W - x;
+  // le texte plus petit posé sur la même ligne de base que la quantité
+  const dy = Math.round((fq.size - fv.size) * 0.78);
+  const units: Unit[] = [];
+  lines.forEach((l) => {
+    const wrapped = wrap(l.label, fv, width, measure);
+    wrapped.forEach((ln, i) => units.push({
+      h: i === 0 ? Math.max(lh(fq), lh(fv) + dy) : lh(fv),
+      ops: (y: number) => [
+        ...(i === 0 && qtyText(l) ? [{ type: "text" as const, x: PAD_X, y, text: qtyText(l), font: fq }] : []),
+        { type: "text" as const, x, y: y + (i === 0 ? dy : 0), text: ln, font: fv },
+      ],
+    }));
+  });
+  return units;
+}
+
 const ruleUnit = (): Unit => ({ h: sp(14), rule: true, ops: (y: number) => [{ type: "rule", y: y + sp(6), thick: false }] });
 
 function bodyUnits(c: CakeLabel, measure: Measure): Unit[] {
   const blocks: Unit[][] = [];
   const a: Unit[] = [];
   if (c.productLine) a.push(...paraUnits(c.productLine, F.title, measure));
-  if (c.flavour) a.push(...kvUnits("Goût", c.flavour, measure));
-  if (c.candle) a.push(...kvUnits("Bougie", c.candle, measure));
+  // Gender Reveal : le goût est dans le bloc d'alerte (pas de ligne « Goût » en plus).
+  if (c.genderReveal) a.push(...genderRevealUnits(c.genderReveal, measure));
+  else if (c.flavour) a.push(...kvUnits("Goût", c.flavour, measure));
+  if (c.candles?.length) a.push(...candleUnits(c.candles, measure));
+  else if (c.candle) a.push(...kvUnits("Bougie", c.candle, measure));
   if (a.length) blocks.push(a);
   const b: Unit[] = [];
   if (c.base) b.push(...kvUnits("Base", c.base, measure));
@@ -583,6 +694,9 @@ function header(c: CakeLabel, measure: Measure): { ops: DrawOp[]; h: number } {
 }
 
 export const TO_ACCEPT = "À ACCEPTER — commande non validée";
+export const GENDER_REVEAL_TAG = "GENDER REVEAL";
+export const GENDER_REVEAL_TITLE = "ATTENTION • GENDER REVEAL";
+export const GENDER_REVEAL_NO_COLOUR = "COULEUR INTÉRIEURE À CONFIRMER";
 
 // Alertes en bas de l'étiquette : bandeau noir, texte blanc, triangle
 // « attention » DESSINÉ (pas le caractère ⚠, qu'une police ou l'imprimante
@@ -651,17 +765,20 @@ export const NIIMBOT_COLUMNS = [
   "Date", "Heure", "Client", "Commande", "Repère", "Statut", "Produit", "Goût", "Bougie", "Base", "Design", "Déco", "Couleur déco",
   "Texte", "Couleur texte", "Style texte", "Alertes", "Détails",
 ] as const;
+// (Gender Reveal : « ATTENTION • GENDER REVEAL — VANILLE • INTÉRIEUR ROSE » dans Goût, Alertes et Détails.)
 
 /** Une ligne par gâteau. « Détails » regroupe les champs remplis (un par
  *  ligne), pour un modèle à une seule zone de texte sans lignes vides. */
 export function niimbotRow(c: CakeLabel): Record<(typeof NIIMBOT_COLUMNS)[number], string> {
-  const alertText = (c.alerts ?? []).map((a) => `ATTENTION : ${a}`).join("\n");
+  const grText = c.genderReveal ? `${GENDER_REVEAL_TITLE} — ${c.genderReveal}` : "";
+  const otherAlerts = (c.alerts ?? []).map((a) => `ATTENTION : ${a}`).join("\n");
+  const alertText = [grText, otherAlerts].filter(Boolean).join("\n");
   const details = [
     c.badge === "to_accept" ? TO_ACCEPT : "",
     c.timeLine ?? "",
     c.productLine,
-    c.flavour ? `Goût : ${c.flavour}` : "",
-    c.candle ? `Bougie : ${c.candle}` : "",
+    grText || (c.flavour ? `Goût : ${c.flavour}` : ""),
+    c.candle ? `Bougies :\n${c.candle}` : "",
     c.base ? `Base : ${c.base}` : "",
     c.design ? `Design : ${c.design}` : "",
     c.decoType ? `Déco : ${c.decoType}` : "",
@@ -669,11 +786,11 @@ export function niimbotRow(c: CakeLabel): Record<(typeof NIIMBOT_COLUMNS)[number
     c.cakeText ? `Texte : ${c.cakeText}` : "",
     c.textColour ? `Couleur texte : ${c.textColour}` : "",
     c.textStyle ? `Style texte : ${c.textStyle}` : "",
-    alertText,
+    otherAlerts,
   ].filter(Boolean).join("\n");
   return {
     Date: c.dateText, Heure: c.timeLine ?? "", Client: c.customer, Commande: c.orderNumber ?? "", Repère: c.marker ?? "", Statut: c.badge === "to_accept" ? "À ACCEPTER" : "",
-    Produit: c.productLine, Goût: c.flavour ?? "", Bougie: c.candle ?? "", Base: c.base ?? "", Design: c.design ?? "", Déco: c.decoType ?? "", "Couleur déco": c.colours ?? "",
+    Produit: c.productLine, Goût: grText || (c.flavour ?? ""), Bougie: c.candle ?? "", Base: c.base ?? "", Design: c.design ?? "", Déco: c.decoType ?? "", "Couleur déco": c.colours ?? "",
     Texte: c.cakeText ?? "", "Couleur texte": c.textColour ?? "", "Style texte": c.textStyle ?? "", Alertes: alertText, Détails: details,
   };
 }

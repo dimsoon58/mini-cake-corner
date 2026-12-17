@@ -9,6 +9,7 @@ import boxRetro from "@/assets/box-retro.png";
 import boxMedium from "@/assets/box-medium.png";
 import boxLarge from "@/assets/box-large.png";
 import boxRectangle from "@/assets/home-cat-rectangle.jpg";
+import boxRectangleM from "@/assets/box-rectangle-m.webp";
 import rectangleSignature from "@/assets/rectangle-signature.jpg";
 import rectangleRaspberries from "@/assets/rectangle-raspberries.jpg";
 import rectangleFlowers from "@/assets/rectangle-flowers.jpg";
@@ -90,8 +91,11 @@ import candleBlueCar from "@/assets/candle-blue-car-new.png";
 import candleYellowCar from "@/assets/candle-yellow-car-new.png";
 import candleHeart from "@/assets/candle-heart-new.png";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_HEARTS_PRICE, GOLD_TEXT_EXTRA, GOLD_TEXT_PRICE } from "@/lib/goldOptions";
+import { isRetiredColour } from "@/lib/retiredColours";
+import { DARK_COLOUR_EXTRA, DARK_COLOUR_PRICE, EXTRA_COLOUR_IDS, darkColourName, extraColoursCount, extraColoursName, extraColoursPrice } from "@/lib/colourRules";
 
-export const baseColors = [
+// Toutes les couleurs, retirées comprises : pour AFFICHER les commandes passées.
+export const allBaseColors = [
   { id: "white", name: "White", color: "#FFFFFF" },
   { id: "cream", name: "Cream", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", color: "#FFE4EC" },
@@ -117,6 +121,9 @@ export const baseColors = [
   { id: "black", name: "Black", color: "#000000" },
 ];
 
+// Couleurs proposées aux clients et dans l'admin (sans les couleurs retirées).
+export const baseColors = allBaseColors.filter((c) => !isRetiredColour(c.id));
+
 // Couleur du texte : couleurs du site + Gold (peinture dorée, supplément selon la taille).
 export const textColors = [...baseColors, GOLD_COLOUR];
 
@@ -126,7 +133,7 @@ export const sizes = [
   { id: "medium", name: "Medium", description: "Great for up to 8 people", price: 85, image: boxMedium },
   { id: "large", name: "Large", description: "Ideal for up to 16 people", price: 165, image: boxLarge },
   // The Rectangle Cake M (02.12.2026) — le L garde l'id et le nom "Rectangle" (commandes passées inchangées).
-  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", description: "Approx. 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangle },
+  { id: RECTANGLE_M_SIZE, name: "Rectangle M · 40 servings", description: "Approx. 40 servings", price: RECTANGLE_M_BASE_PRICE, image: boxRectangleM },
   { id: "rectangle", name: "Rectangle", description: "Perfect for larger gatherings", price: 450, image: boxRectangle },
 ];
 
@@ -228,7 +235,18 @@ export const styles = [
   { id: "rectangle-signature", name: "Signature Rectangle Cake", price: { rectangle: 30, [RECTANGLE_M_SIZE]: 30 } as Record<string, number>, image: rectangleSignature },
   { id: "rectangle-raspberries", name: "Raspberries Rectangle Cake", price: { rectangle: 60, [RECTANGLE_M_SIZE]: 60 } as Record<string, number>, image: rectangleRaspberries },
   { id: "rectangle-flowers", name: "Flowers Rectangle Cake", price: { rectangle: 45, [RECTANGLE_M_SIZE]: 45 } as Record<string, number>, image: rectangleFlowers },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris. PHOTOS PROVISOIRES
+  // (aucune photo de ces gâteaux pour l'instant) : à remplacer par les vraies.
+  { id: "raspberry-cloud", name: "Raspberry Cloud", price: { retro: 6, medium: 8, large: 15, [RECTANGLE_M_SIZE]: 20 } as Record<string, number>, image: rectangleRaspberries },
+  { id: "ruby-sparkle", name: "Ruby Sparkle", price: { retro: 8, medium: 10, large: 17, [RECTANGLE_M_SIZE]: 23 } as Record<string, number>, image: rectangleRaspberries },
 ];
+
+// Noms français des designs qui en ont un (les autres gardent leur nom anglais
+// partout). Serveur : CAKE_DESIGN_NAMES_FR dans _shared/rectangle-m.ts — garder en phase.
+export const styleNamesFr: Record<string, string> = {
+  "raspberry-cloud": "Nuage de Framboises",
+  "ruby-sparkle": "Éclat Rubis",
+};
 
 export const extraDescriptions: Record<string, string> = {
   "cherries": "Candied cherries placed on top of the cake.",
@@ -269,16 +287,24 @@ export const extras = [
   { id: "sprinkles", name: "Sprinkles", price: { bento: 3, retro: 4, medium: 5, large: 6, rectangle: 10 } as Record<string, number>, image: extraSprinkles },
   { id: "gems", name: "Gems", price: { bento: 5, retro: 8, medium: 15, large: 25 } as Record<string, number>, image: designGemsWithoutBorder },
   // Commandes manuelles seulement (27.11.2026) : intérieur Gender Reveal sur n'importe quel design.
-  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 } as Record<string, number> },
+  // Depuis le 10.12.2026 aussi sur le site (Gender Reveal avec un style de déco).
+  { id: "gender-reveal", name: "Gender Reveal", price: { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 } as Record<string, number> },
   // Option Gold (01.12.2026) : suppléments AUTOMATIQUES (jamais cochés à la
   // main), ajoutés quand le texte ou les cœurs du Heart Bomb sont dorés —
   // voir src/lib/goldOptions.ts.
   { id: GOLD_TEXT_EXTRA, name: "Gold text", price: GOLD_TEXT_PRICE },
   { id: GOLD_HEARTS_EXTRA, name: "Gold hearts", price: GOLD_HEARTS_PRICE },
+  // Règles de couleurs (10.12.2026) : supplément AUTOMATIQUE par couleur
+  // au-delà des couleurs incluses (prix selon la taille) — voir src/lib/colourRules.ts.
+  ...EXTRA_COLOUR_IDS.map((id) => ({ id, name: extraColoursName(extraColoursCount(id)), price: extraColoursPrice(extraColoursCount(id)) })),
+  // Supplément couleur foncée (10.12.2026) : AUTOMATIQUE dès qu'il y a du noir
+  // ou du bordeaux en base ou en décor.
+  { id: DARK_COLOUR_EXTRA, name: darkColourName(), price: DARK_COLOUR_PRICE as Record<string, number> },
 ];
 
-// Suppléments qui suivent une couleur (Gold) : jamais proposés comme case à cocher.
-export const AUTO_EXTRAS = GOLD_EXTRA_IDS;
+// Suppléments qui suivent les couleurs (Gold, couleurs du Shag) : jamais
+// proposés comme case à cocher.
+export const AUTO_EXTRAS = [...GOLD_EXTRA_IDS, ...EXTRA_COLOUR_IDS, DARK_COLOUR_EXTRA];
 
 // Extras réservés aux commandes manuelles de l'admin : jamais proposés au
 // panier public (le catalogue public a sa propre liste).
@@ -448,6 +474,9 @@ export const designExcludedExtras: Record<string, string[]> = {
   "normal-with-border": [],
   "sprinkles-with-border": ["sprinkles"],
   "retro-vintage": ["retro", "pearl-border"],
+  // Collection Originale (09.12.2026) : mêmes extras que le Retro Cake.
+  "raspberry-cloud": ["retro", "pearl-border"],
+  "ruby-sparkle": ["retro", "pearl-border"],
   "golden-cake": ["retro", "pearl-border", "glitter", "glitter-base", "glitter-cherries", "glitter-in-the-air", "sprinkles"],
   "rainbow-cake": ["retro", "sprinkles", "printed-picture"],
   "shag-cake": ["retro", "heart", "printed-picture"],

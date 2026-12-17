@@ -15,6 +15,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { PRODUCT_LABELS, sizeLabel, shapeLabel, designLabel, splitComment, colourSwatches } from "@/lib/orderLabels";
 import { itemDisplayImage } from "@/lib/itemDisplayImage";
 import { ManualOrderPanel } from "@/components/admin/manual-order/ManualOrderPanel";
+import { DeleteManualOrderPanel } from "@/components/admin/manual-order/DeleteManualOrderPanel";
 import { CustomerDetailsEditor } from "@/components/admin/manual-order/CustomerDetailsEditor";
 import { ReferencePhotos } from "@/components/ReferencePhotos";
 import { ProductionSteps } from "@/components/admin/ProductionSteps";
@@ -26,9 +27,11 @@ import { EditOrderItemDialog } from "@/components/admin/EditOrderItemDialog";
 import { OrderEditsPanel } from "@/components/admin/OrderEditsPanel";
 import { OrderItemChanges, type ItemChange } from "@/components/admin/OrderItemChanges";
 import { GiftCardOrderPanel } from "@/components/admin/GiftCardOrderPanel";
-import { CHANNEL_LABELS, MANUAL_STATUS_LABELS, manualStatusOf, INSIDE_COLOURS } from "@/lib/manualOrders";
+import { CHANNEL_LABELS, manualStatusLabel, INSIDE_COLOURS } from "@/lib/manualOrders";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
+import { candleLines } from "@/lib/candleLines";
+import { CandleLinesView } from "@/components/CandleLinesView";
 
 // pending/approved/rejected/cancelled -> the French/English label actually
 // shown for the header decision badge. Same lookup as AdminOrders.tsx's own
@@ -424,11 +427,10 @@ const AdminOrder = () => {
   const isMultiDate = fulfillments.length > 1;
 
   // What must never be missed, summed up at the top of the order.
-  const candleLines: string[] = items
-    .filter((it: any) => it.candle_name || it.product === "candles")
-    .map((it: any) => it.candle_name
-      ? `${it.candle_name}${it.candle_quantity && !/×\s*\d/.test(it.candle_name) ? ` ×${it.candle_quantity}` : ""}`
-      : t("Candles", "Bougies"));
+  // Bougies : une ligne par variante (« 2 × Bougie chiffre 3 · Or »), par article.
+  const candleGroups = items
+    .map((it: any, i: number) => ({ index: i, lines: it.product === "workshop" || it.production_status === "cancelled" ? [] : candleLines(it, lang) }))
+    .filter((g) => g.lines.length > 0);
   const deliveryStops = (isMultiDate ? fulfillments : [order])
     .filter((f: any) => f?.delivery_method === "delivery")
     .map((f: any) => ({ date: f.pickup_delivery_date as string | null, slot: f.pickup_delivery_slot as string | null, address: f.delivery_address as string | null }));
@@ -472,8 +474,8 @@ const AdminOrder = () => {
                 // Admin-created manual order: draft / awaiting payment / paid /
                 // cancelled (its order_validation is 'approved' from creation,
                 // so the Accept/Refuse badge below would read "accepted").
-                <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${MANUAL_STATUS_LABELS[manualStatusOf(order)].className}`}>
-                  {t(MANUAL_STATUS_LABELS[manualStatusOf(order)].en, MANUAL_STATUS_LABELS[manualStatusOf(order)].fr)}
+                <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${manualStatusLabel(order).className}`}>
+                  {t(manualStatusLabel(order).en, manualStatusLabel(order).fr)}
                 </span>
               ) : (
               <span className={`text-[11px] uppercase tracking-[0.105em] px-2 py-0.5 ${
@@ -492,7 +494,7 @@ const AdminOrder = () => {
           </div>
 
           {/* Delivery and candles: impossible to miss */}
-          {(deliveryStops.length > 0 || candleLines.length > 0) && (
+          {(deliveryStops.length > 0 || candleGroups.length > 0) && (
             <div className="space-y-2">
               {deliveryStops.map((d, i) => (
                 <div key={i} className="flex items-start gap-3 border-2 border-sky-700 bg-sky-50 px-4 py-3 text-sky-950">
@@ -504,12 +506,17 @@ const AdminOrder = () => {
                   </div>
                 </div>
               ))}
-              {candleLines.length > 0 && (
+              {candleGroups.length > 0 && (
                 <div className="flex items-start gap-3 border-2 border-yellow-500 bg-yellow-100 px-4 py-3 text-yellow-950">
                   <Flame className="w-5 h-5 mt-0.5 shrink-0" />
                   <div className="text-sm">
                     <p className="font-semibold uppercase tracking-wide">{t("Candles to add", "Bougies à ajouter")}</p>
-                    {candleLines.map((c, i) => <p key={i}>{c}</p>)}
+                    {candleGroups.map((g) => (
+                      <div key={g.index} className="mt-1">
+                        {candleGroups.length > 1 && <p className="text-xs font-semibold text-yellow-900/80">{t("Item", "Article")} {g.index + 1}</p>}
+                        <CandleLinesView lines={g.lines} className="space-y-0.5 text-base" />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -518,6 +525,11 @@ const AdminOrder = () => {
 
           {order.created_via === "admin" && !employee && (
             <ManualOrderPanel order={order} items={items} invoiceUrl={invoiceUrl} onChanged={() => setReloadKey((k) => k + 1)} />
+          )}
+
+          {/* 15.12.2026 : « Supprimer la commande » (suppression logique, commandes de l'Admin). */}
+          {order.created_via === "admin" && !employee && order.id && (
+            <DeleteManualOrderPanel order={order} items={items} onChanged={() => setReloadKey((k) => k + 1)} />
           )}
 
           {/* F47 : modifier une commande du site, ou manuelle déjà payée (Mel / Eli). */}
@@ -640,9 +652,7 @@ const AdminOrder = () => {
                 {t("Order Items", "Articles de la commande")} ({items.length})
               </h3>
               {items.map((item: any, i: number) => {
-                const candlesList = item.candle_name
-                  ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-                  : "";
+                const itemCandles = candleLines(item, lang);
 
                 if (item.product === "workshop") {
                   return (
@@ -683,6 +693,7 @@ const AdminOrder = () => {
                   designImageUrl: item.design_image_url,
                   referenceImages: item.reference_images,
                   candleName: item.candle_name,
+                  candles: item.candles,
                   design: item.design,
                   comment: item.item_comment,
                 });
@@ -728,7 +739,7 @@ const AdminOrder = () => {
                         {item.design && (
                           <DetailRow
                             label={t("Design / Style", "Design / Style")}
-                            value={`${designLabel(item.design)}${designPhoto ? ` — ${t("Photo", "Photo")} ${designPhoto}` : ""}`}
+                            value={`${designLabel(item.design, lang)}${designPhoto ? ` — ${t("Photo", "Photo")} ${designPhoto}` : ""}`}
                           />
                         )}
                         <ColourRow label={t("Base Colour", "Couleur de base")} items={colourSwatches(item.base_color, lang)} />
@@ -770,9 +781,13 @@ const AdminOrder = () => {
                             value={employee ? t("Fruits as decoration", "Fruits en décoration") : `CHF ${Number(item.fruit_supplement).toFixed(2)} (${t("included in the price", "compris dans le prix")})`}
                           />
                         )}
-                        {candlesList && (
-                          <div className="flex items-center gap-2 my-1 px-2 py-1.5 bg-yellow-100 border border-yellow-500 text-yellow-950 text-sm font-semibold">
-                            <Flame className="w-4 h-4 shrink-0" /> {t("Candles", "Bougies")} : {candlesList}
+                        {itemCandles.length > 0 && (
+                          <div className="flex items-start gap-2 my-1 px-2 py-1.5 bg-yellow-100 border border-yellow-500 text-yellow-950 text-sm">
+                            <Flame className="w-4 h-4 mt-0.5 shrink-0" />
+                            <div>
+                              <p className="font-semibold">{t("Candles", "Bougies")}</p>
+                              <CandleLinesView lines={itemCandles} />
+                            </div>
                           </div>
                         )}
                         <DetailRow label={t("Special Instructions", "Instructions particulières")} value={comment} />
@@ -887,7 +902,7 @@ const AdminOrder = () => {
               );
             })()}
             <DetailRow label={t("Status", "Statut")} value={
-              isAdminManual ? t(MANUAL_STATUS_LABELS[manualStatusOf(order)].en, MANUAL_STATUS_LABELS[manualStatusOf(order)].fr) :
+              isAdminManual ? t(manualStatusLabel(order).en, manualStatusLabel(order).fr) :
               decisionState === "pending" ? t("Pending your decision", "En attente de votre décision") :
               decisionState === "approved" ? t("Approved", "Validée") :
               decisionState === "rejected" ? t("Refused", "Refusée") :

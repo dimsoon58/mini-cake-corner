@@ -53,6 +53,7 @@ serve(async (req) => {
     // term can never alter the PostgREST « or » filter.
     const search = typeof body?.search === "string" ? body.search.trim() : "";
     const term = search.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
+    const showDeleted = body?.showDeleted === true && caller.role === "admin";
 
     // Summary columns only — full order detail (items, fulfillments, every
     // column) stays behind get-order-detail, opened per-order from the list.
@@ -68,13 +69,16 @@ serve(async (req) => {
     let query = supabase
       .from("orders")
       .select(
-        "id, order_number, order_source, first_name, last_name, email, total_amount, payment_status, order_validation, physical_validation, fulfillment_type, order_failure_reason, pickup_delivery_date, delivery_method, created_at",
+        "id, order_number, order_source, first_name, last_name, email, total_amount, payment_status, order_validation, physical_validation, fulfillment_type, order_failure_reason, pickup_delivery_date, delivery_method, created_at, deleted_at",
       )
       // Brouillons de commandes manuelles (13.10.2026) : visibles seulement dans
       // « Commandes manuelles », jusqu'à leur confirmation.
       .not("is_draft", "is", true)
       .order("created_at", { ascending: false })
       .range(from, from + PAGE_SIZE);
+    // Commandes supprimées (15.12.2026) : cachées ; « Afficher les supprimées »
+    // (admin) montre seulement elles.
+    query = showDeleted ? query.not("deleted_at", "is", null) : query.is("deleted_at", null);
     if (search && !term) {
       return new Response(JSON.stringify(forCaller(caller, { orders: [], page, pageSize: PAGE_SIZE, hasMore: false })), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },

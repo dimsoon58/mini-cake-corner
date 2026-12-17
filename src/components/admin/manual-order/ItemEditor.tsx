@@ -1,4 +1,7 @@
+import { NUMBER_CANDLE_SOLD_OUT_UNTIL, SOLD_OUT_NUMBER_DIGITS } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useRef, useState } from "react";
+import { DARK_COLOUR_EXTRA, EXTRA_COLOUR_IDS, SHAG_STYLE, darkColourExtrasFor, colourExtrasFor, colourUsage, type ColourContext } from "@/lib/colourRules";
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, withGoldExtras } from "@/lib/goldOptions";
 import { RECTANGLE_L_SIZE, RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react";
@@ -9,7 +12,7 @@ import { colourFr } from "@/data/catalogLabelsFr";
 import { CHRISTMAS_CAKES, CHRISTMAS_LOGS } from "@/data/christmas";
 import {
   BUTTERFLY_COLOURS,
-  COLOURS,
+  coloursWithPicked,
   type ColourOption,
   colourNeeds,
   GLITTER_CHERRIES_COLOURS,
@@ -32,11 +35,14 @@ import {
   labelSize,
   type ManualOrderCatalog,
   MAX_EXTRA_QUANTITY,
+  OFFERED_SEAT_REASONS,
+  offeredSeatsOf,
   parseColours,
   PRODUCT_OPTIONS,
   type ProductId,
   QUANTITY_EXTRAS,
   type QuoteResult,
+  withOfferedSeats,
 } from "@/lib/manualOrders";
 
 // One product of an Admin manual order. Only the fields that apply to the
@@ -57,6 +63,13 @@ type Props = {
   onRemove: () => void;
 };
 
+// Règles de couleurs (10.12.2026) : pas de couleur de base sur un Shag.
+const adminColourCtx = (it: EditorItem): ColourContext => ({
+  style: it.design, size: it.size,
+  baseColor: it.design === SHAG_STYLE ? "" : it.base_color,
+  decorationColor: it.decoration_color, textColor: it.text_color, cakeText: it.cake_text,
+});
+
 export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, onRemove }: Props) => {
   const { t, lang } = useLang();
   const l = lang === "en" ? "en" : "fr";
@@ -65,7 +78,13 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const set = (patch: Partial<EditorItem>) => {
     const next = { ...item, ...patch };
     if (next.product === "bento_cake" || next.product === "rectangle_cake") {
-      next.extras = withGoldExtras(next.extras, { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color });
+      next.extras = [
+        ...withGoldExtras(next.extras.filter((e) => !EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA), { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color }),
+        // Règles de couleurs (10.12.2026) : couleurs au-delà des incluses, prix selon la taille.
+        ...colourExtrasFor(adminColourCtx(next)),
+        // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+        ...darkColourExtrasFor({ size: next.size, baseColor: next.base_color, decorationColor: next.decoration_color }),
+      ];
     }
     onChange(next);
   };
@@ -109,11 +128,14 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const changeDesign = (design: string) => {
     if (!design.startsWith("noel-")) {
       // Design Gender Reveal : l'extra « Gender Reveal » est retiré (déjà compris).
-      const keepExtras = design === "gender-reveal" ? { extras: item.extras.filter((e) => e !== "gender-reveal") } : {};
-      if (!noelCake) { set({ design, ...keepExtras }); return; }
+      const nextExtras = design === "gender-reveal" ? item.extras.filter((e) => e !== "gender-reveal") : item.extras;
+      const keepExtras = design === "gender-reveal" ? { extras: nextExtras } : {};
+      // Gender Reveal : goût hors Vanille / Red Velvet / Chocolat (± sans gluten) retiré.
+      const grOk = (f: string) => flavourAllowedForDesign(f, design, nextExtras);
+      if (!noelCake) { set({ design, flavors: item.flavors.filter(grOk), ...keepExtras }); return; }
       const s = item.size ?? "bento";
       const okFlavours = (catalog.cake.flavours[s] ?? []).map((f) => f.id);
-      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f)), ...keepExtras });
+      set({ design, shape: "round", flavors: item.flavors.filter((f) => okFlavours.includes(f) && grOk(f)), ...keepExtras });
       return;
     }
     const prices = noel?.cakes.find((c) => c.id === design)?.prices ?? {};
@@ -133,7 +155,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
       <select value={item.design ?? ""} onChange={(e) => changeDesign(e.target.value)} className={field} data-testid="design-select">
         {noelCake && !designs.includes(item.design ?? "") && <option value={item.design ?? ""} hidden>{noelName(item.design ?? "")}</option>}
         <optgroup label={t("Designs", "Designs")}>
-          {(noelCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : designs).map((d) => <option key={d} value={d}>{labelDesign(d)}</option>)}
+          {(noelCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : designs).map((d) => <option key={d} value={d}>{labelDesign(d, l)}</option>)}
         </optgroup>
         {item.product === "bento_cake" && noel && (
           <optgroup label={t("Christmas", "Noël")}>
@@ -147,10 +169,11 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const isCake = (item.product === "bento_cake" || item.product === "rectangle_cake") && !noelCake;
   const size = item.size ?? "";
   const shapes = isCake ? catalog.cake.shapes[size] ?? [] : item.product === "diy_kit" ? catalog.kit.shapes : [];
-  const flavours = isCake ? catalog.cake.flavours[size] ?? [] : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
+  // Gender Reveal (design ou extra) : Vanille, Red Velvet, Chocolat (± sans gluten) seulement.
+  const flavours = isCake ? (catalog.cake.flavours[size] ?? []).filter((f) => flavourAllowedForDesign(f.id, item.design, item.extras)) : item.product === "diy_kit" ? catalog.kit.flavours : catalog.dotCakes.flavours;
   const designs = isCake ? [...(catalog.cake.designs[size] ?? []), ...(catalog.cake.inspirationDesigns[size] ?? [])] : [];
   // L'extra « Gender Reveal » n'a pas de sens sur le design Gender Reveal (déjà compris).
-  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e)) : [];
+  const extras = isCake ? (catalog.cake.extras[size] ?? []).filter((e) => !(e === "gender-reveal" && item.design === "gender-reveal") && !GOLD_EXTRA_IDS.includes(e) && !EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA) : [];
   const pack = item.product === "dot_cakes" ? catalog.dotCakes.packs.find((p) => p.id === item.size) : undefined;
   const session = item.product === "workshop" ? catalog.workshops.find((s) => s.id === item.workshop_session_id) : undefined;
 
@@ -218,6 +241,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
               {catalog.candles.catalogue.map((cc) => <option key={cc.id} value={cc.id}>{labelCandle(cc.id, l)}</option>)}
             </select>
             {isNumber ? (
+              <>
               <input
                 value={(c.digits ?? []).join("")}
                 onChange={(e) => {
@@ -229,6 +253,14 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                 placeholder={t("Digits, e.g. 30", "Chiffres, ex. 30")}
                 className={cn(field, "w-28")}
               />
+              {/* Bougies chiffres épuisées (03.12.2026) : avertissement seulement en commande manuelle. */}
+              {(c.digits ?? []).some((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)) && (
+                <span className="text-xs text-amber-800" data-testid="number-candle-sold-out-warning">
+                  {t(`Sold out until ${NUMBER_CANDLE_SOLD_OUT_UNTIL.split("-").reverse().join(".")}: ${(c.digits ?? []).filter((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)).join(", ")}`,
+                    `Épuisé jusqu'au ${NUMBER_CANDLE_SOLD_OUT_UNTIL.split("-").reverse().join(".")} : ${(c.digits ?? []).filter((d) => SOLD_OUT_NUMBER_DIGITS.includes(d)).join(", ")}`)}
+                </span>
+              )}
+              </>
             ) : (
               <input
                 type="number"
@@ -262,10 +294,26 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   // Decoration: several colours can be ticked (stored as "pink, gold").
   const renderColourChips = () => {
     const picked = parseColours(item.decoration_color);
+    // Règles de couleurs (10.12.2026) : couleurs incluses selon la taille,
+    // puis payantes (écriture d'une autre couleur comprise), maximum par taille.
+    const u = colourUsage(adminColourCtx(item));
+    const shagNote = u && (
+      <p className={cn("basis-full text-xs mt-1", u.over ? "text-destructive font-medium" : "text-muted-foreground")} data-testid="shag-colour-note">
+        {u.over
+          ? t(`Too many colours: at most ${u.rule.max} in this size (text colour included if it isn't on the cake).`,
+              `Trop de couleurs : ${u.rule.max} au maximum dans cette taille (écriture comprise si elle n'est pas une couleur du gâteau).`)
+          : u.extra > 0
+            ? t(`${u.used} colours${u.textNew ? " (text included)" : ""}: ${u.rule.included} included + ${u.extra} × CHF ${u.rule.price} = CHF ${u.extra * u.rule.price} (added automatically)`,
+                `${u.used} couleurs${u.textNew ? " (écriture comprise)" : ""} : ${u.rule.included} incluse(s) + ${u.extra} × CHF ${u.rule.price} = CHF ${u.extra * u.rule.price} (ajouté automatiquement)`)
+            : t(`${u.rule.included} included, then + CHF ${u.rule.price} per colour (max ${u.rule.max}).`,
+                `${u.rule.included} incluse(s), puis + CHF ${u.rule.price} par couleur (${u.rule.max} au maximum).`)}
+      </p>
+    );
     return (
+      <>
       <div className="flex flex-wrap gap-1.5">
         {/* Option Gold : cœurs dorés, Heart Bomb seulement. */}
-        {[...COLOURS, ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
+        {[...coloursWithPicked(picked), ...(item.design === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, size) ? [{ ...GOLD_COLOUR, name: `Or (peinture dorée)${goldExtraPrice(GOLD_HEARTS_EXTRA, size) > 0 ? ` + ${goldExtraPrice(GOLD_HEARTS_EXTRA, size)} CHF` : ""}` }] : [])].map((c) => {
           const on = picked.includes(c.id);
           return (
             <button
@@ -284,6 +332,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
           );
         })}
       </div>
+      {shagNote}
+      </>
     );
   };
 
@@ -313,7 +363,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   const renderColourSelect = (id: string, value: string, onPick: (v: string) => void, gold?: string) => (
     <select id={id} value={value} onChange={(e) => onPick(e.target.value)} className={field}>
       <option value="">{t("—", "—")}</option>
-      {COLOURS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {coloursWithPicked([value]).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       {gold && goldAvailableFor(gold, size) && <option value={GOLD_COLOUR.id}>{t("Gold (gold paint)", "Or (peinture dorée)")}{goldExtraPrice(gold, size) > 0 ? ` + ${goldExtraPrice(gold, size)} CHF` : ""}</option>}
     </select>
   );
@@ -455,7 +505,10 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                       <input
                         type="checkbox"
                         checked={count > 0}
-                        onChange={(ev) => set({ extras: ev.target.checked ? [...item.extras, e] : item.extras.filter((x) => x !== e) })}
+                        onChange={(ev) => {
+                          const next = ev.target.checked ? [...item.extras, e] : item.extras.filter((x) => x !== e);
+                          set({ extras: next, flavors: item.flavors.filter((f) => flavourAllowedForDesign(f, item.design, next)) });
+                        }}
                       />
                       {labelExtra(e)}
                     </label>
@@ -646,7 +699,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                 <option value="">{t("Choose…", "Choisir…")}</option>
                 {catalog.workshops.map((s) => (
                   <option key={s.id} value={s.id} disabled={!s.isOpen}>
-                    {s.date} {s.time ?? ""} — {s.type === "paint" ? t("Paint", "Peinture") : "Signature"} — CHF {s.unitPrice} — {s.remainingSeats} {t("seats left", "places restantes")}{!s.isOpen ? ` (${t("closed", "fermée")})` : ""}
+                    {s.date} {s.time ?? ""} — {s.type === "paint" ? t("Paint", "Peinture") : s.type === "piping" ? t("Piping", "Pochage") : "Signature"} — CHF {s.unitPrice} — {s.remainingSeats} {t("seats left", "places restantes")}{!s.isOpen ? ` (${t("closed", "fermée")})` : ""}
                   </option>
                 ))}
               </select>
@@ -660,6 +713,29 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
             <div>
               <label className={label}>{t("Seats", "Places")}</label>
               <input type="number" min={1} value={item.workshop_participants ?? 1} onChange={(e) => setParticipants(Number(e.target.value))} className={field} />
+            </div>
+            {/* 15.12.2026 : places offertes (concours, collaboration…) — comptées dans la session et la Production, à CHF 0. */}
+            <div data-testid="offered-seats">
+              <label className={label}>{t("Offered seats", "Places offertes")}</label>
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={Number(item.workshop_participants) || 1}
+                  value={offeredSeatsOf(item.free_options, item.workshop_participants)}
+                  onChange={(e) => {
+                    const n = Math.max(0, Math.min(Number(e.target.value) || 0, Number(item.workshop_participants) || 1));
+                    set({ free_options: withOfferedSeats(n), offered_reason: n > 0 ? item.offered_reason ?? null : null });
+                  }}
+                  className={cn(field, "w-20")}
+                />
+                {offeredSeatsOf(item.free_options, item.workshop_participants) > 0 && (
+                  <select value={item.offered_reason ?? ""} onChange={(e) => set({ offered_reason: e.target.value || null })} className={field} aria-label={t("Reason", "Raison")}>
+                    <option value="">{t("Reason?", "Raison ?")}</option>
+                    {OFFERED_SEAT_REASONS.map((r) => <option key={r.id} value={r.id}>{t(r.en, r.fr)}</option>)}
+                  </select>
+                )}
+              </div>
             </div>
             <div className="md:col-span-2">
               <label className={label}>{t("Sponge per participant", "Génoise par participant")}</label>
@@ -700,7 +776,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
                       aria-label={`${t("Colour", "Couleur")} ${ci + 1}`}
                     >
                       <option value="">{ci + 1}. {t("Colour?", "Couleur ?")}</option>
-                      {COLOURS.map((c) => <option key={c.id} value={c.id}>{ci + 1}. {c.name}</option>)}
+                      {coloursWithPicked([item.workshop_base_colors?.[ci] ?? ""]).map((c) => <option key={c.id} value={c.id}>{ci + 1}. {c.name}</option>)}
                     </select>
                   ))}
                 </div>

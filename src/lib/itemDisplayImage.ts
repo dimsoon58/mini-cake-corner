@@ -59,9 +59,11 @@ import candleNum7 from "@/assets/candle-number-7.png";
 import candleNum8 from "@/assets/candle-number-8.png";
 import candleNum9 from "@/assets/candle-number-9.png";
 
-// Fallback for a "candles" line with no candle_name at all (very old orders
-// predating this column) or a name that matches no known model.
-export const candlesFallback = candleHeart;
+// 09.12.2026 : plus de photo « par défaut » pour les bougies. C'était la
+// bougie cœur (candle-heart-new.png), montrée pour toute ligne « bougies »
+// sans candle_name, donc pour TOUTES les bougies seules des commandes
+// manuelles (le serveur n'écrit que le jsonb `candles`) et dans le calendrier
+// admin (qui ne passait pas le nom). Sans photo sûre : libellé seul.
 
 // order_items.candle_name's BASE name (before composeCandleName's " – "
 // suffix) -> that candle model's own photo. Must stay in sync with the
@@ -92,6 +94,31 @@ const CANDLE_NAME_IMAGE: Record<string, string> = {
   "Yellow Car": candleYellowCar,
 };
 
+// Identifiant du catalogue (order_items.candles[].id) -> photo du modèle.
+const CANDLE_ID_IMAGE: Record<string, string> = {
+  "silver-spiral": candleSilverSpiral,
+  "blue-ombre": candleBlueOmbre,
+  "thick-spiral": candleThickSpiral,
+  "pink-gold-spiral": candlePinkGoldSpiral,
+  "gold-spiral": candleGoldSpiral,
+  "spiral-champagne": candleChampagneSpiral,
+  "shiny-spiral": candleShinySpiral,
+  "spiral-pastel": candleSpiralPastel,
+  rainbow: candleRainbow,
+  "pink-ombre": candlePinkOmbre,
+  daisy: candleDaisy,
+  heart: candleHeart,
+  puppy: candlePuppy,
+  "teddy-bear": candleTeddyBear,
+  cherry: candleCherry,
+  ribbon: candleRibbon,
+  soccer: candleSoccer,
+  "pink-car": candlePinkCar,
+  "red-car": candleRedCar,
+  "blue-car": candleBlueCar,
+  "yellow-car": candleYellowCar,
+};
+
 const NUMBER_CANDLE_IMAGE: Record<string, string> = {
   "0": candleNum0, "1": candleNum1, "2": candleNum2, "3": candleNum3, "4": candleNum4,
   "5": candleNum5, "6": candleNum6, "7": candleNum7, "8": candleNum8, "9": candleNum9,
@@ -119,6 +146,46 @@ export function candleImageFromName(candleName: string | null | undefined): stri
   return CANDLE_NAME_IMAGE[baseName] ?? null;
 }
 
+/**
+ * Photo d'une ligne de bougies, d'après ce qui est enregistré : le jsonb
+ * `candles` (site ET commandes manuelles), sinon l'ancien texte `candle_name`.
+ * Une photo seulement si TOUTES les bougies de la ligne ont la même photo
+ * (même modèle ; pour la bougie chiffre, même chiffre). Les couleurs des
+ * spirales n'ont pas de photo à elles : la photo du modèle. Plusieurs
+ * modèles ou chiffres différents, ou modèle inconnu : null (libellé seul).
+ */
+export function candleImageFor(candles: unknown, candleName?: string | null): string | null {
+  const list = Array.isArray(candles) ? (candles as Record<string, unknown>[]).filter((c) => c && typeof c === "object" && c.id) : [];
+  if (list.length) {
+    const images = new Set<string | null>();
+    for (const c of list) {
+      const id = String(c.id);
+      if (id === "number-candle") {
+        const digits = Array.isArray(c.digits) && c.digits.length ? (c.digits as unknown[]).map(String) : c.digit ? [String(c.digit)] : [];
+        if (!digits.length) images.add(null);
+        for (const d of digits) images.add(NUMBER_CANDLE_IMAGE[d] ?? null);
+      } else {
+        images.add(CANDLE_ID_IMAGE[id] ?? null);
+      }
+    }
+    return images.size === 1 ? [...images][0] : null;
+  }
+  // Ancienne commande sans jsonb : une photo seulement si le texte ne nomme qu'un modèle.
+  if (!candleName) return null;
+  // Noms les plus longs d'abord : « Pink Gold Spiral » ne compte pas aussi comme « Gold Spiral ».
+  let rest = candleName;
+  const distinct: string[] = [];
+  for (const n of [...Object.keys(CANDLE_NAME_IMAGE), "Number Candle", "Bougie chiffre"].sort((x, y) => y.length - x.length)) {
+    if (rest.includes(n)) { distinct.push(n); rest = rest.split(n).join("§"); }
+  }
+  if (distinct.length !== 1) return null;
+  if (distinct[0] === "Number Candle" || distinct[0] === "Bougie chiffre") {
+    const digits = [...new Set(candleName.match(/\d/g) ?? [])];
+    return digits.length === 1 ? NUMBER_CANDLE_IMAGE[digits[0]] ?? null : null;
+  }
+  return CANDLE_NAME_IMAGE[distinct[0]] ?? null;
+}
+
 // Photo du catalogue pour un design enregistré (order_items.design).
 // Heart Bomb « [Preferred design: Option 2] » = photo avec bordures.
 export function designCatalogueImage(design: string | null | undefined, comment?: string | null): string | null {
@@ -141,6 +208,7 @@ export interface DisplayImageItem {
   referenceImages?: string[] | null;
   workshopType?: string | null;
   candleName?: string | null;
+  candles?: unknown;          // order_items.candles (jsonb)
 }
 
 export function itemDisplayImage(item: DisplayImageItem): string | null {
@@ -151,7 +219,7 @@ export function itemDisplayImage(item: DisplayImageItem): string | null {
   switch (item.product) {
     case "dot_cakes": return dotCakesFallback;
     case "diy_kit": return diyKitFallback;
-    case "candles": return candleImageFromName(item.candleName) ?? candlesFallback;
+    case "candles": return candleImageFor(item.candles, item.candleName);
     case "bento_cake":
     case "rectangle_cake": return designCatalogueImage(item.design, item.comment);
     case "christmas_log": return designCatalogueImage(item.design, item.comment);

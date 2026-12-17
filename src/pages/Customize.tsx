@@ -79,10 +79,11 @@ import designRibbons from "@/assets/design-ribbons-new.jpg";
 import designGlitterCherries from "@/assets/design-glitter-cherries-new.jpg";
 import extraSprinkles from "@/assets/extra-sprinkles.jpg";
 import { useSeo } from "@/hooks/useSeo";
+import { isRetiredColour } from "@/lib/retiredColours";
 
 const steps = ["Date", "Size", "Shape", "Flavor", "Style", "Text", "Extras", "Candles"];
 
-const baseColors = [
+const allBaseColorsList = [
   { id: "white", name: "White", color: "#FFFFFF" },
   { id: "cream", name: "Cream", color: "#FFF8E7" },
   { id: "pastel-pink", name: "Pastel Pink", color: "#FFE4EC" },
@@ -105,6 +106,8 @@ const baseColors = [
   { id: "dark-brown", name: "Dark Brown", color: "#654321" },
   { id: "black", name: "Black", color: "#000000" },
 ];
+// Couleurs retirées (10.12.2026) : plus proposées.
+const baseColors = allBaseColorsList.filter((c) => !isRetiredColour(c.id));
 
 // Text colors use the same palette as base colors
 const textColors = baseColors;

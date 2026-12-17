@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { isAdminEmail } from "@/lib/adminAccess";
 import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { cn } from "@/lib/utils";
-import { CHANNEL_LABELS, formatChf, labelShape, labelSize, MANUAL_STATUS_LABELS, type ManualStatus } from "@/lib/manualOrders";
+import { CHANNEL_LABELS, formatChf, labelShape, labelSize, MANUAL_STATUS_LABELS, manualStatusLabel, type ManualStatus } from "@/lib/manualOrders";
 import { PRODUCT_LABELS, flavorLabel } from "@/lib/orderLabels";
 import { allFlavors } from "@/data/customization";
 
@@ -256,8 +256,8 @@ const AdminManualOrders = () => {
                     </td>
                     <td className="py-2 px-3 text-right whitespace-nowrap font-semibold">{formatChf(o.finalAmount)}</td>
                     <td className="py-2 px-3">
-                      <span className={cn("inline-block px-2 py-0.5 text-[10px] uppercase tracking-wide whitespace-nowrap", MANUAL_STATUS_LABELS[o.status].className)}>
-                        {tr(MANUAL_STATUS_LABELS[o.status])}
+                      <span className={cn("inline-block px-2 py-0.5 text-[10px] uppercase tracking-wide whitespace-nowrap", manualStatusLabel({ total_amount: o.finalAmount }, o.status).className)}>
+                        {tr(manualStatusLabel({ total_amount: o.finalAmount }, o.status))}
                       </span>
                       {o.historical && (
                         <span className="block mt-0.5 w-fit px-2 py-0.5 text-[10px] uppercase tracking-wide border border-amber-400 bg-amber-50 text-amber-900">{t("Historical", "Historique")}</span>

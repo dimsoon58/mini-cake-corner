@@ -24,7 +24,14 @@ export interface ConfirmationMoney {
 export interface ConfirmationOpts {
   paymentDue?: boolean;   // manual order confirmed, to be paid on site (13.10.2026) — the order stays unpaid
   money?: ConfirmationMoney;
+  // Commande offerte (09.12.2026, Mel) : total CHF 0 — aucun prix, aucun
+  // montant, aucune mention de paiement, pas de facture jointe.
+  offered?: boolean;
 }
+
+/** Commande offerte : commande manuelle confirmée à CHF 0 (aucun paiement, pas de facture). */
+// deno-lint-ignore no-explicit-any
+export const isOfferedOrder = (order: any): boolean => order?.total_amount != null && Number(order.total_amount) === 0;
 
 const chf = (n: number) => (Number(n) || 0).toFixed(2);
 

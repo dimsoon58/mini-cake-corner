@@ -12,6 +12,7 @@ import {
   productLabel,
 } from "../_shared/cake-order-confirmation-email.ts";
 import { workshopTitle } from "../_shared/workshops.ts";
+import { candleLines } from "../_shared/candle-lines.ts";
 import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "../_shared/email-darkmode.ts";
 import {
   EMAIL_ACCENT_COLOR,
@@ -560,9 +561,12 @@ async function generateInvoicePdf(
       };
     }
 
-    const desc = item.size || item.design
-      ? physicalItemDescription(item, lang)
-      : tr("Custom cake", "Gâteau personnalisé");
+    // Bougies seules : « Bougies », chaque variante suit sur sa ligne (rowsForItem).
+    const desc = item.product === "candles"
+      ? tr("Candles", "Bougies")
+      : item.size || item.design
+        ? physicalItemDescription(item, lang)
+        : tr("Custom cake", "Gâteau personnalisé");
     const total = item.total ?? 0;
     return {
       description: desc,
@@ -571,6 +575,19 @@ async function generateInvoicePdf(
       total: formatInvoicePrice(total),
     };
   };
+
+  // Bougies (09.12.2026) : une ligne par variante sous l'article, quantité
+  // dans la colonne QUANTITÉ, prix compris dans celui de l'article (comme
+  // _shared/invoice-pdf.ts).
+  const rowsForItem = (item: any): InvoiceRow[] => [
+    rowForItem(item),
+    ...(item.product === "workshop" ? [] : candleLines(item, lang).map((l) => ({
+      description: l.label,
+      quantity: l.quantity != null ? String(l.quantity) : "",
+      unitPrice: "",
+      total: tr("incl.", "compris"),
+    }))),
+  ];
 
   // Count of real ordered products/workshops only — computed from `items`
   // directly, never from itemRows.length below, since grouping inserts extra
@@ -582,7 +599,7 @@ async function generateInvoicePdf(
   if (groupByFulfillment) {
     // Workshop lines first, exactly as before (never grouped by date — they
     // keep their own session date shown separately, not on the invoice).
-    const workshopRows = items.filter((it: any) => it.product === "workshop").map(rowForItem);
+    const workshopRows = items.filter((it: any) => it.product === "workshop").flatMap(rowsForItem);
     const sortedFulfillmentIds = Array.from(physicalFulfillmentIds).sort((a, b) => {
       const da = fulfillmentById.get(a)?.pickup_delivery_date ?? "";
       const db = fulfillmentById.get(b)?.pickup_delivery_date ?? "";
@@ -598,7 +615,7 @@ async function generateInvoicePdf(
       groupedRows.push(
         ...items
           .filter((it: any) => it.product !== "workshop" && it.fulfillment_id === fid)
-          .map(rowForItem),
+          .flatMap(rowsForItem),
       );
     }
     // Defensive only: a physical item with no fulfillment_id at all (should
@@ -606,13 +623,13 @@ async function generateInvoicePdf(
     // creation) — never silently dropped, just appended ungrouped.
     const ungroupedRows = items
       .filter((it: any) => it.product !== "workshop" && !it.fulfillment_id)
-      .map(rowForItem);
+      .flatMap(rowsForItem);
     itemRows = [...workshopRows, ...groupedRows, ...ungroupedRows];
   } else {
     // Exactly today's behaviour — one order always has one fulfillment while
     // MULTI_DATE_FULFILLMENT_ENABLED is false, so this is the only branch
     // that ever runs in production right now. Zero visual change.
-    itemRows = items.map(rowForItem);
+    itemRows = items.flatMap(rowsForItem);
   }
 
   // The itemised detail must reconcile exactly with the TOTAL. Order of the

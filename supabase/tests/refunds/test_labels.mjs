@@ -217,7 +217,7 @@ check("Simple : texte exact (accents, majuscules, ponctuation), couleur et écri
 const st = textOf(s).join(" | ");
 check("Simple : commentaire de la cliente → alerte, sans en imprimer le texte", s.alerts.join() === L.ALERT_COMMENT);
 check("Simple : rien d'interdit (notes, prix)", !/Merci beaucoup|Note client|CHF|45/i.test(st), st);
-check("Simple : heure sous la date, bougie sur une ligne (modèle et quantité)", st.includes("14:00 – 15:00") && st.includes("Bougie : ") && s.candle === "Gold Spiral ×2"
+check("Simple : heure sous la date, bougie : quantité d'abord puis modèle (09.12.2026)", st.includes("14:00 – 15:00") && st.includes("2 × | Bougie Spirale Or") && s.candle === "2 × Bougie Spirale Or"
   && st.indexOf("12.10.2026") < st.indexOf("14:00 – 15:00") && st.indexOf("14:00 – 15:00") < st.indexOf("Élodie Müller"), st);
 check("Simple : type de déco (Cerises) et lignes « Déco », « Couleur déco », « Style texte »", s.decoType === "Cerises" && st.includes("Déco : ") && st.includes("Couleur déco : ") && st.includes("Style texte : "), st);
 check("Simple : ordre date → client → commande en tête", st.indexOf("12.10.2026") < st.indexOf("Élodie Müller") && st.indexOf("Élodie Müller") < st.indexOf("ORD-261012-0001"));
@@ -244,8 +244,9 @@ check("Toutes les étiquettes : exactement 1 par gâteau", pages.length === cake
 const words = (t) => t.split(/\s+/).filter(Boolean);
 const printed = words(lp.flatMap((p) => L.pageText(p)).join(" "));
 check("Texte long : chaque mot du texte imprimé, dans l'ordre, sans perte", (() => { let k = 0; for (const w of words(longText)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
-check("Décoration longue : toutes les couleurs présentes", ["Rose", "Lavande", "Jaune Pastel", "Vert Pastel", "Bleu Ciel", "Blanc", "Or", "Roses : Rose Foncé", "Intérieur : Rose", "Papillons : Or", "Cerises pailletées : Rouge", "Paillettes : Blanc"]
+check("Décoration longue : toutes les couleurs présentes", ["Rose", "Lavande", "Jaune Pastel", "Vert Pastel", "Bleu Ciel", "Blanc", "Or", "Roses : Rose Foncé", "Papillons : Or", "Cerises pailletées : Rouge", "Paillettes : Blanc"]
   .every((w) => nb(lg.colours).includes(w)), lg.colours);
+
 const inBounds = pages.every((p) => p.ops.every((o) => o.type !== "text" || (o.x >= 16 && o.y >= 0 && o.y + o.font.size * 1.2 <= L.LABEL_H - 18 + 0.5
   && (o.align === "right" ? o.x - measure(o.text, o.font) >= 16 - 0.5 : o.x + measure(o.text, o.font) <= L.LABEL_W - 16 + 0.5))));
 check("Toutes les étiquettes : texte dans les marges (2 mm), rien hors format", inBounds);
@@ -261,9 +262,61 @@ const et = textOf(e).join(" | ");
 check("Champs vides : masqués (ni Base, ni Design, ni Couleurs, ni Texte)", !/Base :|Design :|Déco :|Couleur déco|TEXTE|Couleur texte|Style texte/.test(et) && e.missing.length === 0, et);
 const noFlavour = L.cakeLabelsFor({ ...items.find((i) => i.id === iEmpty), flavors: [], cake_text: "Bravo", text_color: null, order: { ...items.find((i) => i.id === iEmpty).order, first_name: "", last_name: "" } })[0];
 check("Informations essentielles manquantes signalées (goût, client, couleur du texte), rien d'inventé", ["goût", "nom du client", "couleur du texte"].every((x) => noFlavour.missing.includes(x)) && noFlavour.flavour === null && noFlavour.textColour === null);
+// Commande Instagram sans prénom ni nom : le pseudo est imprimé (10.12.2026).
+const igBase = items.find((i) => i.id === iEmpty);
+const igOnly = L.cakeLabelsFor({ ...igBase, order: { ...igBase.order, first_name: "", last_name: null, customer_instagram: "@mila.cakes" } })[0];
+check("Instagram seul : « @mila.cakes » imprimé comme nom du client, plus signalé manquant", igOnly.customer === "@mila.cakes" && !igOnly.missing.includes("nom du client") && textOf(igOnly).join(" | ").includes("@mila.cakes"), { c: igOnly.customer, t: textOf(igOnly) });
+const igWithName = L.cakeLabelsFor({ ...igBase, order: { ...igBase.order, first_name: "Mila", last_name: "", customer_instagram: "@mila.cakes" } })[0];
+check("Prénom présent : le prénom reste imprimé (pas le pseudo)", igWithName.customer === "Mila");
+check("Pseudo sans « @ » enregistré : « @ » ajouté ; pseudo vide = rien", L.labelCustomerName({ first_name: null, last_name: null, customer_instagram: "mila" }) === "@mila"
+  && L.labelCustomerName({ first_name: " ", last_name: "", customer_instagram: " " }) === "");
+const fnSrc = fs.readFileSync(path.join(ROOT, "functions/get-orders-for-labels/index.ts"), "utf8");
+check("get-orders-for-labels envoie le pseudo (gâteaux) et s'en sert sans nom (workshops)", /customer_instagram: \(o as/.test(fnSrc) && /\.trim\(\) \|\| String\(\(o as \{ customer_instagram/.test(fnSrc));
 
 // Type de déco : noms du site (minuscules, répétés), quantités des commandes manuelles, couleurs à part.
 const base0 = items.find((i) => i.id === iEmpty);
+
+// ── Gender Reveal (09.12.2026) : goût DANS un bloc encadré « ATTENTION • GENDER REVEAL » ──
+check("Gender Reveal : goût + intérieur dans le bloc, plus répétés dans Couleur déco", /INTÉRIEUR ROSE$/.test(lg.genderReveal ?? "") && !nb(lg.colours).includes("Intérieur"), [lg.genderReveal, lg.colours]);
+const grOf = (patch) => L.cakeLabelsFor({ ...base0, inside_color: null, design: "normal-with-border", extra: null, ...patch })[0].genderReveal;
+check("Gender Reveal Vanille + Rose → « VANILLE • INTÉRIEUR ROSE »", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "Rose" }) === "VANILLE • INTÉRIEUR ROSE", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "Rose" }));
+check("Gender Reveal Chocolat (nom enregistré « Chocolate ») + Bleu → « CHOCOLAT • INTÉRIEUR BLEU »", grOf({ design: "gender-reveal", flavors: ["Chocolate"], inside_color: "Bleu" }) === "CHOCOLAT • INTÉRIEUR BLEU", grOf({ design: "gender-reveal", flavors: ["Chocolate"], inside_color: "Bleu" }));
+check("Couleur en anglais (pink / blue) → ROSE / BLEU", grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "pink" }) === "VANILLE • INTÉRIEUR ROSE" && grOf({ design: "gender-reveal", flavors: ["vanilla"], inside_color: "blue" }) === "VANILLE • INTÉRIEUR BLEU");
+check("Extra admin « Gender Reveal » → bloc", grOf({ extra: "Ribbons, Gender Reveal", flavors: ["vanilla"], inside_color: "Rose" }) === "VANILLE • INTÉRIEUR ROSE");
+check("Sans couleur intérieure → « COULEUR INTÉRIEURE À CONFIRMER » dans le même bloc", grOf({ design: "gender-reveal", flavors: ["vanilla"] }) === "VANILLE • COULEUR INTÉRIEURE À CONFIRMER");
+check("Ancienne commande (Red Velvet) : goût gardé tel quel dans le bloc", grOf({ design: "gender-reveal", flavors: ["Red Velvet"], inside_color: "Rose" }) === "RED VELVET • INTÉRIEUR ROSE", grOf({ design: "gender-reveal", flavors: ["Red Velvet"], inside_color: "Rose" }));
+check("Pas de Gender Reveal → pas de bloc", grOf({}) === null);
+for (const [fl, col, want] of [["vanilla", "Rose", "VANILLE • INTÉRIEUR ROSE"], ["chocolate", "Bleu", "CHOCOLAT • INTÉRIEUR BLEU"]]) {
+  const c = L.cakeLabelsFor({ ...base0, design: "gender-reveal", flavors: [fl], inside_color: col, extra: null })[0];
+  const pages = L.layoutCake(c, measure);
+  const [pg] = pages;
+  const texts = L.pageText(pg);
+  const iTitle = pg.ops.findIndex((o) => o.type === "text" && o.text.includes("ATTENTION"));
+  // détail : une ligne « VANILLE • INTÉRIEUR ROSE », ou goût puis couleur chacun sur sa ligne
+  const after = pg.ops.map((o, k) => [o, k]).filter(([o, k]) => k > iTitle && o.type === "text" && !o.white && !o.text.startsWith("Design") && !o.text.startsWith("Base"));
+  const detailOps = after.slice(0, want.split(" • ").length).filter(([o]) => want.includes(o.text));
+  const iDetail = detailOps.length ? detailOps[0][1] : -1;
+  const detailText = detailOps.map(([o]) => o.text).join(" • ").replace(" •  • ", " • ");
+  const iProduct = pg.ops.findIndex((o) => o.type === "text" && c.productLine.startsWith(o.text.replace(/ ·$/, "")));
+  const iDesign = pg.ops.findIndex((o) => o.type === "text" && o.text.startsWith("Design"));
+  const fills = pg.ops.filter((o) => o.type === "fill");
+  const title = pg.ops[iTitle], detail = pg.ops[iDetail];
+  check(`Étiquette ${want} : 1 étiquette, bloc juste après le produit, avant le design, pas de ligne « Goût » à part`,
+    pages.length === 1 && iProduct >= 0 && iTitle > iProduct && iDetail > iTitle && (iDesign < 0 || iDesign > iDetail)
+      && (detailText === want || detailOps.map(([o]) => o.text).join(" • ") === want) && !texts.some((t) => t.startsWith("Goût")), [texts, detailText]);
+  check(`Étiquette ${want} : titre blanc sur bandeau noir avec triangle, détail en gras noir`,
+    texts.join(" ").includes("ATTENTION • GENDER REVEAL") && title.white === true && title.font.bold && detail.font.bold && !detail.white
+      && pg.ops.some((o) => o.type === "warn") && detail.font.size >= 24 && detail.font.size > title.font.size, [title, detail]);
+  // cadre : 4 côtés pleins autour du titre et du détail
+  const frame = fills.filter((f) => f.w <= 10 || f.h <= 10);
+  const lastDetail = detailOps.length ? detailOps[detailOps.length - 1][0] : detail;
+  const top = Math.min(...frame.map((f) => f.y)), bottom = Math.max(...frame.map((f) => f.y + f.h));
+  check(`Étiquette ${want} : cadre noir épais (≥ 4 px) qui entoure titre et détail`,
+    frame.length >= 4 && frame.every((f) => Math.min(f.w, f.h) >= 4) && top < title.y && bottom > lastDetail.y + lastDetail.font.size, frame);
+  const row = L.niimbotRow(c);
+  check(`Excel ${want} : « ATTENTION • GENDER REVEAL — ${want} » dans Goût, Alertes et Détails (une fois)`,
+    row["Goût"] === `ATTENTION • GENDER REVEAL — ${want}` && row.Alertes.startsWith("ATTENTION • GENDER REVEAL") && row["Détails"].split("ATTENTION • GENDER REVEAL").length === 2 && !row["Détails"].includes("Goût :"), row);
+}
 const deco = (extra) => L.cakeLabelsFor({ ...base0, extra })[0].decoType;
 check("Déco du site : noms en minuscules, répétitions comptées, couleurs ignorées", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold") === "Feuilles d'or, Bordure de perles (chacune) ×2", deco("Gold leaves, Pearl border (each), Pearl border (each), Ribbon: Pink, Glitter: Gold"));
 check("Déco d'une commande manuelle : « Scattered Pearls × 3 » → Perles éparpillées ×3", deco("Scattered Pearls × 3, Sprinkles") === "Perles éparpillées ×3, Vermicelles");
@@ -286,7 +339,7 @@ check("Commentaire de commande : alerte sur chaque gâteau de la commande, et le
   && L.cakeLabelsFor({ ...itQ, order: { ...itQ.order, has_comment: true } }).every((c) => c.alerts.includes(L.ALERT_COMMENT)));
 const longBoth = L.cakeLabelsFor({ ...items.find((i) => i.id === iLong), reference_photos: 2, order: { ...items.find((i) => i.id === iLong).order, has_comment: true } })[0];
 const lpA = L.layoutCake(longBoth, measure);
-check("Texte long + 2 alertes : une seule étiquette, triangle dessiné devant chaque alerte", lpA.length === 1 && lpA.every((p) => { const t = L.pageText(p).join(" "); return t.includes(L.ALERT_COMMENT) && t.includes(L.ALERT_PHOTO) && p.ops.filter((o) => o.type === "warn").length === 2; }), lpA.map(L.pageText));
+check("Texte long + 2 alertes : une seule étiquette, triangle dessiné devant chaque alerte", lpA.length === 1 && lpA.every((p) => { const t = L.pageText(p).join(" "); return t.includes(L.ALERT_COMMENT) && t.includes(L.ALERT_PHOTO) && p.ops.filter((o) => o.type === "warn").length === 2 + (longBoth.genderReveal ? 1 : 0); }), lpA.map(L.pageText));
 check("Alertes jamais coupées : bandeau dans la zone imprimable, triangle dessiné", lpA.every((p) => p.ops.filter((o) => o.type === "fill").every((o) => o.y + o.h <= L.LABEL_H - 18 + 0.5) && p.ops.some((o) => o.type === "warn")));
 check("Texte long + alertes : aucun mot perdu", (() => { const printed = lpA.flatMap(L.pageText).join(" ").split(/\s+/); let k = 0; for (const w of longText.split(/\s+/)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
 check("Excel : colonne Alertes et lignes « ATTENTION : … » dans Détails", L.niimbotRow(both[0]).Alertes === `ATTENTION : ${L.ALERT_COMMENT}\nATTENTION : ${L.ALERT_PHOTO}` && L.niimbotRow(both[0]).Détails.includes("ATTENTION : PHOTO"));
@@ -294,12 +347,12 @@ check("Excel : colonne Alertes et lignes « ATTENTION : … » dans Détails", L
 // ═══ Heure et bougies (24.11.2026) ══════════════════════════════════════
 check("Heure : « Retrait 14:00 – 15:00 » / « Livraison 10:00 – 11:00 », rien si inconnu", L.timeLineOf("14:00 – 15:00", "pickup") === "Retrait 14:00 – 15:00"
   && L.timeLineOf("10:00 – 11:00", "delivery") === "Livraison 10:00 – 11:00" && L.timeLineOf(null, null) === null && L.timeLineOf(null, "pickup") === "Retrait");
-check("Bougies : chiffres, couleurs comptées en français, quantité, plusieurs modèles sur une ligne",
-  L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }) === "Bougie chiffre – 2, 5 ×2, Shiny Spiral (Rose ×2, Or) ×3",
+check("Bougies : une ligne par variante (chiffre, couleur), quantité d'abord, couleurs en français (09.12.2026)",
+  L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }) === "1 × Bougie chiffre 2\n1 × Bougie chiffre 5\n2 × Bougie Spirale Brillante · Rose\n1 × Bougie Spirale Brillante · Or",
   L.candleLineOf({ candles: [{ id: "number-candle", quantity: 2, digits: ["2", "5"] }, { id: "shiny-spiral", quantity: 3, colors: ["pink", "pink", "gold"] }] }));
-check("Bougies : ancienne commande (texte à plat) et aucune bougie", L.candleLineOf({ candles: [], candle_name: "Gold Spiral", candle_quantity: 6 }) === "Gold Spiral ×6"
+check("Bougies : ancienne commande (texte à plat) et aucune bougie", L.candleLineOf({ candles: [], candle_name: "Gold Spiral", candle_quantity: 6 }) === "6 × Gold Spiral"
   && L.candleLineOf({ candles: [], candle_name: "Gold Spiral ×6", candle_quantity: 6 }) === "Gold Spiral ×6" && L.candleLineOf({ candles: [] }) === null && L.candleLineOf({}) === null);
-check("Excel : colonnes Heure et Bougie, et dans Détails", L.niimbotRow(s).Heure.includes("14:00 – 15:00") && L.niimbotRow(s).Bougie === "Gold Spiral ×2" && L.niimbotRow(s).Détails.includes("Bougie : Gold Spiral ×2"));
+check("Excel : colonnes Heure et Bougie, et dans Détails", L.niimbotRow(s).Heure.includes("14:00 – 15:00") && L.niimbotRow(s).Bougie === "2 × Bougie Spirale Or" && L.niimbotRow(s).Détails.includes("Bougies :\n2 × Bougie Spirale Or"));
 // Cas extrême : tout à la fois (À accepter, nom long, heure, plusieurs bougies, texte très long, 2 alertes).
 const extreme = { ...L.cakeLabelsFor({ ...items.find((i) => i.id === iLong), slot: "17:00 – 18:00", delivery_method: "delivery", reference_photos: 1,
   candles: [{ id: "number-candle", quantity: 2, digits: ["1", "8"] }, { id: "shiny-spiral", quantity: 6, colors: ["pink", "gold", "blue", "red", "green", "purple"] }, { id: "gold-spiral", quantity: 6 }],
@@ -308,7 +361,7 @@ const xp = L.layoutCake(extreme, measure);
 const xt = xp.flatMap(L.pageText).join(" ");
 check("Cas extrême : une seule étiquette, rien hors format", xp.length === 1 && xp[0].ops.every((o) => o.type !== "text" || (o.y + o.font.size * 1.2 <= L.LABEL_H - 18 + 0.5 && o.x + (o.align === "right" ? 0 : measure(o.text, o.font)) <= L.LABEL_W - 16 + 0.5))
   && xp[0].ops.filter((o) => o.type === "fill").every((o) => o.y + o.h <= L.LABEL_H - 18 + 0.5), xp.map((p) => p.scale));
-check("Cas extrême : heure, bougies, alertes, « À accepter » et tout le texte présents", xt.includes("Livraison 17:00 – 18:00") && xt.includes("Bougie chiffre – 1, 8 ×2") && xt.includes("Gold Spiral ×6")
+check("Cas extrême : heure, bougies, alertes, « À accepter » et tout le texte présents", xt.includes("Livraison 17:00 – 18:00") && xt.includes("1 × Bougie chiffre 1") && xt.includes("1 × Bougie chiffre 8") && xt.includes("6 × Bougie Spirale Or")
   && xt.includes(L.ALERT_COMMENT) && xt.includes(L.ALERT_PHOTO) && xt.includes("ACCEPTER")
   && (() => { const printed = xt.split(/\s+/); let k = 0; for (const w of `${longText} ${longText}`.split(/\s+/)) { k = printed.indexOf(w, k); if (k < 0) return false; k++; } return true; })());
 check("Cas extrême : réduit fortement → signalé dans l'aperçu", xp[0].scale < L.SMALL_SCALE, xp[0].scale);

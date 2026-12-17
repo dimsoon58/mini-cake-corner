@@ -23,11 +23,31 @@ const EDITABLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake", "diy_kit", "d
 
 export type LockReason = "workshop" | "unsupported";
 
+// 15.12.2026 : un workshop se modifie aussi (participants, goûts, couleurs,
+// session). Il reste gardé tel quel seulement si des places ont déjà été
+// annulées (« Annuler des places ») ou si sa réservation est fermée : la
+// marque est posée par markWorkshopLocks (propriété non énumérable, jamais
+// réécrite en base par un `...row`).
+const WORKSHOP_LOCK = "__workshopLocked";
+
+/** Marque les workshops dont la réservation a des places annulées ou est fermée. */
+// deno-lint-ignore no-explicit-any
+export function markWorkshopLocks(rows: any[], reservations: { order_item_id: string | null; cancelled_seats?: number | null; status?: string | null }[]) {
+  const byItem = new Map(reservations.filter((r) => r.order_item_id).map((r) => [r.order_item_id as string, r]));
+  for (const row of rows) {
+    if (row?.product !== "workshop") continue;
+    const r = byItem.get(row.id);
+    const locked = !!r && ((Number(r.cancelled_seats) || 0) > 0 || r.status === "cancelled" || r.status === "rejected");
+    Object.defineProperty(row, WORKSHOP_LOCK, { value: locked, enumerable: false, configurable: true });
+  }
+  return rows;
+}
+
 /** Article gardé tel quel dans l'éditeur (son contenu ne change pas ici). */
 // deno-lint-ignore no-explicit-any
 export function lockReasonOf(row: any): LockReason | null {
   const product = String(row?.product ?? "");
-  if (product === "workshop") return "workshop";
+  if (product === "workshop") return row?.[WORKSHOP_LOCK] === true ? "workshop" : null;
   if (!EDITABLE_PRODUCTS.has(product)) return "unsupported";
   return null;
 }
@@ -79,6 +99,8 @@ export function priceSignature(it: any, fromRow: boolean): string {
     Array.isArray(it?.extras) ? it.extras.map(String) : [],
     Array.isArray(it?.candles) ? it.candles : [],
     roundToCents(fruit), free, custom,
+    // 15.12.2026 : un workshop change de prix avec sa session ou ses participants.
+    ...(it?.product === "workshop" ? [it?.workshop_session_id ?? null, Number(it?.workshop_participants) || 0] : []),
   ]);
 }
 
@@ -143,6 +165,8 @@ const FIELD_LABELS: Record<string, string> = {
   text_color: "couleur du texte", cake_text: "texte", text_style: "style du texte", ribbon_color: "ruban", butterfly_color: "papillon",
   inside_color: "couleur intérieure", item_comment: "instructions", internal_notes: "note interne", reference_images: "images de référence",
   extra: "extras (détail)",
+  workshop_session_id: "session", workshop_participants: "participants", workshop_sponge_choices: "génoises",
+  workshop_base_colors: "couleurs de base", workshop_has_minor: "participant mineur",
 };
 export const SUMMARY_FIELDS = Object.keys(FIELD_LABELS);
 
@@ -171,6 +195,7 @@ export function itemLabel(r: any): string {
 export function describeItemChanges(index: number, before: any, after: any): string | null {
   const parts: string[] = [];
   for (const f of SUMMARY_FIELDS) {
+    if (f.startsWith("workshop_") && after?.product !== "workshop" && before?.product !== "workshop") continue;
     let a = f === "flavors" ? flavourIdsOf(before?.[f], before) : before?.[f];
     let b = after?.[f];
     // Texte des extras : même contenu, ordre ou ponctuation différents = inchangé.

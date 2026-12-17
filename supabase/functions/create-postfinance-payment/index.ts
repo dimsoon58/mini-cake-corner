@@ -17,7 +17,7 @@ import {
 import { recordPaymentAttempt } from "../_shared/payment-attempts.ts";
 import { alertTime, sendTechnicalAlert } from "../_shared/admin-alert.ts";
 import { ORDER_CLIENT_FIELDS, ORDER_ITEM_CLIENT_FIELDS, pickAllowed } from "../_shared/order-whitelist.ts";
-import { goldExtrasMismatch, priceOrderItem, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
+import { goldExtrasMismatch, priceOrderItem, colourExtrasMismatch, darkColourMismatch, roundToCents, type CandleInput, type PricingInput } from "../_shared/pricing.ts";
 import { resolvePartnerReferral, computePartnerLineAmounts, partnerBasePriceFor, partnerGivesDiscount, type ResolvedPartner } from "../_shared/partner-referral.ts";
 import {
   expressSurchargeRate,
@@ -28,6 +28,8 @@ import {
 import { workshopTitle, formatWorkshopDate, type WorkshopType } from "../_shared/workshops.ts";
 import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { CHRISTMAS_CAKE_PRICES, CHRISTMAS_LAST_DATE, isChristmasCakeDesign, isChristmasItem } from "../_shared/christmas.ts";
+import { soldOutNumberDigits } from "../_shared/number-candle-stock.ts";
+import { genderRevealFlavourError } from "../_shared/gender-reveal.ts";
 
 
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
@@ -1146,6 +1148,29 @@ serve(async (req) => {
           cake_text: orderItems[i].cake_text, decoration_color: orderItems[i].decoration_color,
         });
         if (goldErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${goldErr}`);
+        // Règles de couleurs (10.12.2026) : couleurs en plus payantes, maximum par taille.
+        const shagErr = colourExtrasMismatch(pricingItems[i].extras, {
+          design: pricingItems[i].design, size: pricingItems[i].size, base_color: orderItems[i].base_color,
+          decoration_color: orderItems[i].decoration_color, text_color: orderItems[i].text_color, cake_text: orderItems[i].cake_text,
+        });
+        if (shagErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${shagErr}`);
+        // Supplément couleur foncée (10.12.2026) : noir ou bordeaux en base ou en décor.
+        const darkErr = darkColourMismatch(pricingItems[i].extras, {
+          size: pricingItems[i].size, base_color: orderItems[i].base_color, decoration_color: orderItems[i].decoration_color,
+        });
+        if (darkErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${darkErr}`);
+        // Gender Reveal avec un style de déco (10.12.2026) : une seule fois,
+        // jamais sur le design Gender Reveal, et la couleur intérieure est obligatoire.
+        const grCount = (pricingItems[i].extras ?? []).filter((e) => e === "gender-reveal").length;
+        if (grCount > 1 || (grCount === 1 && pricingItems[i].design === "gender-reveal")) {
+          throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): Gender Reveal can only be added once`);
+        }
+        if (grCount === 1 && !String(orderItems[i].inside_color ?? "").trim()) {
+          throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): Gender Reveal inside colour is required`);
+        }
+        // Gender Reveal (05.12.2026) : Vanille, Red Velvet, Chocolat (normal ou sans gluten) seulement.
+        const grErr = genderRevealFlavourError(pricingItems[i]);
+        if (grErr) throw new Error(`Pricing rejected for item ${i} (${pricingItems[i]?.product}): ${grErr}`);
       }
       const result = priceOrderItem(pricingItems[i]);
       if (!result.ok) {
@@ -1267,6 +1292,11 @@ serve(async (req) => {
         // Articles de Noël : retrait / livraison au plus tard le 24.12.
         if (f.date > CHRISTMAS_LAST_DATE && f.itemIndexes.some((idx) => isChristmasItem(orderItems[idx]))) {
           throw new Error(`CHRISTMAS_DATE: fulfillment ${f.date} — Christmas cakes and logs are available until ${CHRISTMAS_LAST_DATE}.`);
+        }
+        // Bougies chiffres épuisées (03.12.2026, Mel) pour une commande de ce mois-ci.
+        const soldOutDigits = [...new Set(f.itemIndexes.flatMap((idx) => soldOutNumberDigits(orderItems[idx].candles, f.date)))];
+        if (soldOutDigits.length > 0) {
+          throw new Error(`NUMBER_CANDLE_SOLD_OUT: number candle ${soldOutDigits.join(", ")} sold out for ${f.date}.`);
         }
         resolvedFulfillments.push(await resolveOneFulfillment(f, groupExpressEligibleTotal));
       }

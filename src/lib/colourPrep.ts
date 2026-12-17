@@ -23,7 +23,7 @@
 // Rectangle 3 — pour préparer chaque crème colorée en une seule fois.
 // Rubans : par couleur seulement (nombre de sets), sans les tailles.
 
-import { baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
+import { allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { inspirationReference } from "@/data/inspirationReference";
 import { colourLabel } from "@/lib/orderLabels";
 
@@ -60,8 +60,8 @@ export const spoonsFor = (size: string | null | undefined, product?: string | nu
   CREAM_SPOONS[String(size ?? "")] ?? (product === "rectangle_cake" ? CREAM_SPOONS.rectangle : 1);
 
 type Swatch = { id: string; name: string; color: string };
-const CAKE_LISTS: Swatch[][] = [baseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
-const RIBBON_LISTS: Swatch[][] = [ribbonColors, baseColors];
+const CAKE_LISTS: Swatch[][] = [allBaseColors, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors];
+const RIBBON_LISTS: Swatch[][] = [ribbonColors, allBaseColors];
 const RIBBON_DESIGNS = new Set(["retro-ribbons", "retro-ribbons-glitter"]);
 
 const tokensOf = (raw: string | null | undefined): string[] => {

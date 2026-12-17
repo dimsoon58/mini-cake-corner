@@ -1,4 +1,23 @@
+import { digitSoldOut } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign, isGenderRevealCake } from "@/lib/genderReveal";
 import { useState, useRef, useEffect } from "react";
+import { DARK_COLOUR_EXTRA, EXTRA_COLOUR_IDS, SHAG_STYLE, darkColourExtrasFor, colourExtrasFor, colourRuleFor, colourUsage, textColourAllowed, type ColourContext } from "@/lib/colourRules";
+
+// Règles de couleurs (10.12.2026) : couleurs du gâteau pour le calcul du
+// supplément (pas de couleur de base sur un Shag).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const colourCtxOf = (it: any, size: string = it.size): ColourContext => ({
+  style: it.style, size,
+  baseColor: it.style === SHAG_STYLE ? "" : it.baseColor,
+  decorationColor: it.decorationColor, textColor: it.textColor, cakeText: it.cakeText,
+});
+// Suppléments automatiques qui suivent les couleurs : couleurs en plus + couleur foncée.
+const AUTO_COLOUR_IDS = [...EXTRA_COLOUR_IDS, DARK_COLOUR_EXTRA];
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const autoColourExtrasOf = (it: any): string[] => [
+  ...colourExtrasFor(colourCtxOf(it)),
+  ...darkColourExtrasFor({ size: it.size, baseColor: it.baseColor, decorationColor: it.decorationColor }),
+];
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
 // @ts-ignore
@@ -36,7 +55,7 @@ import { FlavorDesc } from "@/data/flavorDesc";
 import { supabase } from "@/integrations/supabase/client";
 import { NUMBER_CANDLE_ID, NUMBER_CANDLE_PRICE, NUMBER_CANDLE_DIGITS, priceCandleSelection, composeCandleName, upsertCandleSelection, removeCandleSelection } from "@/lib/candleCartHelpers";
 import { ColorFamilyCandleCard, FAMILY_CANDLE_COLORS } from "@/components/ColorFamilyCandleCard";
-import { splitComment, flavorLabel, shapeLabel, cartItemTitle, colourLabel } from "@/lib/orderLabels";
+import { splitComment, flavorLabel, shapeLabel, cartItemTitle, colourLabel, cartStyleName } from "@/lib/orderLabels";
 import {
   sizes,
   shapes,
@@ -214,6 +233,20 @@ const Cart = () => {
     });
   }, [items]);
 
+  // Règles de couleurs (10.12.2026) : un panier enregistré avant la règle
+  // reçoit son supplément « couleurs en plus » (et son prix) à l'ouverture.
+  useEffect(() => {
+    for (const it of items) {
+      if (it.product !== "bento_cake" && it.product !== "rectangle_cake") continue;
+      const want = autoColourExtrasOf(it).join(",");
+      const have = (it.extras || []).filter((id: string) => AUTO_COLOUR_IDS.includes(id)).join(",");
+      if (want !== have) recalcAndUpdate(it.id, {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+  // Un gâteau au-delà du maximum de couleurs ne peut pas être commandé.
+  const tooManyColours = items.some((it) => (it.product === "bento_cake" || it.product === "rectangle_cake") && colourUsage(colourCtxOf(it))?.over);
+
   // "Clear all" — emit remove_from_cart per line, then clear (clearCart
   // itself is intentionally event-free; see CartContext).
   //
@@ -304,7 +337,11 @@ const Cart = () => {
     // Option Gold (01.12.2026) : les suppléments dorés suivent le texte, sa
     // couleur et les cœurs du Heart Bomb (ajoutés / retirés automatiquement).
     if (merged.product === "bento_cake" || merged.product === "rectangle_cake") {
-      const synced = withGoldExtras(merged.extras, { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor });
+      // Règles de couleurs (10.12.2026) : « couleurs en plus » suit les couleurs, l'écriture et la taille.
+      const synced = [
+        ...withGoldExtras((merged.extras || []).filter((id: string) => !AUTO_COLOUR_IDS.includes(id)), { style: merged.style, textColor: merged.textColor, cakeText: merged.cakeText, decorationColor: merged.decorationColor }),
+        ...autoColourExtrasOf(merged),
+      ];
       if (synced.join(",") !== (merged.extras || []).join(",")) {
         merged.extras = synced;
         merged.extrasNames = synced.map((id: string) => extras.find(e => e.id === id)?.name || "");
@@ -348,7 +385,7 @@ const Cart = () => {
         updates.shape = "round";
         updates.shapeName = shapes.find(s => s.id === "round")?.name || "Round";
       }
-      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
+      const kept = (item.extras || []).filter((id: string) => GOLD_EXTRA_IDS.includes(id) || AUTO_COLOUR_IDS.includes(id) || extras.find(e => e.id === id)?.price[sizeId] !== undefined);
       if (kept.length !== (item.extras || []).length) {
         updates.extras = kept;
         updates.extrasNames = kept.map((id: string) => extras.find(e => e.id === id)?.name || "");
@@ -984,7 +1021,17 @@ const Cart = () => {
                       )}
                     </p>
                   )}
+                  {tooManyColours ? (
+                    <>
+                      <p className="text-xs text-destructive border border-destructive/40 bg-destructive/5 p-3 rounded-none" data-testid="cart-too-many-colours">
+                        {t("A cake has more colours than its size allows. Remove it and choose its colours again in the catalogue.",
+                          "Un gâteau a plus de couleurs que sa taille ne le permet. Supprimez-le et choisissez à nouveau ses couleurs dans le catalogue.")}
+                      </p>
+                      <Button className="w-full py-2.5 text-base font-medium tracking-wide rounded-none" size="lg" disabled>{t("Proceed to Checkout", "Passer la commande")}</Button>
+                    </>
+                  ) : (
                   <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-2.5 text-base font-medium tracking-wide rounded-none" size="lg" asChild><Link to="/checkout">{t("Proceed to Checkout", "Passer la commande")}</Link></Button>
+                  )}
                   <Button variant="outline" className="w-full rounded-none" asChild><Link to="/catalog">{t("Add Another Cake", "Ajouter un autre gâteau")}</Link></Button>
                 </CardContent>
               </Card>
@@ -1156,6 +1203,12 @@ const RegularItemSummary = ({ item }: { item: any }) => {
             <span className="text-muted-foreground text-xs">{t("included", "inclus")}</span>
           </div>
         )}
+        {/* Gender Reveal (09.12.2026) : Vanille ou Chocolat seulement ; un ancien choix est à refaire. */}
+        {isGenderRevealCake(item.style, item.extras) && !!item.flavor && !flavourAllowedForDesign(item.flavor, item.style, item.extras) && (
+          <p className="text-xs text-destructive font-medium" data-testid="gender-reveal-flavour-warning">
+            {t(`${"For a Gender Reveal, please choose Vanilla or Chocolate."} Click Edit to change the flavour.`, `${"Pour un Gender Reveal, choisissez Vanille ou Chocolat."} Cliquez sur Modifier pour changer le parfum.`)}
+          </p>
+        )}
         {/* An Inspiration cake's styleName is the unhelpful "Inspiration #N"
             — the actual photo is now shown as a thumbnail at the top of
             this card (item.designImageUrl), so this row only needs a
@@ -1178,13 +1231,13 @@ const RegularItemSummary = ({ item }: { item: any }) => {
           <>
             {styleExtra > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("Design:", "Design :")} {item.styleName}</span>
+                <span className="text-muted-foreground">{t("Design:", "Design :")} {cartStyleName(item, lang)}</span>
                 <span className="text-foreground">+ CHF {formatChf(styleExtra)}</span>
               </div>
             )}
             {styleExtra === 0 && item.styleName && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("Design:", "Design :")} {item.styleName}</span>
+                <span className="text-muted-foreground">{t("Design:", "Design :")} {cartStyleName(item, lang)}</span>
                 <span className="text-muted-foreground text-xs">{t("included", "inclus")}</span>
               </div>
             )}
@@ -1305,12 +1358,16 @@ const CartItemEditor = ({
   // Même famille de produit (Bento ↔ Bento, Rectangle M ↔ L), et seulement
   // les tailles où le parfum et le doré choisis existent (Rectangle M : ni
   // sans gluten, ni doré) — le panier ne construit jamais ce que le serveur refuse.
+  const itemRule = colourRuleFor(item.style, item.size);
+  const itemUsage = colourUsage(colourCtxOf(item));
   const itemGold = goldExtrasFor({ style: item.style, textColor: item.textColor, cakeText: item.cakeText, decorationColor: item.decorationColor });
   const availableSizeIds = getAvailableSizesForStyle(item.style).filter((id) =>
     id === item.size || (
       isRectangleSize(id) === (item.product === "rectangle_cake")
       && flavorAvailableForSize(item.flavor, id)
       && itemGold.every((g) => goldAvailableFor(g, id))
+      // Règles de couleurs : seulement les tailles où ces couleurs sont permises.
+      && !colourUsage(colourCtxOf(item, id))?.over
     ));
   const commentFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -1378,8 +1435,14 @@ const CartItemEditor = ({
 
       {/* Flavor with images */}
       <EditSection label={t("Flavor", "Parfum")} tooltip={t("Please select the flavour of your cake.", "Veuillez sélectionner le parfum de votre gâteau.")} required>
+        {isGenderRevealCake(item.style, item.extras) && (
+          <p className={cn("text-xs mb-2", item.flavor && !flavourAllowedForDesign(item.flavor, item.style, item.extras) ? "text-destructive font-medium" : "text-muted-foreground")}>
+            {t("For a Gender Reveal, please choose Vanilla or Chocolate.", "Pour un Gender Reveal, choisissez Vanille ou Chocolat.")}
+          </p>
+        )}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size)) || f.id === item.flavor).map(flavor => (
+          {/* Gender Reveal : un parfum non permis n'est plus proposé (ni gardé sélectionné). */}
+          {flavorCategories.map(cat => cat.flavors.filter(f => (isOrderableFlavor(f.id) && flavorAvailableForSize(f.id, item.size) && flavourAllowedForDesign(f.id, item.style, item.extras)) || (f.id === item.flavor && flavourAllowedForDesign(f.id, item.style, item.extras))).map(flavor => (
             <button
               key={flavor.id}
               onClick={() => onFlavorChange(flavor.id)}
@@ -1404,7 +1467,7 @@ const CartItemEditor = ({
           without border, image never sent). The design is only chosen in
           the catalogue, where every rule and upload applies. */}
       <EditSection label={t("Design", "Design")} tooltip={t("To choose another design, remove this cake and pick the new design in the catalogue.", "Pour choisir un autre design, supprimez ce gâteau et choisissez le nouveau design dans le catalogue.")}>
-        <p className="text-sm font-medium text-foreground">{item.style?.startsWith("inspiration-") ? t("Inspiration photo", "Photo d'inspiration") : item.styleName}</p>
+        <p className="text-sm font-medium text-foreground">{item.style?.startsWith("inspiration-") ? t("Inspiration photo", "Photo d'inspiration") : cartStyleName(item, lang)}</p>
         <p className="text-xs text-muted-foreground">
           {t("To choose another design, remove this cake and pick the new design in the catalogue.", "Pour choisir un autre design, supprimez ce gâteau et choisissez le nouveau design dans le catalogue.")}
         </p>
@@ -1416,7 +1479,20 @@ const CartItemEditor = ({
       </EditSection>
 
       {/* Decoration Colour */}
-      {showDecoColor && (
+      {/* Règles de couleurs : plusieurs couleurs, dont certaines payantes → lecture seule ici. */}
+      {itemRule && (
+        <EditSection label={t("Colours", "Couleurs")} tooltip={t("To change the colours, remove this cake and choose them again in the catalogue.", "Pour changer les couleurs, supprimez ce gâteau et choisissez-les à nouveau dans le catalogue.")}>
+          <p className="text-sm font-medium text-foreground">{item.decorationColorName || item.decorationColor}</p>
+          <p className={cn("text-xs", itemUsage?.over ? "text-destructive font-medium" : "text-muted-foreground")}>
+            {itemUsage?.over
+              ? t(`Too many colours for this size (at most ${itemRule.max}). `, `Trop de couleurs pour cette taille (${itemRule.max} au maximum). `)
+              : t(`${itemRule.included} included in this size, then + CHF ${itemRule.price} per colour (at most ${itemRule.max}). `,
+                  `${itemRule.included} incluse${itemRule.included === 1 ? "" : "s"} dans cette taille, puis + CHF ${itemRule.price} par couleur (${itemRule.max} au maximum). `)}
+            {t("To change the colours, remove this cake and choose them again in the catalogue.", "Pour changer les couleurs, supprimez ce gâteau et choisissez-les à nouveau dans le catalogue.")}
+          </p>
+        </EditSection>
+      )}
+      {showDecoColor && !itemRule && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
           <ColorPicker colors={item.style === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, item.size) ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
           {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (
@@ -1482,7 +1558,16 @@ const CartItemEditor = ({
           {item.cakeText && (
             <div className="mt-2">
               <p className="text-xs font-medium text-muted-foreground mb-1">{t("Text Colour", "Couleur du texte")}</p>
-              <ColorPicker colors={goldAvailableFor(GOLD_TEXT_EXTRA, item.size) ? textColors : baseColors} selected={item.textColor} onSelect={onTextColorChange} />
+              <ColorPicker
+                colors={(goldAvailableFor(GOLD_TEXT_EXTRA, item.size) ? textColors : baseColors)
+                  // Règles de couleurs : une nouvelle couleur seulement s'il reste de la place.
+                  .filter((c) => c.id === item.textColor || textColourAllowed({ ...colourCtxOf(item), cakeText: item.cakeText || "x" }, c.id))}
+                selected={item.textColor} onSelect={onTextColorChange} />
+              {itemRule && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t(`A colour already on the cake is included; another colour: + CHF ${itemRule.price}.`, `Une couleur du gâteau est offerte ; une autre couleur : + CHF ${itemRule.price}.`)}
+                </p>
+              )}
               {goldExtraPrice(GOLD_TEXT_EXTRA, item.size) > 0 && (
                 <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_TEXT_EXTRA, item.size)} CHF</span></p>
               )}
@@ -1501,7 +1586,8 @@ const CartItemEditor = ({
             .map(id => extras.find(e => e.id === id))
             .filter((extra): extra is typeof extras[0] => !!extra && !excludedExtras.includes(extra.id))
             .filter(extra => extra.id !== "printed-picture" || (item.extras || []).includes(extra.id))
-            .filter(extra => !ADMIN_ONLY_EXTRAS.includes(extra.id) || (item.extras || []).includes(extra.id))
+            // Gender Reveal : choisi dans le catalogue (couleur intérieure), jamais décoché ici.
+            .filter(extra => !ADMIN_ONLY_EXTRAS.includes(extra.id))
             .filter(extra => {
               const price = extra.price[item.size as keyof typeof extra.price];
               return price !== undefined && price > 0;
@@ -1794,10 +1880,13 @@ const CartItemEditor = ({
                       className="flex items-center gap-0.5 text-[10px] bg-background border border-border rounded-none px-1.5 py-0.5 text-foreground hover:border-destructive hover:text-destructive transition-colors"
                       aria-label={t(`Remove digit ${d}`, `Retirer le chiffre ${d}`)}
                     >
-                      {d}<X className="w-2.5 h-2.5" />
+                      {d}{digitSoldOut(d, item.orderDate) && <span className="text-amber-800"> · {t("sold out", "épuisé")}</span>}<X className="w-2.5 h-2.5" />
                     </button>
                   ))}
                 </div>
+                {digits.some((d) => digitSoldOut(d, item.orderDate)) && (
+                  <p className="text-[10px] text-amber-800 text-center mt-1">{t("Sold out for this date: remove it or choose a later date.", "Épuisé pour cette date : retirez-le ou choisissez une date plus tardive.")}</p>
+                )}
                 {digits.length > 1 && (
                   <button
                     type="button"

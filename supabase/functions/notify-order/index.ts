@@ -5,6 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { DARKMODE_META_TAGS, adminDarkModeStyle } from "../_shared/email-darkmode.ts";
 import { colourName, colourListName } from "../_shared/catalog-colours.ts";
+import { candleLinesHtml } from "../_shared/candle-lines.ts";
 
 
 const ADMIN_EMAILS = ["naglemelodie@gmail.com", "e.potapushina@gmail.com"];
@@ -133,9 +134,8 @@ async function sendAdminEmail(
       </div>`;
     }
 
-    const candlesList = item.candle_name
-      ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-      : "";
+    // Une ligne par variante, quantité d'abord (« 2 × Bougie chiffre 3 · Or »).
+    const candlesList = candleLinesHtml(item, "fr");
 
     // The exact design photo the customer picked on the site — never
     // reconstructed from the design slug/id. design_image_url is already

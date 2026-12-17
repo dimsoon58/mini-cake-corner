@@ -82,13 +82,36 @@ export const MONDAY_FIRST_HOUR = 12;
 const asDate = (date: Date | string) => (typeof date === "string" ? new Date(`${date}T00:00:00`) : date);
 const slotStartHour = (slot: string) => Number(slot.slice(0, 2));
 
-/** Slots offered for a date: all of them, except Saturday (pick-up 11:00 – 12:00 only, delivery until 13:00) and Monday (from 12:00). */
+// Retrait écourté certains jours (site seulement ; l'admin garde tous les
+// créneaux) : date "YYYY-MM-DD" → dernière heure de fin d'un créneau de
+// retrait. Même liste côté serveur (order-pricing.ts EARLY_PICKUP_END).
+// La livraison de ces jours-là ne change pas.
+export const EARLY_PICKUP_END: Readonly<Record<string, number>> = {
+  "2026-12-24": 13, // 24 décembre : retraits jusqu'à 13:00 (09.12.2026, Mel)
+};
+// Ces jours-là, le retrait peut aussi commencer plus tôt que d'habitude
+// (créneaux d'une heure ajoutés avant 10:00). Le serveur ne contrôle que
+// l'heure de fin.
+export const EARLY_PICKUP_START: Readonly<Record<string, number>> = {
+  "2026-12-24": 9, // 24 décembre : retraits de 9:00 à 13:00 (10.12.2026, Mel)
+};
+const hh = (h: number) => String(h).padStart(2, "0");
+const hourSlot = (h: number) => `${hh(h)}:00 – ${hh(h + 1)}:00`;
+const isoOf = (date: Date | string) => (typeof date === "string" ? date.slice(0, 10) : localISO(date));
+
+/** Slots offered for a date: all of them, except Saturday (pick-up 11:00 – 12:00 only, delivery until 13:00), Monday (from 12:00) and EARLY_PICKUP_END days (pick-up only). */
 export function slotsForDate(slots: readonly string[], date: Date | string | null | undefined, kind: "pickup" | "delivery" = "pickup"): string[] {
   if (!date) return [...slots];
   const day = asDate(date).getDay();
-  if (day === 6) return kind === "delivery" ? slots.filter((s) => slotEndHour(s) <= SATURDAY_DELIVERY_LAST_HOUR) : slots.filter((s) => s === SATURDAY_SLOT);
-  if (day === 1) return slots.filter((s) => slotStartHour(s) >= MONDAY_FIRST_HOUR);
-  return [...slots];
+  let out: string[];
+  if (day === 6) out = kind === "delivery" ? slots.filter((s) => slotEndHour(s) <= SATURDAY_DELIVERY_LAST_HOUR) : slots.filter((s) => s === SATURDAY_SLOT);
+  else if (day === 1) out = slots.filter((s) => slotStartHour(s) >= MONDAY_FIRST_HOUR);
+  else out = [...slots];
+  const early = kind === "pickup" ? EARLY_PICKUP_END[isoOf(date)] : undefined;
+  if (!early) return out;
+  const start = EARLY_PICKUP_START[isoOf(date)];
+  const before = start ? Array.from({ length: Math.max(0, slotStartHour(out[0] ?? hourSlot(early)) - start) }, (_, i) => hourSlot(start + i)) : [];
+  return [...before, ...out].filter((s) => slotEndHour(s) <= early);
 }
 
 export const SATURDAY_SLOT_COPY = {
@@ -106,9 +129,16 @@ export const MONDAY_SLOT_COPY = {
   fr: "Le lundi, créneaux à partir de 12:00 seulement.",
 } as const;
 
-/** Note shown under the time-slot select when the date has a reduced choice (Saturday, Monday). */
+/** Note shown under the time-slot select when the date has a reduced choice (Saturday, Monday, early pick-up days). */
 export function slotRuleCopy(date: Date | string | null | undefined, kind: "pickup" | "delivery" = "pickup"): { en: string; fr: string } | null {
   if (!date) return null;
+  const early = kind === "pickup" ? EARLY_PICKUP_END[isoOf(date)] : undefined;
+  if (early) {
+    const start = EARLY_PICKUP_START[isoOf(date)];
+    return start
+      ? { en: `On this day, pick-up from ${hh(start)}:00 to ${early}:00.`, fr: `Ce jour-là, retrait de ${hh(start)}:00 à ${early}:00.` }
+      : { en: `On this day, pick-up until ${early}:00.`, fr: `Ce jour-là, retrait jusqu'à ${early}:00.` };
+  }
   const day = asDate(date).getDay();
   return day === 6 ? (kind === "delivery" ? SATURDAY_DELIVERY_COPY : SATURDAY_SLOT_COPY) : day === 1 ? MONDAY_SLOT_COPY : null;
 }

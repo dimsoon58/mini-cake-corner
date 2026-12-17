@@ -56,7 +56,7 @@ const WANT = {
   "pearl-border-retro": 490, "rectangle-signature": 380, "rectangle-flowers": 395, "rectangle-raspberries": 410,
 };
 for (const [d, want] of Object.entries(WANT)) ok(total(cake(d)) === want, `M ${d} Vanilla = ${want}`, total(cake(d)));
-ok(Object.keys(m.CAKE_DESIGNS).filter((d) => m.CAKE_DESIGNS[d][M] !== undefined).length === 18, "Exactement 18 designs en M");
+ok(Object.keys(m.CAKE_DESIGNS).filter((d) => m.CAKE_DESIGNS[d][M] !== undefined).length === 20, "Exactement 20 designs en M (18 + collection Originale)");
 ok(m.priceOrderItem(cake("normal-without-border")).baseCakePrice === 350, "Base des remises (partenaire / influenceur) = 350");
 
 // 2. Retro Cake : Red Velvet 380, White Berrylicious 395, Passion Fruit 400.
@@ -71,7 +71,11 @@ for (const [f, want] of [["chocolate", 350], ["chocolate-lovers", 365], ["salted
 // 3. Forme cœur, sans gluten, extras, doré : refusés en M.
 ok(typeof total(cake("heart-bomb", "vanilla", { shape: "heart" })) === "string", "Forme cœur refusée en M");
 for (const f of ["vanilla-gf", "chocolate-gf-berrylicious", "tiramisu-gf", "pistachio-lovers"]) ok(typeof total(cake("normal-with-border", f)) === "string", `Parfum ${f} refusé en M`);
-for (const e of Object.keys(m.CAKE_EXTRAS)) ok(typeof total(cake("heart-bomb", "vanilla", { extras: [e] })) === "string", `Extra ${e} refusé en M`);
+// Sauf « couleurs en plus » (10.12.2026) : en M, CHF 5 la couleur au-delà des
+// incluses (contrôlé par colourExtrasMismatch, pas un extra au choix).
+// Ni la couleur foncée (CHF 4.50 en M) ni l'intérieur Gender Reveal (CHF 15 en M), 10.12.2026.
+for (const e of Object.keys(m.CAKE_EXTRAS).filter((id) => !m.EXTRA_COLOUR_IDS.includes(id) && id !== "dark-colour" && id !== "gender-reveal")) ok(typeof total(cake("heart-bomb", "vanilla", { extras: [e] })) === "string", `Extra ${e} refusé en M`);
+ok(total(cake("shag-cake", "vanilla", { extras: ["extra-colours-1"] })) === total(cake("shag-cake", "vanilla")) + 5, "Shag M : 1 couleur en plus = + CHF 5");
 ok(typeof total({ ...cake("normal-with-border"), product: "bento_cake" }) === "string", "rectangle-40 refusé pour bento_cake");
 ok(typeof total(cake("glitter-base")) === "string", "Design hors liste (Glitter Base) refusé en M");
 
@@ -113,7 +117,7 @@ for (const [f, p] of Object.entries(m.rm.RECTANGLE_M_FLAVOR_PRICES)) {
   const mm = catalogSrc.match(new RegExp(`\\n  \\{ id: "${f}", name: [^\\n]*extraPrice: \\{([^}]*)\\}`));
   ok(!!mm && mm[1].includes(`[RECTANGLE_M_SIZE]: ${p}`), `Catalog.tsx parfum ${f} : M ${p}`);
 }
-ok((catalogSrc.match(/\[RECTANGLE_M_SIZE\]: \d+/g) || []).length === 18 + 12 + 1, "Catalog.tsx : 18 designs + 12 parfums + forme ronde, rien d'autre en M");
+ok((catalogSrc.match(/\[RECTANGLE_M_SIZE\]: \d+/g) || []).length === 20 + 12 + 1, "Catalog.tsx : 20 designs + 12 parfums + forme ronde, rien d'autre en M");
 
 // 6. Remises : bon de bienvenue (base figée) et serveur.
 ok(m.WELCOME_VOUCHER_BASE.rectangle_cake[M] === 350 && m.WELCOME_VOUCHER_BASE.rectangle_cake.rectangle === 450, "Bon de bienvenue : M 350, L 450");
@@ -130,7 +134,7 @@ ok(m.physicalItemDescription(item, "en") === "Retro Cake – Rectangle M · 40 s
 const old = { product: "rectangle_cake", size: "rectangle", shape: "round", design: "rectangle-signature", flavors: ["Vanilla"] };
 ok(m.physicalItemDescription(old, "fr") === "Rectangle — Vanilla", "Ancienne commande L : libellé identique", m.physicalItemDescription(old, "fr"));
 const inv = fs.readFileSync(path.join(FN, "_shared/invoice-pdf.ts"), "utf8");
-ok(inv.includes('"rectangle-40": RECTANGLE_M_LABEL_FR') && inv.includes("${rectangleMDesignPrefix(item)}${sizePart}"), "Facture PDF : même libellé que l'e-mail");
+ok(inv.includes('"rectangle-40": RECTANGLE_M_LABEL_FR') && inv.includes("${rectangleMDesignPrefix(item, lang)}${sizePart}"), "Facture PDF : même libellé que l'e-mail");
 ok(m.designLabel("retro-vintage") === "Retro Cake" && m.designLabel("custom-drawing") === "Drawing", "E-mail : nom public du design");
 
 // 8. Production : génoise Rectangle M à part.

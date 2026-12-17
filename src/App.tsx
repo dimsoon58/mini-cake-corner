@@ -25,6 +25,7 @@ import Christmas from "./pages/Christmas";
 import GiftCard from "./pages/GiftCard";
 import GiftCardThanks from "./pages/GiftCardThanks";
 import PayOrder from "./pages/PayOrder";
+import SupplementProposal from "./pages/SupplementProposal";
 import Candles from "./pages/Candles";
 import DotCakes from "./pages/DotCakes";
 import Workshop from "./pages/Workshop";
@@ -138,6 +139,7 @@ const App = () => (
             <Route path="/bon-cadeau" element={<GiftCard />} />
             <Route path="/bon-cadeau/merci" element={<GiftCardThanks />} />
             <Route path="/payer/:token" element={<PayOrder />} />
+            <Route path="/supplement/:token" element={<SupplementProposal />} />
             <Route path="/workshop" element={<Workshop />} />
             <Route path="/workshop-booking" element={<WorkshopBooking />} />
             <Route path="/workshop-confirmation" element={<BookingConfirmation />} />

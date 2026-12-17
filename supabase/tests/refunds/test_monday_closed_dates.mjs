@@ -90,8 +90,9 @@ if (zToday <= "2026-12-22") {
   }
   check("Site : 24 décembre (jeudi) et 8 janvier (vendredi) restent ouverts",
     !site.isOrderDateDisabled(new Date("2026-12-24T00:00:00")) && !site.isOrderDateDisabled(new Date("2027-01-08T00:00:00")));
-  check("Serveur : 24 décembre 14:00 et 8 janvier 10:00 acceptés",
-    (await resolve("2026-12-24", "14:00 – 15:00")) === "ok" && (await resolve("2027-01-08", "10:00 – 11:00")) === "ok");
+  // 24.12 : retrait jusqu'à 13:00 depuis le 09.12.2026 (test_early_pickup.mjs).
+  check("Serveur : 24 décembre 12:00 et 8 janvier 10:00 acceptés",
+    (await resolve("2026-12-24", "12:00 – 13:00")) === "ok" && (await resolve("2027-01-08", "10:00 – 11:00")) === "ok");
   check("Message des fêtes sur 25.12 et 28.12 : « du 25 décembre au 7 janvier »",
     site.isHolidayClosure(new Date("2026-12-25T00:00:00")) && site.isHolidayClosure(new Date("2026-12-28T00:00:00")) && !site.isHolidayClosure(new Date("2026-12-24T00:00:00"))
     && site.HOLIDAY_CLOSURE_COPY.fr === "Nous sommes fermés pour les fêtes, du 25 décembre au 7 janvier."

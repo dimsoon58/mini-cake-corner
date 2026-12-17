@@ -13,7 +13,7 @@ export const RECTANGLE_M_BASE_PRICE = 350;
 export const isRectangleSize = (size: string | null | undefined): boolean =>
   size === RECTANGLE_L_SIZE || size === RECTANGLE_M_SIZE;
 
-/** Supplément design en Rectangle M (18 designs). */
+/** Supplément design en Rectangle M (20 designs). */
 export const RECTANGLE_M_DESIGN_PRICES: Record<string, number> = {
   "normal-without-border": 0,
   "normal-with-border": 0,
@@ -33,6 +33,8 @@ export const RECTANGLE_M_DESIGN_PRICES: Record<string, number> = {
   "rectangle-signature": 30,
   "rectangle-flowers": 45,
   "rectangle-raspberries": 60,
+  "raspberry-cloud": 20,
+  "ruby-sparkle": 23,
 };
 
 /** Supplément parfum en Rectangle M (une fois par gâteau). */

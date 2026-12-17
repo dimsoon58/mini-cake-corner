@@ -11,11 +11,12 @@ import { roundToCents } from "../_shared/pricing.ts";
 import { getSiteBaseUrl } from "../_shared/site-config.ts";
 import { isCatalogColourId } from "../_shared/catalog-colours.ts";
 import { renderPaymentLinkEmail } from "../_shared/payment-link-email.ts";
-import { flavourIdsOf, lockReasonOf } from "../_shared/order-edit.ts";
+import { flavourIdsOf, lockReasonOf, markWorkshopLocks } from "../_shared/order-edit.ts";
 import { buildItemRow, editorItemOfRow, matchItemRows, sortItemRows, str, strOrNull, type EditorItem } from "./rows.ts";
 import { handlePlacedEdit, PLACED_ACTIONS, placedState } from "./placed-edit.ts";
 import { normaliseInstagram } from "./instagram.ts";
 import { applyCustomerEdit, planCustomerEdit } from "./customer-edit.ts";
+import { applyCustomerLink, parseLinkRequest, resolveCustomer } from "./customer-link.ts";
 
 // Admin manual orders — writes. Same core tables as website orders (orders,
 // order_items, order_fulfillments); no second order system.
@@ -57,6 +58,8 @@ const json = (cors: Record<string, string>, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Note de paiement d'une commande offerte (confirm_offered).
+const OFFERED_NOTE = "Commande offerte";
 // F31 — pseudo Instagram : voir instagram.ts.
 export { normaliseInstagram };
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -75,6 +78,8 @@ interface SaveBody {
   items: EditorItem[];
   fulfillments: QuoteFulfillmentInput[];
   adjustment?: { type: AdjustmentType; value: number; reason?: string | null; note?: string | null } | null;
+  customerRefId?: string | null;        // fiche choisie dans l'éditeur (customer-link.ts)
+  updateCustomerRecord?: boolean;
 }
 
 // Sends the customer confirmation + PDF invoice through the EXISTING
@@ -167,6 +172,11 @@ serve(async (req) => {
       // Gâteaux annulés : jamais dans l'éditeur d'une commande payée (ils restent tels quels).
       // deno-lint-ignore no-explicit-any
       const shownItems = sortItemRows(items ?? []).filter((it: any) => !placed.placed || it.production_status !== "cancelled");
+      // 15.12.2026 : un workshop avec des places déjà annulées reste gardé tel quel.
+      if (placed.placed && shownItems.some((it: { product: string }) => it.product === "workshop")) {
+        const { data: res } = await supabase.from("workshop_reservations").select("order_item_id, cancelled_seats, status").eq("order_id", orderId);
+        markWorkshopLocks(shownItems, res ?? []);
+      }
       // deno-lint-ignore no-explicit-any
       let fulRows: any[] = fuls ?? [];
       // Ancienne commande sans ligne de date : une date tirée de la commande.
@@ -211,6 +221,10 @@ serve(async (req) => {
           first_name: o.first_name, last_name: o.last_name, phone: o.phone, email: o.email, instagram: o.customer_instagram ?? "",
           company: o.customer_company, lang: o.lang === "en" ? "en" : "fr", channel: o.order_channel,
         },
+        customerRecord: await (async () => {
+          const c = await resolveCustomer(supabase, o.customer_ref_id ?? null).catch(() => null);
+          return c ? { id: c.id, firstName: c.first_name, lastName: c.last_name, email: c.email, phone: c.phone, hasAccount: !!c.profile_id } : null;
+        })(),
         internal_notes: o.internal_notes,
         order_comment: o.order_comment,
         items: editorItems,
@@ -224,6 +238,27 @@ serve(async (req) => {
         lastEditedAt: o.last_edited_at,
         placed: placed.placed ? await placed.summary(supabase) : null,
       });
+    }
+
+    // ── delete (15.12.2026) ────────────────────────────────────────────
+    // « Supprimer la commande » : suppression logique d'une commande créée
+    // dans l'Admin (SQL manual_order_soft_delete). Places de workshop
+    // libérées, commande retirée de toutes les vues ; paiements et compta
+    // gardés, aucun remboursement, aucun e-mail.
+    if (action === "delete") {
+      if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
+      const orderId = String(body?.orderId ?? "");
+      if (!/^[0-9a-f-]{36}$/i.test(orderId)) return json(cors, { error: "Commande introuvable", reason: "not_found" }, 404);
+      const reason = typeof body?.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+      const { data, error } = await supabase.rpc("manual_order_soft_delete", {
+        p_order_id: orderId, p_by: admin.email, p_reason: reason || null, p_confirm_paid: body?.confirmPaid === true,
+      });
+      if (error) {
+        const reasonCode = error.code === "P0002" ? "not_found" : error.code === "P0030" ? "not_manual"
+          : error.code === "P0031" ? "gift_card_or_reward" : error.code === "P0032" ? "paid_needs_confirmation" : "failed";
+        return json(cors, { error: error.message, reason: reasonCode }, reasonCode === "not_found" ? 404 : reasonCode === "failed" ? 500 : 409);
+      }
+      return json(cors, { success: true, ...data });
     }
 
     // ── F47 : modifier une commande déjà payée (site ou manuelle) ──────
@@ -261,6 +296,11 @@ serve(async (req) => {
         company: strOrNull(c.company), lang: c.lang === "en" ? "en" : "fr",
         channel: c.channel && CHANNELS.includes(c.channel) ? c.channel : null,
       };
+
+      // Fiche client choisie (customer-link.ts) : contrôlée AVANT d'écrire.
+      const link = parseLinkRequest(b);
+      const chosen = link.customerRefId ? await resolveCustomer(supabase, link.customerRefId) : null;
+      if (link.customerRefId && !chosen) return json(cors, { error: "The selected customer record no longer exists: search again", reason: "customer_not_found" }, 409);
 
       // Adjustment (validated here; its amount is recomputed by the quote)
       const adj = b.adjustment && ["amount", "percent", "final"].includes(b.adjustment.type)
@@ -404,7 +444,8 @@ serve(async (req) => {
       if (existing) {
         orderId = existing.id;
       } else {
-        const { data: created, error } = await supabase.from("orders").insert(orderFields).select("id").single();
+        const { data: created, error } = await supabase.from("orders")
+          .insert(chosen ? { ...orderFields, customer_ref_id: chosen.id } : orderFields).select("id").single();
         if (error) throw new Error(`Failed to create order: ${error.message}`);
         orderId = created.id;
         createdNow = true;
@@ -543,8 +584,16 @@ serve(async (req) => {
         }
       }
 
-      const { data: saved } = await supabase.from("orders").select("id, order_number, is_draft, total_amount, calculated_amount").eq("id", orderId).single();
-      return json(cors, { success: true, orderId, orderNumber: saved?.order_number ?? null, isDraft: saved?.is_draft ?? (mode === "draft"), quote });
+      const { data: saved } = await supabase.from("orders").select("id, order_number, is_draft, total_amount, calculated_amount, customer_ref_id").eq("id", orderId).single();
+      const customerLink = await applyCustomerLink(supabase, {
+        orderId,
+        currentRefId: saved?.customer_ref_id ?? null,
+        chosen,
+        order: { first_name: customer.first_name, last_name: customer.last_name, email: customer.email, phone: customer.phone },
+        updateRecord: link.updateRecord,
+        by: admin.email,
+      });
+      return json(cors, { success: true, orderId, orderNumber: saved?.order_number ?? null, isDraft: saved?.is_draft ?? (mode === "draft"), quote, customerLink });
     }
 
     // ── mark_paid ──────────────────────────────────────────────────────
@@ -554,20 +603,33 @@ serve(async (req) => {
     // A full or closed session raises inside that transaction, so nothing
     // changes. Only after the payment is committed is the confirmation
     // email sent (if requested) — an email failure never undoes a payment.
-    if (action === "mark_paid") {
+    // confirm_offered (09.12.2026, Mel) : commande à CHF 0 (tout offert) —
+    // même passage que mark_paid (production, places de workshop), sans
+    // moyen ni date de paiement saisis ; refusé si le total n'est pas 0.
+    // L'e-mail (si demandé) part sans aucun prix et sans facture.
+    if (action === "mark_paid" || action === "confirm_offered") {
       // PIN validé pour la session (F16) ou saisi avec la demande.
       if (!adminPinOk(admin, body?.pin)) return json(cors, { error: "Invalid PIN" }, 403);
 
       const orderId = String(body?.orderId ?? "");
-      const method = String(body?.paymentMethod ?? "");
+      const offered = action === "confirm_offered";
+      if (offered) {
+        const { data: o } = await supabase.from("orders").select("total_amount, created_via").eq("id", orderId).maybeSingle();
+        if (!o) return json(cors, { error: "Order not found", reason: "not_found", paid: false }, 404);
+        if (o.created_via !== "admin") return json(cors, { error: "Only orders created from the Admin", reason: "not_manual", paid: false }, 409);
+        if (o.total_amount == null || Number(o.total_amount) !== 0) {
+          return json(cors, { error: "The order total is not CHF 0", reason: "not_free", paid: false }, 409);
+        }
+      }
+      const method = offered ? "other" : String(body?.paymentMethod ?? "");
       const paidOn = ISO_DATE.test(String(body?.paidOn ?? "")) ? String(body.paidOn) : null;
       // Noon Zurich-ish on the chosen day, so the date never shifts in UTC.
-      const paidAt = paidOn ? `${paidOn}T12:00:00+02:00` : new Date().toISOString();
+      const paidAt = !offered && paidOn ? `${paidOn}T12:00:00+02:00` : new Date().toISOString();
 
       const { data: paid, error: payErr } = await supabase.rpc("mark_manual_order_paid", {
         p_order_id: orderId,
         p_payment_method: method,
-        p_payment_note: strOrNull(body?.paymentNote),
+        p_payment_note: offered ? OFFERED_NOTE : strOrNull(body?.paymentNote),
         p_paid_at: paidAt,
       });
       if (payErr) {
@@ -594,7 +656,7 @@ serve(async (req) => {
       else if (body?.sendConfirmation === true) {
         email = { requested: true, ...(await sendManualConfirmation(supabase, orderId)) };
       }
-      return json(cors, { success: true, paid: true, order: paid, email });
+      return json(cors, { success: true, paid: true, offered, order: paid, email });
     }
 
     // ── F41 : paiements reçus et lien de paiement ──────────────────────

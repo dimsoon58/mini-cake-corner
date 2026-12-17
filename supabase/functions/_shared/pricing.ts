@@ -152,6 +152,10 @@ export const CAKE_DESIGNS: Record<string, SizePriceMap> = {
   "rectangle-signature": { rectangle: 30, "rectangle-40": 30 },
   "rectangle-raspberries": { rectangle: 60, "rectangle-40": 60 },
   "rectangle-flowers": { rectangle: 45, "rectangle-40": 45 },
+  // Collection Originale (09.12.2026, Mel) : fruits du décor compris.
+  // Retro / Medium / Large / Rectangle M seulement.
+  "raspberry-cloud": { retro: 6, medium: 8, large: 15, "rectangle-40": 20 },
+  "ruby-sparkle": { retro: 8, medium: 10, large: 17, "rectangle-40": 23 },
 };
 
 // -- Inspirations gallery --------------------------------------------------
@@ -290,7 +294,104 @@ export function goldExtrasMismatch(extras: string[] | null | undefined, c: Param
   return sent === want ? null : `gold supplements do not match the colours (expected [${want}], got [${sent}])`;
 }
 
+// ── Règles de couleurs (10.12.2026, Mel) ─────────────────────────────────
+// Couleurs incluses selon la taille, puis un supplément par couleur en plus
+// (prix selon la taille), avec un maximum. Mêmes règles que le site :
+// src/lib/colourRules.ts — garder les deux en phase.
+//   • Shag : 3 / 4 / 5 incluses (Rectangles 5), une seule en plus.
+//   • Designs à palette : base toujours incluse ; décor Bento/Retro 1,
+//     Medium 2, Large 3 (Rectangles 3) inclus ; 5 couleurs au total.
+//   • Écriture : offerte si elle reprend la base ou le décor, sinon elle
+//     compte comme une couleur en plus (l'or a son propre supplément).
+// Supplément automatique : un seul extra « extra-colours-N ».
+export const SHAG_STYLE = "shag-cake";
+export const EXTRA_COLOUR_PRICE: Readonly<Record<string, number>> = {
+  bento: 2, retro: 2, medium: 3, large: 4, "rectangle-40": 5, rectangle: 6,
+};
+interface ColourRule { included: Readonly<Record<string, number>>; max: Readonly<Record<string, number>> }
+const SHAG_RULE: ColourRule = {
+  included: { retro: 3, medium: 4, large: 5, rectangle: 5, "rectangle-40": 5 },
+  max: { retro: 4, medium: 5, large: 6, rectangle: 6, "rectangle-40": 6 },
+};
+const PALETTE_RULE: ColourRule = {
+  included: { bento: 1, retro: 1, medium: 2, large: 3, rectangle: 3, "rectangle-40": 3 },
+  max: { bento: 3, retro: 3, medium: 4, large: 4, rectangle: 4, "rectangle-40": 4 },
+};
+export const PALETTE_STYLES: readonly string[] = [
+  "retro-vintage", "pearl-border-retro", "retro-ribbons", "retro-glitter-cake", "cherries-retro",
+  "glitter-cherries-retro", "scattered-retro-pearls", "retro-ribbons-glitter", "custom-drawing",
+  "rectangle-signature", "rectangle-raspberries", "rectangle-flowers", "gold-leaves-style",
+  "sprinkles-with-border", "glitter-base", "pearl-number",
+];
+const colourRuleOf = (design: string | null | undefined): ColourRule | undefined =>
+  design === SHAG_STYLE ? SHAG_RULE : PALETTE_STYLES.includes(String(design ?? "")) ? PALETTE_RULE : undefined;
+export const MAX_EXTRA_COLOURS = Math.max(
+  ...[SHAG_RULE, PALETTE_RULE].flatMap((r) => Object.keys(r.included).map((s) => r.max[s] - r.included[s])),
+);
+export const extraColoursId = (n: number) => `extra-colours-${n}`;
+export const EXTRA_COLOUR_IDS: string[] = Array.from({ length: MAX_EXTRA_COLOURS }, (_, i) => extraColoursId(i + 1));
+const extraColoursPrice = (n: number): SizePriceMap =>
+  Object.fromEntries(Object.entries(EXTRA_COLOUR_PRICE).map(([s, p]) => [s, n * p])) as SizePriceMap;
+
+const colourTokens = (v: string | null | undefined): string[] =>
+  String(v ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+type ColourInput = { design?: string | null; size?: string | null; base_color?: string | null; decoration_color?: string | null; text_color?: string | null; cake_text?: string | null };
+
+/** Couleurs utilisées / incluses / maximum pour ce gâteau (null : pas de règle). */
+export function colourUsageOf(c: ColourInput): { used: number; included: number; max: number } | null {
+  const r = colourRuleOf(c.design);
+  const size = String(c.size ?? "");
+  if (!r || r.included[size] === undefined) return null;
+  const deco = colourTokens(c.decoration_color);
+  const t = String(c.text_color ?? "").trim().toLowerCase();
+  const textNew = !!t && t !== "gold" && !!String(c.cake_text ?? "").trim()
+    && t !== String(c.base_color ?? "").trim().toLowerCase() && !deco.includes(t);
+  return { used: deco.length + (textNew ? 1 : 0), included: r.included[size], max: r.max[size] };
+}
+
+/** Supplément « couleurs en plus » dû : [] ou ["extra-colours-N"]. */
+export function colourExtrasExpected(c: ColourInput): string[] {
+  const u = colourUsageOf(c);
+  if (!u) return [];
+  const n = Math.max(0, Math.min(u.used, u.max) - u.included);
+  return n > 0 ? [extraColoursId(n)] : [];
+}
+
+/** null si le supplément envoyé suit les couleurs (et le maximum est respecté), sinon la raison. */
+export function colourExtrasMismatch(extras: string[] | null | undefined, c: ColourInput): string | null {
+  const u = colourUsageOf(c);
+  if (u && u.used > u.max) return `too many colours for this design and size (${u.used}, at most ${u.max})`;
+  const sent = (extras ?? []).filter((e) => EXTRA_COLOUR_IDS.includes(e)).sort().join(",");
+  const want = colourExtrasExpected(c).join(",");
+  return sent === want ? null : `extra colour supplement does not match the colours (expected [${want}], got [${sent}])`;
+}
+
+// ── Supplément couleur foncée (10.12.2026, Mel) ─────────────────────────
+// Un supplément par gâteau dès que la base ou une couleur du décor (bordure,
+// roses comprises) est noire ou bordeaux. Écriture et rubans exclus. Pas en
+// Rectangle L. Même règle que le site : src/lib/colourRules.ts (DARK_COLOUR_*).
+export const DARK_COLOUR_IDS: readonly string[] = ["black", "burgundy"];
+export const DARK_COLOUR_EXTRA = "dark-colour";
+export const DARK_COLOUR_PRICE: SizePriceMap = { bento: 1.5, retro: 1.5, medium: 2.5, large: 3.5, "rectangle-40": 4.5 };
+
+type DarkInput = { size?: string | null; base_color?: string | null; decoration_color?: string | null };
+export function darkColourExpected(c: DarkInput): string[] {
+  const deco = String(c.decoration_color ?? "").split(",").map((x) => x.trim().toLowerCase().replace(/^(roses|border)-/, "")).filter(Boolean);
+  const cols = [String(c.base_color ?? "").trim().toLowerCase(), ...deco];
+  const priced = (DARK_COLOUR_PRICE as Record<string, number>)[String(c.size ?? "")] !== undefined;
+  return priced && cols.some((x) => DARK_COLOUR_IDS.includes(x)) ? [DARK_COLOUR_EXTRA] : [];
+}
+/** null si le supplément couleur foncée envoyé correspond aux couleurs, sinon la raison. */
+export function darkColourMismatch(extras: string[] | null | undefined, c: DarkInput): string | null {
+  const sent = (extras ?? []).filter((e) => e === DARK_COLOUR_EXTRA).join(",");
+  const want = darkColourExpected(c).join(",");
+  return sent === want ? null : `dark colour supplement does not match the colours (expected [${want}], got [${sent}])`;
+}
+
 export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
+  [DARK_COLOUR_EXTRA]: DARK_COLOUR_PRICE,
+  ...Object.fromEntries(EXTRA_COLOUR_IDS.map((id, i) => [id, extraColoursPrice(i + 1)])),
   [GOLD_TEXT_EXTRA]: GOLD_TEXT_PRICE,
   [GOLD_HEARTS_EXTRA]: GOLD_HEARTS_PRICE,
   "gold-leaves": { bento: 3, retro: 4, medium: 5, large: 8, rectangle: 12 },
@@ -310,7 +411,9 @@ export const CAKE_EXTRAS: Record<string, SizePriceMap> = {
   gems: { bento: 5, retro: 8, medium: 15, large: 25 },
   // Commandes manuelles de l'admin seulement (27.11.2026) : intérieur Gender
   // Reveal sur n'importe quel design, même prix que le design Gender Reveal.
-  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40 },
+  // Depuis le 10.12.2026 aussi sur le site : Gender Reveal avec un style de
+  // déco (Retro, Heart Bomb, Shag, Bordure, Butterfly).
+  "gender-reveal": { bento: 5, retro: 7, medium: 10, large: 15, rectangle: 40, "rectangle-40": 15 },
 };
 
 // ── Candles (shared by embedded and standalone purchases) ─────────────────

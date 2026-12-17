@@ -1,10 +1,11 @@
-import { CAKE_DESIGN_NAMES, RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
+import { cakeDesignName, RECTANGLE_M_LABEL_EN, RECTANGLE_M_LABEL_FR, rectangleMDesignPrefix } from "./rectangle-m.ts";
 import { FORCE_LIGHT_META_TAGS, brandDarkModeStyle } from "./email-darkmode.ts";
 import { CHRISTMAS_DESIGN_NAMES } from "./christmas.ts";
 
 // Shared confirmation-email renderer for a "cake / product" order at its
 import { getLogoEmailUrl } from "./site-config.ts";
 import { colourName, colourListName } from "./catalog-colours.ts";
+import { candleLinesHtml, candleSummaryText } from "./candle-lines.ts";
 import { type ConfirmationOpts, moneyRowsHtml, paymentDueSentence } from "./confirmation-money.ts";
 import {
   EMAIL_SECTION_TITLE_STYLE, EMAIL_PRODUCT_NAME_STYLE, EMAIL_CARD_STYLE,
@@ -100,8 +101,8 @@ export function shapeLabel(shapeId: string, lang: "en" | "fr"): string {
   const table = lang === "fr" ? SHAPE_LABELS_FR : SHAPE_LABELS_EN;
   return table[shapeId] || prettifyId(shapeId);
 }
-export function designLabel(designId: string): string {
-  return CHRISTMAS_DESIGN_NAMES[designId] ?? CAKE_DESIGN_NAMES[designId] ?? prettifyId(designId);
+export function designLabel(designId: string, lang: "en" | "fr" = "en"): string {
+  return CHRISTMAS_DESIGN_NAMES[designId] ?? cakeDesignName(designId, lang) ?? prettifyId(designId);
 }
 // Dot Cakes/DIY Kit/Printing/Candles: "design" is a fixed internal id,
 // never a real customer choice — showing it would just repeat the product
@@ -121,14 +122,15 @@ export function physicalItemDescription(item: any, lang: "en" | "fr"): string {
     return item.flavors?.length ? `${productLabel("diy_kit", lang)} — ${flavorsLabel(item.flavors)}` : productLabel("diy_kit", lang);
   }
   // A standalone candle line's "size" is always the fixed "candles" id —
-  // never a real choice. Its own candle_name is the meaningful detail.
+  // never a real choice. Its candles are the meaningful detail: one variant
+  // after the other, quantity first (« Bougies : 2 × Bougie chiffre 3 ; … »).
   if (item.product === "candles") {
-    return item.candle_name ? `${productLabel("candles", lang)} — ${item.candle_name}` : productLabel("candles", lang);
+    return candleSummaryText(item, lang) || productLabel("candles", lang);
   }
   const sizePart = item.size ? sizeLabel(item.size, lang) : "";
   const shapePart = item.shape && item.shape !== "round" ? ` ${shapeLabel(item.shape, lang)}` : "";
   const flavourPart = item.flavors?.length ? ` — ${flavorsLabel(item.flavors)}` : "";
-  return `${rectangleMDesignPrefix(item)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
+  return `${rectangleMDesignPrefix(item, lang)}${sizePart}${shapePart}${flavourPart}`.trim() || productLabel(item.product, lang);
 }
 
 export function customerName(order: any): string {
@@ -191,9 +193,8 @@ export function orderDetailsBlockHtml(physicalItems: any[], lang: "en" | "fr"): 
 
   // Physical items only — workshops render in their own block below.
   const cakeDetailsRows = physicalItems.map((item: any, i: number) => {
-    const candleStr = item.candle_name
-      ? `${item.candle_name}${item.candle_quantity ? ` ×${item.candle_quantity}` : ""}`
-      : "";
+    // Une ligne par variante, quantité d'abord (« 2 × Bougie chiffre 3 · Or »).
+    const candleStr = candleLinesHtml(item, lang);
 
     // Edible Printing has none of a cake's own attributes (no size, shape,
     // design, colours, text or candles — Printing.tsx never sets any of
@@ -218,7 +219,7 @@ export function orderDetailsBlockHtml(physicalItems: any[], lang: "en" | "fr"): 
       // real customer choice — showing it would just repeat the product
       // name for no new information (edible_printing is already excluded
       // above via isPrinting).
-      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design)));
+      if (item.design && !PRODUCTS_WITHOUT_MEANINGFUL_DESIGN.has(item.product)) rows.push(row(tr("Design", "Design"), designLabel(item.design, lang)));
       if (item.base_color) rows.push(row(tr("Base colour", "Couleur de base"), colourName(item.base_color, lang)));
       if (item.decoration_color) rows.push(row(tr("Decoration colour", "Couleur de décoration"), colourListName(item.decoration_color, lang)));
       if (item.text_color) rows.push(row(tr("Text colour", "Couleur du texte"), colourName(item.text_color, lang)));
@@ -451,8 +452,8 @@ export function renderCakeOrderConfirmationEmail(
       item.workshop_date ? row(tr("Date", "Date"), formatDateCH(item.workshop_date)) : "",
       item.workshop_time ? row(tr("Time", "Horaire"), item.workshop_time) : "",
       item.workshop_participants != null ? row(tr("Participants", "Participants"), String(item.workshop_participants)) : "",
-      item.workshop_unit_price != null ? row(tr("Price per person", "Prix par personne"), `CHF ${Number(item.workshop_unit_price).toFixed(2)}`) : "",
-      item.total != null ? row(tr("Workshop total", "Total du workshop"), `CHF ${Number(item.total).toFixed(2)}`) : "",
+      !opts.offered && item.workshop_unit_price != null ? row(tr("Price per person", "Prix par personne"), `CHF ${Number(item.workshop_unit_price).toFixed(2)}`) : "",
+      !opts.offered && item.total != null ? row(tr("Workshop total", "Total du workshop"), `CHF ${Number(item.total).toFixed(2)}`) : "",
       item.item_comment?.trim() ? row(tr("Notes", "Notes"), item.item_comment.trim()) : "",
     ].join("");
     return `
@@ -487,6 +488,19 @@ export function renderCakeOrderConfirmationEmail(
       <td class="bcs-text bcs-row-value bcs-row-price-value" style="padding:12px;border-bottom:1px solid #78020C;font-size:15px;color:#351E13;text-align:right;white-space:nowrap;">CHF ${item.total}</td>
     </tr>`;
   }).join("");
+
+  // Commande offerte (09.12.2026) : même récapitulatif, sans aucun prix ni total.
+  const offeredSummaryHtml = opts.offered ? `
+        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
+          ${tr("Order summary", "Récapitulatif de la commande")}
+        </p>
+        <table style="width:100%;border-collapse:collapse;border:1px solid #78020C;margin-bottom:24px;">
+          <tbody>${items.map((item: any) => `
+            <tr><td class="bcs-text bcs-row-label" style="padding:12px;border-bottom:1px solid #78020C;font-size:15px;color:#351E13;">${item.product === "workshop"
+              ? `${item.workshop_type === "paint" ? tr("Paint Workshop", "Atelier Peinture") : tr("Signature Workshop", "Atelier Signature")}${item.workshop_date ? " — " + formatDateCH(item.workshop_date) : ""}${item.workshop_time ? " · " + item.workshop_time : ""}${item.workshop_participants ? ` — ${item.workshop_participants} ${tr("participant(s)", "participant(s)")}` : ""}`
+              : physicalItemDescription(item, lang)}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
 
   // Same wordmark asset + size as every other Bento Cake Studio decision
   // email (240px, auto height).
@@ -525,7 +539,7 @@ ${brandDarkModeStyle()}
             : tr(
                 `Your order <strong>#${orderNumber}</strong> is now confirmed.`,
                 `Votre commande <strong>n° ${orderNumber}</strong> est maintenant confirmée.`
-              )}${opts.paymentDue ? ` ${paymentDueSentence(opts, tr)}` : ""}
+              )}${opts.offered ? ` ${tr("It is offered to you by Bento Cake Studio.", "Elle vous est offerte par Bento Cake Studio.")}` : opts.paymentDue ? ` ${paymentDueSentence(opts, tr)}` : ""}
         </p>
 
         ${pickupDeliveryBlock}
@@ -536,7 +550,7 @@ ${brandDarkModeStyle()}
 
         ${orderImagesBlock}
 
-        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
+${opts.offered ? offeredSummaryHtml : `        <p class="bcs-title" style="${EMAIL_SECTION_TITLE_STYLE}">
           ${tr("Order summary", "Récapitulatif de la commande")}
         </p>
         <table style="width:100%;border-collapse:collapse;border:1px solid #78020C;margin-bottom:24px;">
@@ -580,7 +594,7 @@ ${brandDarkModeStyle()}
             </tr>
           </tfoot>
         </table>
-${moneyRowsHtml(opts, tr)}
+${moneyRowsHtml(opts, tr)}`}
         <p class="bcs-text" style="color:#351E13;font-size:13px;line-height:1.7;margin:0 0 20px;border-top:1px solid #78020C;padding-top:20px;">
           ${tr(
             "If any of these details are incorrect or if you need to make a small change, please contact us as soon as possible.",

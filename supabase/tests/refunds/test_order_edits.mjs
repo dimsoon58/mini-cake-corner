@@ -22,7 +22,7 @@ const MIG = path.join(ROOT, "migrations");
 let fails = 0, passes = 0;
 const check = (name, cond, extra) => { if (cond) { passes++; console.log("PASS", name); } else { fails++; console.log("FAIL", name, extra !== undefined ? JSON.stringify(extra).slice(0, 900) : ""); } };
 
-const migrations = fs.readdirSync(MIG).filter((f) => /^202610(02(09|10|11|12|13|14|16|17|18|19)|03|04|05|06|13)/.test(f) || /_f(34|41|43|45|46|47|49)_|christmas_log_product/.test(f)).sort().map((f) => path.join(MIG, f));
+const migrations = fs.readdirSync(MIG).filter((f) => /^202610(02(09|10|11|12|13|14|16|17|18|19)|03|04|05|06|13)/.test(f) || /_f(34|41|43|45|46|47|49)_|christmas_log_product|_supplement_proposals/.test(f)).sort().map((f) => path.join(MIG, f));
 const db = await freshDb({ migrations });
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 const one = async (sql, p) => (await q(sql, p))[0];
@@ -42,6 +42,7 @@ function from(table) {
     neq(c, v) { where.push(`${c}::text is distinct from ${p(String(v))}`); return b; },
     gte(c, v) { where.push(`${c} >= ${p(v)}`); return b; },
     lte(c, v) { where.push(`${c} <= ${p(v)}`); return b; },
+    lt(c, v) { where.push(`${c} < ${p(v)}`); return b; },
     in(c, v) { where.push(`${c}::text = any(${p(v.map(String))}::text[])`); return b; },
     is(c, v) { where.push(v === null ? `${c} is null` : `${c} is ${v}`); return b; },
     not(c, o, v) { if (o === "is") where.push(`${c} is not ${v === null ? "null" : v}`); else if (o === "in") where.push(`not (${c}::text = any(${p(String(v).replace(/[()]/g, "").split(","))}::text[]))`); return b; },
@@ -434,7 +435,8 @@ b = bodyOf(g, (x) => { x.items.push({ ...cakeItem("vanilla") }); x.fulfillments[
 r = await saveEdit(b);
 check("Ajouter un gâteau : inséré, supplément = 40 de plus (45 encore dû + 40)", r.status === 200 && (await items(SITE)).length === 3 && r.body.data.supplement_due === 85, r.body);
 r = await saveEdit({ ...bodyOf(await get(SITE), (x) => { x.items.push(wsItem("00000000-0000-0000-0000-000000000000", 1)); }) });
-check("Ajouter un workshop à une commande payée → refusé", r.status === 422, r.body);
+// 15.12.2026 : un workshop s'ajoute à une commande payée (test_manual_delete_workshop.mjs) ; une session inconnue est refusée.
+check("Ajouter un workshop d'une session inconnue → refusé", r.status === 422, r.body);
 
 // ═══ 7. Échec pendant l'enregistrement : tout est remis comme avant ═════
 g = await get(SITE);

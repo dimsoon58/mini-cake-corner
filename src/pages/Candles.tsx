@@ -1,3 +1,4 @@
+import { soldOutDigitsNotice } from "@/lib/numberCandleStock";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -55,7 +56,7 @@ const Candles = () => {
   });
 
   const navigate = useNavigate();
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { addItem } = useCart();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [numberCandleDigits, setNumberCandleDigits] = useState<string[]>(["0"]);
@@ -329,6 +330,8 @@ const Candles = () => {
               <p className="text-[11px] text-muted-foreground mb-3">
                 CHF {NUMBER_CANDLE_PRICE} / {t("piece", "pièce")}
               </p>
+              {/* Pas de date sur cette page : chiffres épuisés vérifiés au paiement selon la date choisie. */}
+              {soldOutDigitsNotice(lang === "fr" ? "fr" : "en") && <p className="text-[10px] text-amber-800 leading-tight mb-2" data-testid="number-candle-sold-out">{soldOutDigitsNotice(lang === "fr" ? "fr" : "en")}</p>}
               <div className="mt-auto space-y-2">
                 {/* Per-candle digit rows */}
                 <div className="space-y-1.5">
@@ -337,7 +340,7 @@ const Candles = () => {
                       <span className="text-[10px] text-muted-foreground shrink-0 w-14">{t(`Candle ${i+1}`, `Bougie ${i+1}`)}</span>
                       <Select value={d} onValueChange={(v) => { const next=[...numberCandleDigits]; next[i]=v; setNumberCandleDigits(next); setNumberCandlePreview(v); }}>
                         <SelectTrigger className="h-7 text-sm flex-1"><SelectValue /></SelectTrigger>
-                        <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit}>{digit}</SelectItem>)}</SelectContent>
+                        <SelectContent>{NUMBER_CANDLE_DIGITS.map((digit) => <SelectItem key={digit} value={digit} >{digit}</SelectItem>)}</SelectContent>
                       </Select>
                       {numberCandleDigits.length > 1 && (
                         <button onClick={() => setNumberCandleDigits(numberCandleDigits.filter((_,idx)=>idx!==i))} className="text-muted-foreground hover:text-foreground text-sm leading-none px-1 shrink-0">×</button>

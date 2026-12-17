@@ -32,7 +32,10 @@ const siteList = (name) => {
 };
 const mine = (list) => list.map((c) => `${c.id}|${c.name}|${c.color}`);
 for (const [site, own] of [["ribbonColors", "RIBBON_COLOURS"], ["butterflyColors", "BUTTERFLY_COLOURS"], ["glitterColors", "GLITTER_COLOURS"], ["glitterCherriesColors", "GLITTER_CHERRIES_COLOURS"], ["baseColors", "COLOURS"]]) {
-  const s = siteList(site);
+  // Couleurs retirées (10.12.2026) : la liste du site s'appelle allBaseColorsList,
+  // filtrée ensuite comme COLOURS de l'admin.
+  const RETIRED = ["forest-green", "midnight-blue", "plum"];
+  const s = site === "baseColors" ? siteList("allBaseColorsList")?.filter((x) => !RETIRED.includes(x.split("|")[0])) : siteList(site);
   check(`${own} = ${site} du site (mêmes couleurs, même ordre)`, s && s.length > 0 && JSON.stringify(s) === JSON.stringify(mine(M[own])), { site: s, admin: mine(M[own]) });
 }
 const gender = [...(catalog.match(/const genderColors = \[([\s\S]*?)\];/)?.[1] ?? "").matchAll(/name: "([^"]+)", color: "([^"]+)"/g)].map((x) => `${x[1]}|${x[2]}`);

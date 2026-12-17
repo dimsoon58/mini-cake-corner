@@ -58,3 +58,41 @@ export function paymentProblems(p: PaymentDraft, pin: string, pinBySession: bool
   if (!pinBySession && !pin.trim()) out.push(t("Admin PIN (payment)", "Code PIN administrateur (paiement)"));
   return out;
 }
+
+// ── Commande offerte (09.12.2026, Mel) ───────────────────────────────────
+// Total CHF 0 : « Confirmer la commande offerte » remplace « Marquer comme
+// payée » — aucun moyen ni date de paiement ; e-mail sans prix ni facture.
+
+/** Commande manuelle dont le total final est CHF 0 (tout offert). */
+export const isOfferedTotal = (total: number | string | null | undefined): boolean =>
+  total !== null && total !== undefined && total !== "" && Number(total) === 0;
+
+export const confirmOfferedBody = (orderId: string, sendConfirmation: boolean, pin: string) => ({
+  action: "confirm_offered",
+  orderId,
+  pin,
+  sendConfirmation,
+});
+
+/** Message d'un refus de confirm_offered (rien n'a été modifié). */
+export function confirmOfferedErrorText(detail: { error?: string; reason?: string } | null | undefined, t: Tr): string {
+  if (detail?.reason === "not_free") return t("The order total is not CHF 0 any more: nothing was changed.", "Le total de la commande n'est plus de CHF 0 : rien n'a été modifié.");
+  return markPaidErrorText(detail, t).replace("The payment could not be recorded", "The order could not be confirmed").replace("Le paiement n'a pas pu être enregistré", "La commande n'a pas pu être confirmée");
+}
+
+/** Résultat d'un confirm_offered réussi. */
+export function confirmOfferedSuccess(
+  data: { email?: { requested?: boolean; sent?: boolean; error?: string | null } } | null | undefined,
+  t: Tr,
+): { type: "success" | "warning"; text: string } {
+  const email = data?.email;
+  if (email?.requested && !email.sent) {
+    return { type: "warning", text: t(
+      `Offered order confirmed. The confirmation email could not be sent (${email.error ?? "unknown error"}) — use "Send the confirmation".`,
+      `Commande offerte confirmée. L'email de confirmation n'a pas pu être envoyé (${email.error ?? "erreur inconnue"}) — utilisez « Envoyer la confirmation ».`,
+    ) };
+  }
+  return { type: "success", text: email?.sent
+    ? t("Offered order confirmed and confirmation sent (no price, no invoice).", "Commande offerte confirmée et confirmation envoyée (sans prix, sans facture).")
+    : t("Offered order confirmed. No email sent.", "Commande offerte confirmée. Aucun email envoyé.") };
+}

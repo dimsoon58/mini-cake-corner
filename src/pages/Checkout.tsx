@@ -1,3 +1,5 @@
+import { soldOutDigitsIn } from "@/lib/numberCandleStock";
+import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -54,7 +56,7 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { isOrderDateDisabled, isClosedDay, isClosedDate, CLOSED_DAY_COPY, CLOSED_DATE_COPY, slotRuleCopy, slotsForDate, expressSurchargeBreakdown, expressSummaryLabel, type ExpressGroup } from "@/lib/orderDates";
 import { isChristmasCartItem, isAfterChristmasLastDate } from "@/data/christmas";
-import { cartItemTitle, flavorLabel, shapeLabel, colourLabel } from "@/lib/orderLabels";
+import { cartItemTitle, flavorLabel, shapeLabel, colourLabel, cartStyleName } from "@/lib/orderLabels";
 import { ExpressLegend, ExpressDateNotice, OrderCalendar } from "@/components/ExpressDateNotice";
 import { PostFinanceCheckout } from "@/components/EmbeddedCheckout";
 import { getStoredOrderId, setStoredOrderId, clearStoredOrderId } from "@/lib/checkoutOrderId";
@@ -1010,6 +1012,37 @@ const Checkout = () => {
       return;
     }
 
+    // Bougies chiffres épuisées (03.12.2026) : refusées pour une commande de
+    // ce mois-ci (même règle que create-postfinance-payment).
+    const soldOutDigits = [...new Set(items.flatMap((it) => soldOutDigitsIn(it.candles, deliveryDate ?? it.orderDate)))];
+    if (soldOutDigits.length > 0) {
+      toast({
+        title: t("Number candle sold out", "Bougie chiffre épuisée"),
+        description: t(
+          `Number candle ${soldOutDigits.join(", ")} is sold out for this date. Please remove it from your cart or choose a later date.`,
+          `La bougie chiffre ${soldOutDigits.join(", ")} est épuisée pour cette date. Merci de la retirer du panier ou de choisir une date plus tardive.`,
+        ),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Gender Reveal (09.12.2026) : Vanille ou Chocolat (normal ou
+    // sans gluten) seulement — même règle que create-postfinance-payment.
+    const genderRevealBadFlavour = items.find((it) =>
+      (it.product === "bento_cake" || it.product === "rectangle_cake") && !!it.flavor && !flavourAllowedForDesign(it.flavor, it.style, it.extras));
+    if (genderRevealBadFlavour) {
+      toast({
+        title: t("Flavour not available", "Parfum non disponible"),
+        description: t(
+          "The Gender Reveal cake is only available in Vanilla or Chocolate (also gluten-free). Please choose Vanilla or Chocolate in your cart.",
+          "Le Gender Reveal existe seulement en Vanille ou Chocolat (aussi sans gluten). Merci de choisir Vanille ou Chocolat dans le panier.",
+        ),
+        variant: "destructive",
+      });
+      return;
+    }
+
     // Image à imprimer : le panier ne garde pas les fichiers après un
     // rechargement de page. Un gâteau « Printed picture » sans son image ne
     // part jamais au paiement (13.10.2026).
@@ -1596,7 +1629,7 @@ const Checkout = () => {
           sizeName: item.sizeName,
           shapeName: item.shapeName,
           flavorName: item.flavorName,
-          styleName: item.styleName,
+          styleName: cartStyleName(item, lang),
           extrasNames: item.extrasNames,
           total: item.total,
         })),
@@ -2201,7 +2234,7 @@ const Checkout = () => {
                     const styleExtra = isInspiration
                       ? (inspirationObj?.price[item.size as keyof typeof inspirationObj.price] || 0)
                       : (styleObj ? (styleObj.price[item.size as keyof typeof styleObj.price] || 0) : 0);
-                    const styleDisplayName = isInspiration ? t("Inspiration photo", "Photo d'inspiration") : item.styleName;
+                    const styleDisplayName = isInspiration ? t("Inspiration photo", "Photo d'inspiration") : cartStyleName(item, lang);
                     const extraEntries = (item.extras || []).map((extraId: string) => {
                       const extra = catalogExtrasData.find(e => e.id === extraId);
                       if (!extra) return null;
