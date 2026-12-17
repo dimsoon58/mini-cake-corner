@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Menu pour client · Mini Cake Corner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@300;400;500;600&display=swap">
+<style>
+:root{
+  --bg:#F9F3E0;--bg-card:#FEFAF0;--fg:#4B2E1F;--fg-m:#7A5C4A;
+  --pri:#78020C;--pri-lt:#A50010;--brd:#D4BFA0;--brd-s:#78020C;
+  --chip:#EFE5D0;--shadow:0 2px 10px rgba(75,46,31,.10);--r:5px;
+  --img-h:140px;--fd:'Cormorant Garamond',Georgia,serif;--fb:'Inter',system-ui,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--fb);font-size:15px;line-height:1.6;min-height:100vh;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:.5rem 2.5rem;
+}
+
+/* Header */
+.hdr{text-align:center;padding:1.4rem 1rem .9rem;border-bottom:1px solid var(--brd);margin-bottom:1.4rem}
+.hdr-brand{font-family:var(--fd);font-size:1rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--fg-m)}
+.hdr h1{font-family:var(--fd);font-size:clamp(1.7rem,5vw,2.3rem);font-weight:600;line-height:1.1;color:var(--fg);margin-top:.15rem}
+.hdr p{margin-top:.35rem;font-size:.84rem;color:var(--fg-m)}
+
+/* Stepper */
+.stepper{max-width:660px;margin:0 auto 1.3rem;display:flex;align-items:flex-start;overflow-x:auto;gap:0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.stepper::-webkit-scrollbar{display:none}
+.si{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:.18rem;position:relative;min-width:52px}
+.si:not(:last-child)::after{content:'';position:absolute;top:10px;left:50%;right:-50%;height:2px;background:var(--brd);transition:background .3s;z-index:0}
+.si.done:not(:last-child)::after,.si.active:not(:last-child)::after{background:var(--pri)}
+.sd{width:20px;height:20px;border-radius:50%;background:var(--brd);display:flex;align-items:center;justify-content:center;font-size:.65rem;font-weight:700;color:var(--bg-card);transition:background .25s,transform .2s;z-index:1;position:relative}
+.si.done .sd,.si.active .sd{background:var(--pri)}
+.si.active .sd{transform:scale(1.2)}
+.sl{font-size:.6rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--brd);transition:color .3s;white-space:nowrap;text-align:center}
+.si.done .sl,.si.active .sl{color:var(--pri)}
+
+/* Wrap & card */
+.wrap{max-width:660px;margin:0 auto}
+.scard{background:var(--bg-card);border:1px solid var(--brd);border-radius:var(--r);padding:1.5rem 1.3rem 1.3rem;box-shadow:var(--shadow);display:none}
+.scard.active{display:block}
+.snum{font-family:var(--fd);font-size:.75rem;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--pri);margin-bottom:.2rem}
+.stitle{font-family:var(--fd);font-size:1.5rem;font-weight:600;line-height:1.15;color:var(--fg);margin-bottom:1rem;text-wrap:balance}
+
+/* Photo card grid */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.7rem}
+.pgrid.two{grid-template-columns:1fr 1fr}
+.pcard{border:1.5px solid var(--brd);border-radius:var(--r);cursor:pointer;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);transition:border-color .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent;position:relative}
+.pcard:hover{border-color:var(--pri-lt);box-shadow:0 2px 10px rgba(120,2,12,.13)}
+.pcard.selected{border-color:var(--brd-s);box-shadow:0 0 0 2px rgba(120,2,12,.18)}
+.pcard-img{height:var(--img-h);width:100%;object-fit:cover;display:block;background:var(--chip)}
+.pcard-img.contain{object-fit:contain;padding:.4rem;background:var(--bg)}
+.pcard-body{padding:.65rem .75rem .6rem;display:flex;flex-direction:column;gap:.15rem}
+.pcard-name{font-family:var(--fd);font-size:1rem;font-weight:600;color:var(--fg);line-height:1.15}
+.pcard-sub{font-size:.77rem;color:var(--fg-m);line-height:1.3}
+.pcard-price{font-size:.8rem;font-weight:700;color:var(--pri);margin-top:.1rem}
+.pcard .ck{display:none;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;font-size:.75rem;align-items:center;justify-content:center;font-weight:700;position:absolute;top:.45rem;right:.45rem}
+.pcard.selected .ck{display:flex}
+
+/* Size rows */
+.srow-list{display:flex;flex-direction:column;gap:.55rem}
+.srow{border:1.5px solid var(--brd);border-radius:var(--r);cursor:pointer;display:flex;overflow:hidden;align-items:stretch;transition:border-color .15s;background:var(--bg);-webkit-tap-highlight-color:transparent}
+.srow:hover{border-color:var(--pri-lt)}
+.srow.selected{border-color:var(--brd-s)}
+.srow-img{width:72px;height:72px;object-fit:cover;flex-shrink:0}
+.srow-body{flex:1;padding:.5rem .75rem;display:flex;flex-direction:column;justify-content:center;gap:.05rem;min-width:0}
+.srow-name{font-family:var(--fd);font-size:1.05rem;font-weight:600;color:var(--fg)}
+.srow-desc{font-size:.77rem;color:var(--fg-m)}
+.srow-right{display:flex;align-items:center;gap:.5rem;padding-right:.75rem;flex-shrink:0}
+.srow-price{font-size:.95rem;font-weight:700;color:var(--pri)}
+.srow-chk{width:20px;height:20px;border-radius:50%;border:2px solid var(--brd);display:flex;align-items:center;justify-content:center;transition:border-color .15s,background .15s}
+.srow.selected .srow-chk{background:var(--pri);border-color:var(--pri)}
+.srow.selected .srow-chk::after{content:'✓';color:#fff;font-size:.68rem;font-weight:800}
+
+/* Flavour pills */
+.grp-label{font-family:var(--fd);font-size:.98rem;font-weight:500;font-style:italic;color:var(--fg-m);margin:.85rem 0 .45rem;padding-bottom:.38rem;border-bottom:1px solid var(--brd)}
+.pills{display:flex;flex-wrap:wrap;gap:.38rem}
+.pill{display:inline-flex;align-items:center;padding:.33rem .7rem;border:1.5px solid var(--brd);border-radius:999px;cursor:pointer;font-size:.82rem;font-weight:500;background:var(--bg);color:var(--fg);transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.pill:hover{border-color:var(--pri-lt)}
+.pill.selected{border-color:var(--brd-s);background:rgba(120,2,12,.07);color:var(--pri);font-weight:600}
+
+/* Candle grid */
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:.5rem;margin-bottom:.9rem}
+.ccard{border:1.5px solid var(--brd);border-radius:var(--r);cursor:pointer;overflow:hidden;text-align:center;background:var(--bg);transition:border-color .15s;-webkit-tap-highlight-color:transparent;position:relative}
+.ccard:hover{border-color:var(--pri-lt)}
+.ccard.selected{border-color:var(--brd-s)}
+.ccard .ck{display:none;width:18px;height:18px;border-radius:50%;background:var(--pri);color:#fff;font-size:.62rem;align-items:center;justify-content:center;font-weight:700;position:absolute;top:.3rem;right:.3rem}
+.ccard.selected .ck{display:flex}
+.ccard-img{width:100%;height:72px;object-fit:contain;padding:.3rem;background:var(--bg-card);display:block}
+.ccard-name{font-size:.72rem;font-weight:500;color:var(--fg);padding:.3rem .3rem .4rem;line-height:1.2}
+
+/* Number buttons */
+.num-grid{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem}
+.num-btn{width:40px;height:40px;border:1.5px solid var(--brd);border-radius:var(--r);cursor:pointer;font-family:var(--fd);font-size:1.1rem;font-weight:700;color:var(--fg);background:var(--bg);display:flex;align-items:center;justify-content:center;transition:border-color .15s,background .15s;-webkit-tap-highlight-color:transparent}
+.num-btn:hover{border-color:var(--pri-lt)}
+.num-btn.selected{border-color:var(--brd-s);background:rgba(120,2,12,.08);color:var(--pri)}
+
+/* Colour chips */
+.slabel{font-size:.75rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--fg-m);margin-bottom:.5rem}
+.crow{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.1rem}
+.chip{display:flex;align-items:center;gap:.38rem;padding:.28rem .6rem .28rem .32rem;border:1.5px solid var(--brd);border-radius:999px;cursor:pointer;font-size:.77rem;font-weight:500;color:var(--fg);background:var(--bg);transition:border-color .15s;-webkit-tap-highlight-color:transparent}
+.chip:hover{border-color:var(--pri-lt)}
+.chip.selected{border-color:var(--brd-s);background:var(--chip)}
+.swatch{width:13px;height:13px;border-radius:50%;border:1px solid rgba(0,0,0,.12);flex-shrink:0}
+
+/* Fields */
+.fwrap{display:flex;flex-direction:column;gap:.3rem;margin-bottom:1rem}
+.fwrap label{font-size:.74rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--fg-m)}
+.finput{width:100%;border:1.5px solid var(--brd);border-radius:var(--r);background:var(--bg);color:var(--fg);font-family:var(--fb);font-size:.93rem;padding:.55rem .75rem;transition:border-color .15s;outline:none}
+.finput:focus{border-color:var(--pri)}
+.fhint{font-size:.75rem;color:var(--fg-m)}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+@media(max-width:420px){.fgrid{grid-template-columns:1fr}}
+
+/* Date grid */
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem;margin-bottom:.9rem}
+@media(max-width:420px){.dgrid{grid-template-columns:repeat(3,1fr)}}
+.dday{border:1.5px solid var(--brd);border-radius:var(--r);padding:.55rem .3rem;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.05rem;background:var(--bg);transition:border-color .15s;-webkit-tap-highlight-color:transparent}
+.dday:hover{border-color:var(--pri-lt)}
+.dday.selected{border-color:var(--brd-s)}
+.dday.off{opacity:.35;cursor:not-allowed;pointer-events:none}
+.dd-dow{font-size:.64rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--fg-m)}
+.dd-num{font-family:var(--fd);font-size:1.15rem;font-weight:600;color:var(--fg)}
+.dday.selected .dd-num{color:var(--pri)}
+.dd-mon{font-size:.67rem;color:var(--fg-m)}
+.slots{display:flex;flex-wrap:wrap;gap:.38rem}
+.slot{padding:.32rem .7rem;border:1.5px solid var(--brd);border-radius:999px;cursor:pointer;font-size:.8rem;background:var(--bg);color:var(--fg);transition:border-color .15s;-webkit-tap-highlight-color:transparent}
+.slot:hover{border-color:var(--pri-lt)}
+.slot.selected{border-color:var(--brd-s);background:rgba(120,2,12,.07);color:var(--pri);font-weight:600}
+
+/* Summary */
+.sum-block{background:var(--bg);border:1px solid var(--brd);border-radius:var(--r);padding:.9rem 1rem;margin-bottom:.9rem}
+.sum-row{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--brd);font-size:.86rem}
+.sum-row:last-child{border-bottom:none}
+.sum-k{color:var(--fg-m);font-weight:500;flex-shrink:0}
+.sum-v{font-weight:600;color:var(--fg);text-align:right}
+.total-row{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem .3rem}
+.total-lbl{font-family:var(--fd);font-size:1.05rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-m)}
+.total-amt{font-family:var(--fd);font-size:1.9rem;font-weight:700;color:var(--pri)}
+
+/* Nav */
+.nav{display:flex;gap:.55rem;margin-top:1.3rem}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:.65rem 1.3rem;border-radius:var(--r);font-family:var(--fb);font-size:.85rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;border:none;transition:background .15s;-webkit-tap-highlight-color:transparent}
+.btn-p{background:var(--pri);color:#FEF9F0;flex:1}
+.btn-p:hover{background:var(--pri-lt)}
+.btn-p:disabled{opacity:.38;cursor:not-allowed}
+.btn-g{background:transparent;color:var(--fg-m);border:1.5px solid var(--brd);min-width:88px}
+.btn-g:hover{border-color:var(--fg-m);color:var(--fg)}
+
+/* Ticker */
+.ticker{display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.8rem;color:var(--fg-m);margin-top:.7rem;text-align:center}
+.ticker strong{font-family:var(--fd);font-size:1.08rem;color:var(--pri)}
+
+/* Confirm screen */
+.cf-screen{text-align:center;padding:.4rem 0 .5rem}
+.cf-icon{font-size:2.8rem;margin-bottom:.7rem}
+.cf-title{font-family:var(--fd);font-size:1.9rem;font-weight:600;color:var(--fg);margin-bottom:.35rem}
+.cf-sub{font-size:.87rem;color:var(--fg-m);line-height:1.6}
+.pay-btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.85rem 1.3rem;border-radius:var(--r);font-family:var(--fb);font-size:.95rem;font-weight:700;letter-spacing:.04em;cursor:pointer;border:none;background:var(--pri);color:#FEF9F0;margin-top:1rem;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.pay-btn:hover{background:var(--pri-lt)}
+.pay-hint{font-size:.77rem;color:var(--fg-m);text-align:center;margin-top:.5rem}
+
+/* Misc */
+.divider{height:1px;background:var(--brd);margin:.9rem 0}
+.mt1{margin-top:.38rem}
+.mt2{margin-top:.85rem}
+img{max-width:100%}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-brand">Mini Cake Corner</div>
+  <h1>Configurer ma commande</h1>
+  <p>Suivez les étapes pour créer votre gâteau sur mesure</p>
+</header>
+
+<!-- STEPPER -->
+<nav class="stepper" id="stepper">
+  <div class="si active" data-s="1"><div class="sd">1</div><div class="sl">Produit</div></div>
+  <div class="si" data-s="2"><div class="sd">2</div><div class="sl">Taille</div></div>
+  <div class="si" data-s="3"><div class="sd">3</div><div class="sl">Forme</div></div>
+  <div class="si" data-s="4"><div class="sd">4</div><div class="sl">Goût</div></div>
+  <div class="si" data-s="5"><div class="sd">5</div><div class="sl">Design</div></div>
+  <div class="si" data-s="6"><div class="sd">6</div><div class="sl">Couleurs</div></div>
+  <div class="si" data-s="7"><div class="sd">7</div><div class="sl">Bougies</div></div>
+  <div class="si" data-s="8"><div class="sd">8</div><div class="sl">Date</div></div>
+  <div class="si" data-s="9"><div class="sd">9</div><div class="sl">Contact</div></div>
+  <div class="si" data-s="10"><div class="sd">10</div><div class="sl">Résumé</div></div>
+</nav>
+
+<div class="wrap" id="steps">
+
+<!-- 1 : Produit -->
+<section class="scard active" data-s="1">
+  <div class="snum">Étape 1 sur 10</div>
+  <h2 class="stitle">Quel type de gâteau ?</h2>
+  <div class="pgrid">
+    <div class="pcard" data-val="bento" onclick="pick(this,'product')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/bento-gallery-1.jpg" alt="Bento cake" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Bento / Medium / Large</div><div class="pcard-sub">Gâteau classique individuel ou groupe</div><div class="pcard-price">dès CHF 40</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="rectangle" onclick="pick(this,'product')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/rectangle-raspberries.jpg" alt="Rectangle cake" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Gâteau Rectangle</div><div class="pcard-sub">Grand format événement / entreprise</div><div class="pcard-price">dès CHF 450</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="dot_cakes" onclick="pick(this,'product')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/dot-gallery-1.jpg" alt="Dot cakes" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Dot Cakes</div><div class="pcard-sub">Petits gâteaux assortis en pack</div><div class="pcard-price">dès CHF 48</div></div>
+      <span class="ck">✓</span>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-p" onclick="nextStep()" id="n1" disabled>Continuer →</button>
+  </div>
+</section>
+
+<!-- 2 : Taille -->
+<section class="scard" data-s="2">
+  <div class="snum">Étape 2 sur 10</div>
+  <h2 class="stitle">Quelle taille ?</h2>
+  <div class="srow-list">
+    <div class="srow" data-val="bento" data-price="40" onclick="pickSize(this)">
+      <img class="srow-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/box-bento.jpg" alt="Bento" onerror="this.style.display='none'">
+      <div class="srow-body"><div class="srow-name">Bento</div><div class="srow-desc">Jusqu'à 4 personnes · Format individuel</div></div>
+      <div class="srow-right"><div class="srow-price">CHF 40</div><div class="srow-chk"></div></div>
+    </div>
+    <div class="srow" data-val="retro" data-price="40" onclick="pickSize(this)">
+      <img class="srow-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/box-retro.jpg" alt="Retro" onerror="this.style.display='none'">
+      <div class="srow-body"><div class="srow-name">Retro Box</div><div class="srow-desc">Jusqu'à 4 personnes · Boîte rétro</div></div>
+      <div class="srow-right"><div class="srow-price">CHF 40</div><div class="srow-chk"></div></div>
+    </div>
+    <div class="srow" data-val="medium" data-price="85" onclick="pickSize(this)">
+      <img class="srow-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/box-medium.jpg" alt="Medium" onerror="this.style.display='none'">
+      <div class="srow-body"><div class="srow-name">Medium</div><div class="srow-desc">Jusqu'à 8 personnes</div></div>
+      <div class="srow-right"><div class="srow-price">CHF 85</div><div class="srow-chk"></div></div>
+    </div>
+    <div class="srow" data-val="large" data-price="165" onclick="pickSize(this)">
+      <img class="srow-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/box-large.jpg" alt="Large" onerror="this.style.display='none'">
+      <div class="srow-body"><div class="srow-name">Large</div><div class="srow-desc">Jusqu'à 16 personnes · Idéal pour fêtes</div></div>
+      <div class="srow-right"><div class="srow-price">CHF 165</div><div class="srow-chk"></div></div>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n2" disabled>Continuer →</button>
+  </div>
+</section>
+
+<!-- 3 : Forme -->
+<section class="scard" data-s="3">
+  <div class="snum">Étape 3 sur 10</div>
+  <h2 class="stitle">Quelle forme ?</h2>
+  <div class="pgrid two">
+    <div class="pcard" data-val="round" data-price="0" onclick="pick(this,'shape')">
+      <div style="height:var(--img-h);display:flex;align-items:center;justify-content:center;font-size:3.5rem;background:var(--chip)">⭕</div>
+      <div class="pcard-body"><div class="pcard-name">Rond</div><div class="pcard-sub">La forme classique</div><div class="pcard-price">Inclus</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="heart" data-price="3" onclick="pick(this,'shape')">
+      <div style="height:var(--img-h);display:flex;align-items:center;justify-content:center;font-size:3.5rem;background:var(--chip)">❤️</div>
+      <div class="pcard-body"><div class="pcard-name">Cœur</div><div class="pcard-sub">Parfait pour les occasions spéciales</div><div class="pcard-price" id="heart-p">+ CHF 3</div></div>
+      <span class="ck">✓</span>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n3" disabled>Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t3">CHF —</strong></div>
+</section>
+
+<!-- 4 : Goût -->
+<section class="scard" data-s="4">
+  <div class="snum">Étape 4 sur 10</div>
+  <h2 class="stitle">Quel parfum ?</h2>
+  <div class="grp-label">Classiques</div>
+  <div class="pills">
+    <div class="pill" data-val="vanilla" onclick="pickFl(this)">Vanille</div>
+    <div class="pill" data-val="red-velvet" onclick="pickFl(this)">Red Velvet</div>
+    <div class="pill" data-val="chocolate" onclick="pickFl(this)">Chocolat</div>
+  </div>
+  <div class="grp-label">Spéciaux</div>
+  <div class="pills">
+    <div class="pill" data-val="chocolate-lovers" onclick="pickFl(this)">Chocolate Lovers</div>
+    <div class="pill" data-val="dark-berrylicious" onclick="pickFl(this)">Dark Berrylicious</div>
+    <div class="pill" data-val="white-berrylicious" onclick="pickFl(this)">White Berrylicious</div>
+    <div class="pill" data-val="salted-caramel" onclick="pickFl(this)">Caramel Beurre Salé</div>
+    <div class="pill" data-val="lemon-curd" onclick="pickFl(this)">Lemon Curd</div>
+  </div>
+  <div class="grp-label">Deluxe</div>
+  <div class="pills">
+    <div class="pill" data-val="tiramisu" onclick="pickFl(this)">Tiramisu</div>
+    <div class="pill" data-val="praline" onclick="pickFl(this)">Praline Obsession</div>
+    <div class="pill" data-val="pistachio-lovers" onclick="pickFl(this)">Pistachio Lovers</div>
+    <div class="pill" data-val="passion-fruit" onclick="pickFl(this)">Passion Fruit</div>
+    <div class="pill" data-val="choco-berry" onclick="pickFl(this)">Choco × Berrylicious</div>
+  </div>
+  <div class="grp-label">Sans gluten</div>
+  <div class="pills">
+    <div class="pill" data-val="vanilla-gf" onclick="pickFl(this)">Vanille GF</div>
+    <div class="pill" data-val="chocolate-gf" onclick="pickFl(this)">Chocolat GF</div>
+    <div class="pill" data-val="pistachio-gf" onclick="pickFl(this)">Pistache GF</div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n4" disabled>Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t4">CHF —</strong></div>
+</section>
+
+<!-- 5 : Design -->
+<section class="scard" data-s="5">
+  <div class="snum">Étape 5 sur 10</div>
+  <h2 class="stitle">Quel design ?</h2>
+  <div class="pgrid" style="--img-h:120px">
+    <div class="pcard" data-val="normal-no-border" data-price="0" onclick="pick(this,'design')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/bento-gallery-1.jpg" alt="Normal" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Normal sans bordure</div><div class="pcard-price">Inclus</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="normal-border" data-price="0" onclick="pick(this,'design')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/dot-gallery-1.jpg" alt="Avec bordure" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Normal avec bordure</div><div class="pcard-price">Inclus</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="heart-bomb" data-price="3" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-heart-bomb.png" alt="Heart Bomb" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Heart Bomb</div><div class="pcard-price">+ CHF 3</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="roses-please" data-price="3" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-roses.png" alt="Roses Please" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Roses Please</div><div class="pcard-price">+ CHF 3</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="butterfly" data-price="8" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-butterfly.png" alt="Butterfly" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Butterfly</div><div class="pcard-price">+ CHF 8</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="retro-vintage" data-price="6" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-retro-vintage.png" alt="Rétro" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Rétro / Vintage</div><div class="pcard-price">+ CHF 6</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="rainbow" data-price="5" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-rainbow.png" alt="Rainbow" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Rainbow</div><div class="pcard-price">+ CHF 5</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="shag-cake" data-price="5" onclick="pick(this,'design')">
+      <img class="pcard-img contain" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/catalog-shag-cake.png" alt="Shag cake" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Shag Cake</div><div class="pcard-price">+ CHF 5</div></div>
+      <span class="ck">✓</span>
+    </div>
+    <div class="pcard" data-val="printed-picture" data-price="15" onclick="pick(this,'design')">
+      <img class="pcard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/printed-picture-1.jpg" alt="Photo imprimée" loading="lazy" onerror="this.style.display='none'">
+      <div class="pcard-body"><div class="pcard-name">Photo imprimée</div><div class="pcard-price">+ CHF 15</div></div>
+      <span class="ck">✓</span>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n5" disabled>Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t5">CHF —</strong></div>
+</section>
+
+<!-- 6 : Couleurs & texte -->
+<section class="scard" data-s="6">
+  <div class="snum">Étape 6 sur 10</div>
+  <h2 class="stitle">Couleurs &amp; texte</h2>
+  <p class="slabel">Couleur de base du gâteau</p>
+  <div class="crow" id="base-col"></div>
+  <p class="slabel mt2">Couleur des décorations</p>
+  <div class="crow" id="deco-col"></div>
+  <div class="divider"></div>
+  <div class="fwrap">
+    <label for="cake-txt">Texte sur le gâteau <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--fg-m)">(optionnel)</span></label>
+    <input class="finput" type="text" id="cake-txt" maxlength="40" placeholder="ex. Joyeux anniversaire Sophie">
+    <span class="fhint">40 caractères max. Laisser vide si pas de texte.</span>
+  </div>
+  <div class="fwrap">
+    <label>Supplément fruits frais 🫐</label>
+    <div style="display:flex;align-items:center;gap:.7rem">
+      <input type="checkbox" id="extras-fruits" style="width:17px;height:17px;accent-color:var(--pri)" onchange="calcTotal()">
+      <span style="font-size:.85rem;color:var(--fg-m)">Framboises ou myrtilles fraîches · <strong style="color:var(--pri)">+ CHF 5</strong></span>
+    </div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()">Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t6">CHF —</strong></div>
+</section>
+
+<!-- 7 : Bougies -->
+<section class="scard" data-s="7">
+  <div class="snum">Étape 7 sur 10</div>
+  <h2 class="stitle">Bougies 🕯️</h2>
+  <p style="font-size:.86rem;color:var(--fg-m);margin-bottom:.9rem">Optionnel — passez cette étape si vous n'en voulez pas.</p>
+
+  <p class="slabel">Type de bougie</p>
+  <div class="cgrid">
+    <div class="ccard" data-val="heart" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-heart.jpg" alt="Cœur" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Cœur</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="cherry" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-cherry.jpg" alt="Cerise" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Cerise</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="gold-spiral" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-gold-spiral.png" alt="Spirale or" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Spirale or</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="blue-ombre" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-blue-ombre.jpg" alt="Bleu ombré" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Bleu ombré</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="pink-ombre" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-pink-ombre.jpg" alt="Rose ombré" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Rose ombré</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="rainbow" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-rainbow.png" alt="Arc-en-ciel" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Arc-en-ciel</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="daisy" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-daisy.png" alt="Marguerite" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Marguerite</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="champagne" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-champagne-spiral.png" alt="Champagne" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Champagne</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="blue-car" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-blue-car.jpg" alt="Voiture bleue" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Voiture bleue</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="pink-car" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-pink-car.png" alt="Voiture rose" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Voiture rose</div><span class="ck">✓</span>
+    </div>
+    <div class="ccard" data-val="puppy" data-price="4" onclick="pickCandle(this)">
+      <img class="ccard-img" src="https://raw.githubusercontent.com/dimsoon58/mini-cake-corner/main/src/assets/candle-puppy.jpg" alt="Chiot" loading="lazy" onerror="this.style.height='40px'">
+      <div class="ccard-name">Chiot</div><span class="ck">✓</span>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <p class="slabel">Chiffres à ajouter <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--fg-m)">(optionnel · CHF 2 par chiffre)</span></p>
+  <div class="num-grid">
+    <div class="num-btn" data-n="0" onclick="toggleNum(this)">0</div>
+    <div class="num-btn" data-n="1" onclick="toggleNum(this)">1</div>
+    <div class="num-btn" data-n="2" onclick="toggleNum(this)">2</div>
+    <div class="num-btn" data-n="3" onclick="toggleNum(this)">3</div>
+    <div class="num-btn" data-n="4" onclick="toggleNum(this)">4</div>
+    <div class="num-btn" data-n="5" onclick="toggleNum(this)">5</div>
+    <div class="num-btn" data-n="6" onclick="toggleNum(this)">6</div>
+    <div class="num-btn" data-n="7" onclick="toggleNum(this)">7</div>
+    <div class="num-btn" data-n="8" onclick="toggleNum(this)">8</div>
+    <div class="num-btn" data-n="9" onclick="toggleNum(this)">9</div>
+  </div>
+  <div id="num-preview" style="margin-top:.5rem;font-size:.82rem;color:var(--fg-m);min-height:1.3rem"></div>
+
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()">Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t7">CHF —</strong></div>
+</section>
+
+<!-- 8 : Date -->
+<section class="scard" data-s="8">
+  <div class="snum">Étape 8 sur 10</div>
+  <h2 class="stitle">Date de retrait</h2>
+  <p class="slabel" style="margin-bottom:.7rem">Choisissez votre jour</p>
+  <div class="dgrid" id="date-g"></div>
+  <p class="slabel mt2">Heure de retrait</p>
+  <div class="slots">
+    <div class="slot" data-val="10:00" onclick="pickSlot(this)">10:00</div>
+    <div class="slot" data-val="11:00" onclick="pickSlot(this)">11:00</div>
+    <div class="slot" data-val="12:00" onclick="pickSlot(this)">12:00</div>
+    <div class="slot" data-val="14:00" onclick="pickSlot(this)">14:00</div>
+    <div class="slot" data-val="15:00" onclick="pickSlot(this)">15:00</div>
+    <div class="slot" data-val="16:00" onclick="pickSlot(this)">16:00</div>
+    <div class="slot" data-val="17:00" onclick="pickSlot(this)">17:00</div>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n8" disabled>Continuer →</button>
+  </div>
+  <div class="ticker">Total en cours : <strong id="t8">CHF —</strong></div>
+</section>
+
+<!-- 9 : Coordonnées -->
+<section class="scard" data-s="9">
+  <div class="snum">Étape 9 sur 10</div>
+  <h2 class="stitle">Vos coordonnées</h2>
+  <div class="fgrid">
+    <div class="fwrap"><label for="f-prenom">Prénom *</label><input class="finput" type="text" id="f-prenom" placeholder="Sophie" oninput="checkContact()"></div>
+    <div class="fwrap"><label for="f-nom">Nom *</label><input class="finput" type="text" id="f-nom" placeholder="Dupont" oninput="checkContact()"></div>
+  </div>
+  <div class="fwrap">
+    <label for="f-tel">Téléphone *</label>
+    <input class="finput" type="tel" id="f-tel" placeholder="+41 79 000 00 00" oninput="checkContact()">
+  </div>
+  <div class="fwrap">
+    <label for="f-email">E-mail *</label>
+    <input class="finput" type="email" id="f-email" placeholder="sophie@exemple.ch" oninput="checkContact()">
+  </div>
+  <div class="fwrap">
+    <label for="f-note">Note / message <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--fg-m)">(optionnel)</span></label>
+    <textarea class="finput" id="f-note" rows="2" placeholder="Allergies, instructions spéciales, couleurs précises…" style="resize:vertical"></textarea>
+  </div>
+  <div class="nav">
+    <button class="btn btn-g" onclick="prevStep()">← Retour</button>
+    <button class="btn btn-p" onclick="nextStep()" id="n9" disabled>Voir le résumé →</button>
+  </div>
+</section>
+
+<!-- 10 : Résumé -->
+<section class="scard" data-s="10">
+  <div class="snum">Étape 10 sur 10</div>
+  <h2 class="stitle">Récapitulatif de votre commande</h2>
+  <div class="sum-block" id="sum-content"></div>
+  <div class="total-row">
+    <span class="total-lbl">Total estimé</span>
+    <span class="total-amt" id="sum-total">CHF —</span>
+  </div>
+  <p style="font-size:.77rem;color:var(--fg-m);text-align:center;margin:.2rem 0 .9rem">Prix exact confirmé par l'équipe Mini Cake Corner.</p>
+  <div class="nav" style="flex-direction:column;gap:.5rem">
+    <button class="btn btn-p" style="width:100%" onclick="confirmOrder()">✓ Confirmer ma commande</button>
+    <button class="btn btn-g" style="width:100%;justify-content:center" onclick="prevStep()">← Modifier</button>
+  </div>
+</section>
+
+<!-- Confirmation -->
+<section class="scard" data-s="11">
+  <div class="cf-screen">
+    <div class="cf-icon">🎉</div>
+    <div class="cf-title">Commande enregistrée !</div>
+    <p class="cf-sub">Merci <strong id="cf-name"></strong> ! Votre demande a bien été transmise à l'équipe.<br>Vous recevrez une confirmation par SMS / e-mail sous peu.</p>
+    <div class="divider" style="margin:1.2rem 0"></div>
+    <div class="sum-block" id="cf-sum" style="text-align:left"></div>
+    <div class="total-row" style="padding:.6rem 0 .4rem">
+      <span class="total-lbl">Total</span>
+      <span class="total-amt" id="cf-total">CHF —</span>
+    </div>
+    <div class="divider" style="margin:.7rem 0 1rem"></div>
+    <p style="font-size:.88rem;font-weight:600;color:var(--fg);margin-bottom:.35rem">💳 Paiement en ligne sécurisé</p>
+    <p style="font-size:.82rem;color:var(--fg-m);margin-bottom:.7rem">Réglez votre commande facilement via ce lien sécurisé :</p>
+    <a href="#" class="pay-btn" onclick="return false">
+      🔒&nbsp; Payer ma commande &nbsp;·&nbsp; <span id="pay-amt">CHF —</span>
+    </a>
+    <p class="pay-hint">Lien valable 48h &nbsp;·&nbsp; Paiement sécurisé via Stripe &nbsp;·&nbsp; Carte / TWINT / PostFinance</p>
+    <button class="btn btn-g" style="width:100%;margin-top:1.1rem;justify-content:center" onclick="resetOrder()">+ Nouvelle commande</button>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* State */
+const o = {
+  product:'', productLabel:'',
+  size:'', sizeLabel:'', sizePrice:0,
+  shape:'', shapeLabel:'', shapePrice:0,
+  flavour:'', flavourLabel:'',
+  design:'', designLabel:'', designPrice:0,
+  baseCol:'', baseColLabel:'',
+  decoCol:'', decoColLabel:'',
+  cakeText:'',
+  extraFruit:false,
+  candleType:'', candleLabel:'', candlePrice:0,
+  candleNums:[],
+  date:'', dateLabel:'', slot:'',
+  prenom:'', nom:'', tel:'', email:'', note:'',
+};
+let cur = 1;
+
+/* Colour palette */
+const COLS = [
+  {id:'white',n:'Blanc',c:'#FFFFFF'},
+  {id:'cream',n:'Crème',c:'#FFF8E7'},
+  {id:'pastel-pink',n:'Rose pastel',c:'#FFE4EC'},
+  {id:'pink',n:'Rose',c:'#FFC0CB'},
+  {id:'dark-pink',n:'Rose foncé',c:'#DE4489'},
+  {id:'dark-red',n:'Rouge',c:'#CB2A1D'},
+  {id:'pastel-yellow',n:'Jaune pastel',c:'#FDFD96'},
+  {id:'yellow',n:'Jaune',c:'#FFD700'},
+  {id:'mint-green',n:'Vert pastel',c:'#87C895'},
+  {id:'green',n:'Vert',c:'#429356'},
+  {id:'baby-blue',n:'Bleu pastel',c:'#C7E4F8'},
+  {id:'sky-blue',n:'Bleu ciel',c:'#70B8EC'},
+  {id:'blue',n:'Bleu',c:'#3C88C9'},
+  {id:'lavender',n:'Lavande',c:'#E6E6FA'},
+  {id:'plum',n:'Prune',c:'#8E4585'},
+  {id:'light-brown',n:'Marron',c:'#C4A484'},
+  {id:'black',n:'Noir',c:'#000000'},
+];
+
+function buildCols(containerId, key){
+  document.getElementById(containerId).innerHTML = COLS.map(c=>`
+    <div class="chip" data-val="${c.id}" onclick="pickCol(this,'${key}')">
+      <span class="swatch" style="background:${c.c}"></span>${c.n}
+    </div>`).join('');
+}
+
+function buildDates(){
+  const g = document.getElementById('date-g');
+  const dows = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  const mons = ['jan','fév','mar','avr','mai','jun','jul','aoû','sep','oct','nov','déc'];
+  const today = new Date();
+  g.innerHTML = '';
+  for(let i = 2; i <= 15; i++){
+    const d = new Date(today);
+    d.setDate(today.getDate() + i);
+    const dow = d.getDay();
+    const closed = dow === 1 || dow === 2;
+    const full = d.toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long'});
+    g.innerHTML += `<div class="dday${closed?' off':''}" data-val="${d.getDate()} ${mons[d.getMonth()]}" data-full="${full}" ${!closed?'onclick="pickDate(this)"':''}>
+      <span class="dd-dow">${dows[dow]}</span>
+      <span class="dd-num">${d.getDate()}</span>
+      <span class="dd-mon">${mons[d.getMonth()]}</span>
+    </div>`;
+  }
+}
+
+/* Pickers */
+function pick(el, key){
+  el.closest('.pgrid,.srow-list').querySelectorAll('.pcard').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  o[key] = el.dataset.val;
+  if(key==='product'){ o.productLabel = el.querySelector('.pcard-name').textContent.trim(); document.getElementById('n1').disabled = false; }
+  if(key==='shape'){ o.shapeLabel = el.querySelector('.pcard-name').textContent.trim(); o.shapePrice = Number(el.dataset.price)||0; document.getElementById('n3').disabled = false; tick(3); }
+  if(key==='design'){ o.designLabel = el.querySelector('.pcard-name').textContent.trim(); o.designPrice = Number(el.dataset.price)||0; document.getElementById('n5').disabled = false; tick(5); }
+}
+
+function pickSize(el){
+  document.querySelectorAll('.srow').forEach(r=>r.classList.remove('selected'));
+  el.classList.add('selected');
+  o.size = el.dataset.val;
+  o.sizeLabel = el.querySelector('.srow-name').textContent;
+  o.sizePrice = Number(el.dataset.price);
+  document.getElementById('n2').disabled = false;
+  const hp = {bento:3, retro:3, medium:5, large:5};
+  const p = document.getElementById('heart-p');
+  if(p) p.textContent = `+ CHF ${hp[o.size]||3}`;
+  document.querySelectorAll('[data-val="heart"][onclick*="shape"]').forEach(c=>c.dataset.price = hp[o.size]||3);
+}
+
+function pickFl(el){
+  document.querySelectorAll('.pill').forEach(p=>p.classList.remove('selected'));
+  el.classList.add('selected');
+  o.flavour = el.dataset.val;
+  o.flavourLabel = el.textContent.trim();
+  document.getElementById('n4').disabled = false;
+  tick(4);
+}
+
+function pickCol(el, key){
+  el.closest('.crow').querySelectorAll('.chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  o[key] = el.dataset.val;
+  if(key==='baseCol') o.baseColLabel = el.textContent.trim();
+  if(key==='decoCol') o.decoColLabel = el.textContent.trim();
+}
+
+function pickCandle(el){
+  document.querySelectorAll('.ccard').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  o.candleType = el.dataset.val;
+  o.candleLabel = el.querySelector('.ccard-name').textContent.trim();
+  o.candlePrice = Number(el.dataset.price)||4;
+  calcTotal(); tick(7);
+}
+
+function toggleNum(el){
+  el.classList.toggle('selected');
+  o.candleNums = Array.from(document.querySelectorAll('.num-btn.selected')).map(e=>e.dataset.n);
+  const p = document.getElementById('num-preview');
+  if(o.candleNums.length){
+    p.textContent = `Chiffres sélectionnés : ${o.candleNums.join(', ')} · +CHF ${o.candleNums.length * 2}`;
+  } else {
+    p.textContent = '';
+  }
+  calcTotal(); tick(7);
+}
+
+function pickDate(el){
+  document.querySelectorAll('.dday').forEach(d=>d.classList.remove('selected'));
+  el.classList.add('selected');
+  o.date = el.dataset.val;
+  o.dateLabel = el.dataset.full;
+  checkDate();
+}
+
+function pickSlot(el){
+  document.querySelectorAll('.slot').forEach(s=>s.classList.remove('selected'));
+  el.classList.add('selected');
+  o.slot = el.dataset.val;
+  checkDate();
+}
+
+function checkDate(){
+  document.getElementById('n8').disabled = !(o.date && o.slot);
+}
+
+function checkContact(){
+  o.prenom = document.getElementById('f-prenom').value.trim();
+  o.nom    = document.getElementById('f-nom').value.trim();
+  o.tel    = document.getElementById('f-tel').value.trim();
+  o.email  = document.getElementById('f-email').value.trim();
+  document.getElementById('n9').disabled = !(o.prenom && o.nom && o.tel && o.email);
+}
+
+/* Total */
+function calcTotal(){
+  o.extraFruit = document.getElementById('extras-fruits')?.checked || false;
+  o.cakeText   = document.getElementById('cake-txt')?.value || '';
+  const numExtra = o.candleNums.length * 2;
+  return o.sizePrice + o.shapePrice + o.designPrice + (o.candleType ? o.candlePrice : 0) + numExtra + (o.extraFruit ? 5 : 0);
+}
+
+function tick(n){
+  const t = calcTotal();
+  const el = document.getElementById('t' + n);
+  if(el && t > 0) el.textContent = 'CHF ' + t;
+}
+
+/* Navigation */
+function goTo(n){
+  document.querySelectorAll('.scard').forEach(c=>c.classList.remove('active'));
+  const target = document.querySelector('.scard[data-s="' + n + '"]');
+  if(target) target.classList.add('active');
+  document.querySelectorAll('.si').forEach(el=>{
+    const s = Number(el.dataset.s);
+    el.classList.remove('active','done');
+    if(s === n) el.classList.add('active');
+    else if(s < n) el.classList.add('done');
+  });
+  cur = n;
+  window.scrollTo({top:0, behavior:'smooth'});
+  const activeEl = document.querySelector('.si.active');
+  if(activeEl) activeEl.scrollIntoView({inline:'center', behavior:'smooth', block:'nearest'});
+  if(n === 10) buildSummary();
+  if(n >= 3) tick(3);
+  if(n >= 4) tick(4);
+  if(n >= 5) tick(5);
+  if(n >= 6){ calcTotal(); tick(6); }
+  if(n >= 7) tick(7);
+  if(n >= 8) tick(8);
+}
+
+function nextStep(){ if(cur < 10) goTo(cur + 1); }
+function prevStep(){ if(cur > 1) goTo(cur - 1); }
+
+/* Summary */
+function esc(s){ return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+function buildSummary(){
+  const t = calcTotal();
+  const candleStr = o.candleType ? `${o.candleLabel} (+CHF ${o.candlePrice})` : 'Non';
+  const numStr = o.candleNums.length ? `${o.candleNums.join(', ')} (+CHF ${o.candleNums.length * 2})` : 'Aucun';
+  const noteVal = document.getElementById('f-note')?.value.trim() || '';
+  const rows = [
+    ['Client', `${o.prenom} ${o.nom}`],
+    ['Téléphone', o.tel || '—'],
+    ['E-mail', o.email || '—'],
+    ['Produit', o.productLabel || '—'],
+    ['Taille', `${o.sizeLabel || '—'} · CHF ${o.sizePrice}`],
+    ['Forme', `${o.shapeLabel || '—'}${o.shapePrice ? ` (+CHF ${o.shapePrice})` : ''}`],
+    ['Parfum', o.flavourLabel || '—'],
+    ['Design', `${o.designLabel || '—'}${o.designPrice ? ` (+CHF ${o.designPrice})` : ''}`],
+    ['Couleur base', o.baseColLabel || '—'],
+    ['Couleur déco', o.decoColLabel || '—'],
+    ['Texte', (document.getElementById('cake-txt')?.value || '').trim() || 'Aucun'],
+    ['Fruits frais', o.extraFruit ? 'Oui (+CHF 5)' : 'Non'],
+    ['Bougie', candleStr],
+    ['Chiffres', numStr],
+    ['Retrait', o.dateLabel || '—'],
+    ['Heure', o.slot || '—'],
+    ...(noteVal ? [['Note', noteVal]] : []),
+  ];
+  const html = rows.map(([k,v])=>`<div class="sum-row"><span class="sum-k">${k}</span><span class="sum-v">${esc(v)}</span></div>`).join('');
+  document.getElementById('sum-content').innerHTML = html;
+  document.getElementById('sum-total').textContent = t > 0 ? 'CHF ' + t : '—';
+}
+
+function confirmOrder(){
+  const t = calcTotal();
+  document.querySelectorAll('.scard').forEach(c=>c.classList.remove('active'));
+  document.querySelector('.scard[data-s="11"]').classList.add('active');
+  document.querySelectorAll('.si').forEach(el=>el.classList.add('done'));
+  document.getElementById('cf-name').textContent = o.prenom || '';
+  document.getElementById('cf-sum').innerHTML = document.getElementById('sum-content').innerHTML;
+  document.getElementById('cf-total').textContent = t > 0 ? 'CHF ' + t : '—';
+  document.getElementById('pay-amt').textContent = t > 0 ? 'CHF ' + t : '—';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function resetOrder(){
+  Object.keys(o).forEach(k => {
+    if(Array.isArray(o[k])) o[k] = [];
+    else if(typeof o[k] === 'number') o[k] = 0;
+    else if(typeof o[k] === 'boolean') o[k] = false;
+    else o[k] = '';
+  });
+  document.querySelectorAll('.selected').forEach(el=>el.classList.remove('selected'));
+  ['n1','n2','n3','n4','n5','n8','n9'].forEach(id=>{ const b=document.getElementById(id); if(b) b.disabled=true; });
+  ['cake-txt','f-prenom','f-nom','f-tel','f-email','f-note'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const ef = document.getElementById('extras-fruits'); if(ef) ef.checked = false;
+  document.getElementById('num-preview').textContent = '';
+  buildDates();
+  goTo(1);
+}
+
+/* Init */
+buildCols('base-col', 'baseCol');
+buildCols('deco-col', 'decoCol');
+buildDates();
+</script>
+</body>
+</html>
