@@ -18,6 +18,7 @@
 // request body.
 
 import { DIY_KIT_BASE_PRICE, EDIBLE_PRINTING_PRICE, roundToCents } from "./pricing.ts";
+import { CHRISTMAS_LOG_PRICE } from "./christmas.ts";
 
 export interface ResolvedPartner {
   id: string;
@@ -106,8 +107,11 @@ export const PARTNER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake"
 // seat price × participants; a seat cancellation then refunds the
 // discounted price (cancel_workshop_seats_atomic subtracts the line's
 // partner_discount_amount, F35 migration).
-// Christmas products: to add here with their base price when they go on sale.
-export const INFLUENCER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy_kit", "edible_printing", "workshop"]);
+// Christmas cakes are bento_cake (base = Christmas size price). Bûches
+// (christmas_log): influencer codes only, on CHRISTMAS_LOG_PRICE without the
+// filling supplement (Mel, 18.12.2026); still no welcome discount and no
+// partner discount or commission.
+export const INFLUENCER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy_kit", "edible_printing", "workshop", "christmas_log"]);
 
 export function partnerEligibleProducts(partner: ResolvedPartner | null): Set<string> {
   return partner?.kind === "influencer" ? INFLUENCER_ELIGIBLE_PRODUCTS : PARTNER_ELIGIBLE_PRODUCTS;
@@ -120,6 +124,7 @@ export function partnerEligibleProducts(partner: ResolvedPartner | null): Set<st
 export function partnerBasePriceFor(product: string | undefined, baseCakePrice: number | undefined): number | undefined {
   if (product === "diy_kit") return DIY_KIT_BASE_PRICE;
   if (product === "edible_printing") return EDIBLE_PRINTING_PRICE;
+  if (product === "christmas_log") return CHRISTMAS_LOG_PRICE;
   return baseCakePrice;
 }
 

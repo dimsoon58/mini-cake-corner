@@ -1,4 +1,4 @@
-import { christmasCakePrice } from "@/data/christmas";
+import { CHRISTMAS_LOG_PRICE, christmasCakePrice } from "@/data/christmas";
 // Generic BentoCake Studio partner-referral discount — step 2, DISPLAY ONLY.
 // Mirrors welcomeDiscount.ts's role exactly: a preview estimate for Cart.tsx
 // and Checkout.tsx, never the authoritative amount. The server
@@ -33,12 +33,14 @@ export const PARTNER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake"
 // participants = the line total); never candles. Mirrors
 // INFLUENCER_ELIGIBLE_PRODUCTS / partnerBasePriceFor in
 // _shared/partner-referral.ts (DIY_KIT_BASE_PRICE, EDIBLE_PRINTING_PRICE).
-export const INFLUENCER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy_kit", "edible_printing", "workshop"]);
-const FLAT_BASE_PRICE: Record<string, number> = { diy_kit: 40, edible_printing: 15 };
+// Bûches (christmas_log): influencer codes only, on the log price without the
+// filling supplement (Mel, 18.12.2026); never welcome or partner discount.
+export const INFLUENCER_ELIGIBLE_PRODUCTS = new Set(["bento_cake", "rectangle_cake", "dot_cakes", "diy_kit", "edible_printing", "workshop", "christmas_log"]);
+const FLAT_BASE_PRICE: Record<string, number> = { diy_kit: 40, edible_printing: 15, christmas_log: CHRISTMAS_LOG_PRICE };
 
 export function getPartnerBaseCakePrice(item: { product: string; size: string; total?: number; style?: string }): number | null {
   if (item.product === "workshop") return typeof item.total === "number" ? item.total : null;
-  // Noël : prix de Noël de la taille (bûches : jamais de réduction).
+  // Noël : prix de Noël de la taille. Bûches : prix fixe (FLAT_BASE_PRICE), codes influenceurs seulement.
   if (item.product === "bento_cake") {
     const christmas = christmasCakePrice(item.style, item.size);
     if (christmas !== null) return christmas;
