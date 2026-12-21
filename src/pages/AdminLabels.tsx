@@ -298,6 +298,12 @@ export default function AdminLabels() {
                         </div>
                       ))}
                     </div>
+                    {sheet.logs.total > 0 && (
+                      <div className="sm:col-span-2" data-testid="prep-logs">
+                        <h3 className="text-xs uppercase tracking-[0.06em] text-muted-foreground mb-1">Bûches — <b className="text-foreground">{sheet.logs.total}</b></h3>
+                        <ul>{sheet.logs.rows.map((r) => <li key={r.label} className="flex justify-between border-b border-border/40 py-0.5"><span>{r.label}</span><b>{r.units}</b></li>)}</ul>
+                      </div>
+                    )}
                     <div className="sm:col-span-2" data-testid="prep-chantilly">
                       <h3 className="text-xs uppercase tracking-[0.06em] text-muted-foreground mb-1">Chantilly (crème de base) — <b className="text-foreground">{sheet.chantilly.totalGrams} g</b></h3>
                       <ul>{sheet.chantilly.rows.map((r) => <li key={r.label} className="flex justify-between border-b border-border/40 py-0.5"><span>{r.label} × {r.units}</span><b>{r.grams} g</b></li>)}</ul>

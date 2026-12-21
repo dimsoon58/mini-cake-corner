@@ -48,6 +48,8 @@ export interface PrepSheet {
   boxes: PrepCount[];
   chantilly: PrepChantilly;
   genoises: PrepGenoiseGroup[];
+  // Bûches de Noël cochées, par goût (exact). Elles restent hors génoises : ce ne sont pas des génoises en boîte.
+  logs: { total: number; rows: PrepCount[] };
   flavours: PrepCount[];
   ingredients: PrepCount[];
   toCheck: PrepCheck[];
@@ -81,6 +83,7 @@ export function buildPrepSheet(
   const boxes = new Map<string, number>();
   const genoises = new Map<string, number>(); // base|category
   const flavours = new Map<string, number>();
+  const logFlavours = new Map<string, number>();
   const ingredients = new Map<string, number>();
   const toCheck: PrepCheck[] = [];
   const chUnits = new Map<string, { units: number; grams: number }>();
@@ -94,6 +97,12 @@ export function buildPrepSheet(
     if (!it) continue;
     const who = `${c.orderNumber ?? "N° ?"} · ${c.customer || "Client ?"}${c.marker ? ` · ${c.marker}` : ""}`;
     if (c.badge === "to_accept") toAccept += 1;
+    // Bûche de Noël : une étiquette = une bûche, comptée par goût (jamais devinée).
+    if (it.product === "christmas_log") {
+      const lf = (c.flavour ?? "").trim();
+      if (lf) add(logFlavours, lf, 1);
+      else toCheck.push({ who, what: "Bûche : goût manquant", units: 1 });
+    }
     // Une étiquette = un gâteau → quantité 1 (mêmes règles que Production).
     colourItems.push({
       itemId: c.itemId, orderId: it.order_id, product: it.product ?? "", size: it.size, design: it.design, quantity: 1,
@@ -161,6 +170,7 @@ export function buildPrepSheet(
       missing: [...chMissing].map(([label, units]) => ({ label, units })),
     },
     genoises: genoiseGroups,
+    logs: { total: [...logFlavours.values()].reduce((n, u) => n + u, 0), rows: sorted(logFlavours) },
     flavours: sorted(flavours),
     ingredients: sorted(ingredients),
     toCheck,
@@ -217,6 +227,7 @@ td.n { text-align: right; font-weight: 700; width: 25mm; white-space: nowrap; }
 ${list(sheet.boxes.map((b) => (b.label === "Dot" ? { label: "Dot (pièces)", units: b.units } : b)))}
 <h2>Génoises</h2>
 ${sheet.genoises.length ? `<div class="cols">${sheet.genoises.map((g) => `<div><h3>${esc(g.label)} — ${g.total}</h3>${list(g.rows)}</div>`).join("")}</div>` : `<p class="muted">—</p>`}
+${sheet.logs.total ? `<h2>Bûches — ${sheet.logs.total}</h2>${list(sheet.logs.rows)}` : ""}
 <h2>Chantilly (crème de base) — ${sheet.chantilly.totalGrams} g</h2>
 ${sheet.chantilly.rows.length ? `<table>${sheet.chantilly.rows.map((r) => `<tr><td>${esc(r.label)} × ${r.units}</td><td class="n">${r.grams} g</td></tr>`).join("")}</table>` : `<p class="muted">—</p>`}
 ${sheet.chantilly.missing.length ? `<p class="muted">Sans grammage connu (non compté) : ${sheet.chantilly.missing.map((m) => `${esc(m.label)} × ${m.units}`).join(", ")}</p>` : ""}
