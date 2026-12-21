@@ -646,7 +646,8 @@ function priceChristmasCake(input: PricingInput, size: ChristmasSize): PricingRe
   return { ok: true, total: basePrice + flavourPrice, baseCakePrice: basePrice };
 }
 
-// Bûche de Noël : jamais de baseCakePrice, donc jamais de réduction.
+// Bûche de Noël : pas de baseCakePrice (pas de remise de bienvenue ni de
+// partenaire). Codes influenceurs : base fixe via partnerBasePriceFor.
 function priceChristmasLog(input: PricingInput): PricingResult {
   if (input.size !== CHRISTMAS_LOG_SIZE) return fail(`invalid size ${input.size} for christmas_log`);
   if (!input.design || !CHRISTMAS_LOG_IDS.includes(input.design)) return fail(`unknown christmas log ${input.design}`);

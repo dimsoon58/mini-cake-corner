@@ -9,8 +9,9 @@
 //   goût (« Nos classiques » = supplément habituel du site, « Christmas
 //   Edition » = cakeFlavourSurcharge ci-dessous).
 // - Bûche : product "christmas_log", size "buche", design "buche-<id>".
-//   Prix = CHRISTMAS_LOG_PRICE + supplément du goût. Jamais de réduction
-//   (bienvenue, influenceur, partenaire) : décision de Mel du 07.11.2026.
+//   Prix = CHRISTMAS_LOG_PRICE + supplément du goût. Jamais de remise de
+//   bienvenue ni de partenaire (Mel, 07.11.2026). Codes influenceurs : oui,
+//   sur CHRISTMAS_LOG_PRICE sans le supplément (Mel, 18.12.2026).
 
 export type ChristmasSize = "bento" | "retro" | "medium" | "large";
 
