@@ -1,5 +1,5 @@
-// 24 décembre 2026 : sur le site, retrait jusqu'à 13:00 seulement (09.12.2026,
-// Mel). La livraison et l'admin ne changent pas. Vrai code serveur
+// 24 décembre 2026 : sur le site, retrait et livraison jusqu'à 13:00 seulement
+// (livraison : 22.12.2026, Mel). L'admin ne change pas. Vrai code serveur
 // (_shared/order-pricing.ts) et vrai code du site (src/lib/orderDates.ts).
 //   cd supabase/tests/refunds && node test_early_pickup.mjs   (esbuild)
 import { build } from "esbuild";
@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(tmp, "empty.mjs"), "export default {}; export const s
 const server = await load(path.join(ROOT, "functions/_shared/order-pricing.ts"), "pricing");
 const site = await load(path.join(SRC, "lib/orderDates.ts"), "dates");
 
-const XMAS = "2026-12-24", THU = "2026-12-17";
+const XMAS = "2026-12-24", THU = "2027-01-14";
 const resolve = (date, slot, method = "pickup", options) =>
   server.resolveOneFulfillment({ date, deliveryMethod: method, slot, itemIndexes: [0] }, 60, options).then(() => "ok", (e) => String(e.message));
 const PICK = ["10:00 – 11:00", "11:00 – 12:00", "12:00 – 13:00", "13:00 – 14:00", "14:00 – 15:00", "15:00 – 16:00", "16:00 – 17:00", "17:00 – 18:00"];
@@ -38,9 +38,10 @@ check("24.12 n'est ni fermé ni un samedi / lundi (jeudi)", !site.CLOSED_DATES.i
 const want = "09:00 – 10:00,10:00 – 11:00,11:00 – 12:00,12:00 – 13:00";
 check("Site : 24.12 en retrait → 9–10, 10–11, 11–12, 12–13 (date texte)", site.slotsForDate(PICK, XMAS).join() === want, site.slotsForDate(PICK, XMAS));
 check("Site : 24.12 en retrait → mêmes créneaux (objet Date du calendrier)", site.slotsForDate(PICK, new Date(2026, 11, 24)).join() === want);
-check("Site : 24.12 en livraison → tous les créneaux (inchangé)", site.slotsForDate(DELIV, XMAS, "delivery").length === DELIV.length);
-check("Site : jeudi 17.12 en retrait → tous les créneaux", site.slotsForDate(PICK, THU).length === PICK.length);
-check("Site : phrase sous le créneau le 24.12 (retrait seulement)", site.slotRuleCopy(XMAS)?.fr === "Ce jour-là, retrait de 09:00 à 13:00." && site.slotRuleCopy(XMAS, "delivery") === null && site.slotRuleCopy(THU) === null,
+check("Site : 24.12 en livraison → rien après 13:00, début inchangé", site.slotsForDate(DELIV, XMAS, "delivery").join() === "08:00 – 09:00,12:00 – 13:00", site.slotsForDate(DELIV, XMAS, "delivery"));
+check("Site : jeudi 14.01 en livraison → tous les créneaux", site.slotsForDate(DELIV, THU, "delivery").length === DELIV.length);
+check("Site : jeudi 14.01 en retrait → tous les créneaux", site.slotsForDate(PICK, THU).length === PICK.length);
+check("Site : phrase sous le créneau le 24.12 (retrait et livraison)", site.slotRuleCopy(XMAS)?.fr === "Ce jour-là, retrait de 09:00 à 13:00." && site.slotRuleCopy(XMAS, "delivery")?.fr === "Ce jour-là, livraison jusqu'à 13:00." && site.slotRuleCopy(THU) === null,
   site.slotRuleCopy(XMAS));
 check("Site : textes client sans tiret long", !/—/.test(JSON.stringify(site.slotRuleCopy(XMAS))));
 
@@ -55,8 +56,12 @@ check("Serveur : 24.12 13:00 – 14:00 en retrait refusé (EARLY_PICKUP)", late.
 const later = await resolve(XMAS, "17:00 – 18:00");
 check("Serveur : 24.12 17:00 – 18:00 en retrait refusé", later.startsWith("EARLY_PICKUP:"), later);
 const deliv = await resolve(XMAS, "17:00 – 18:00", "delivery");
-check("Serveur : 24.12 en livraison pas concerné par la règle", !deliv.startsWith("EARLY_PICKUP:"), deliv);
-check("Serveur : jeudi 17.12 16:00 – 17:00 en retrait accepté", (await resolve(THU, "16:00 – 17:00")) === "ok");
+check("Serveur : 24.12 17:00 – 18:00 en livraison refusé", deliv.startsWith("EARLY_PICKUP:") && deliv.includes("delivery until 13:00"), deliv);
+const delivOk = await resolve(XMAS, "12:00 – 13:00", "delivery");
+check("Serveur : 24.12 12:00 – 13:00 en livraison pas bloqué par la règle", !delivOk.startsWith("EARLY_PICKUP:"), delivOk);
+const delivAdmin = await resolve(XMAS, "17:00 – 18:00", "delivery", { minLeadDays: 0, allowClosedDays: true, allowAnySlot: true, shortNoticeExpress: true });
+check("Serveur : livraison du 24.12 à 17:00 toujours possible dans l'admin", !delivAdmin.startsWith("EARLY_PICKUP:"), delivAdmin);
+check("Serveur : jeudi 14.01 16:00 – 17:00 en retrait accepté", (await resolve(THU, "16:00 – 17:00")) === "ok");
 check("Serveur : commande manuelle (allowAnySlot) le 24.12 à 16:00 acceptée",
   (await resolve(XMAS, "16:00 – 17:00", "pickup", { minLeadDays: 0, allowClosedDays: true, allowAnySlot: true, shortNoticeExpress: true })) === "ok");
 
