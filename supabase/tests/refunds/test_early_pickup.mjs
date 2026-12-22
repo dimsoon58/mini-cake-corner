@@ -25,14 +25,14 @@ const server = await load(path.join(ROOT, "functions/_shared/order-pricing.ts"),
 const site = await load(path.join(SRC, "lib/orderDates.ts"), "dates");
 
 const XMAS = "2026-12-24", THU = "2027-01-14";
-const resolve = (date, slot, method = "pickup", options) =>
+const resolve = (date, slot, method = "pickup", options = { minLeadDays: 0, allowClosedDays: true }) =>
   server.resolveOneFulfillment({ date, deliveryMethod: method, slot, itemIndexes: [0] }, 60, options).then(() => "ok", (e) => String(e.message));
 const PICK = ["10:00 – 11:00", "11:00 – 12:00", "12:00 – 13:00", "13:00 – 14:00", "14:00 – 15:00", "15:00 – 16:00", "16:00 – 17:00", "17:00 – 18:00"];
 const DELIV = ["08:00 – 09:00", "12:00 – 13:00", "13:00 – 14:00", "19:00 – 20:00"];
 
 check("Même règle sur le site et le serveur (24.12 → 13:00)", site.EARLY_PICKUP_END[XMAS] === 13 && server.EARLY_PICKUP_END[XMAS] === 13
   && JSON.stringify(site.EARLY_PICKUP_END) === JSON.stringify(server.EARLY_PICKUP_END));
-check("24.12 n'est ni fermé ni un samedi / lundi (jeudi)", !site.CLOSED_DATES.includes(XMAS) && new Date(`${XMAS}T00:00:00`).getDay() === 4);
+check("24.12 est fermé en ligne depuis le 22.12 (jeudi) : la règle d'heure est testée seule", site.CLOSED_DATES.includes(XMAS) && server.CLOSED_DATES.includes(XMAS) && new Date(`${XMAS}T00:00:00`).getDay() === 4);
 
 // Site
 const want = "09:00 – 10:00,10:00 – 11:00,11:00 – 12:00,12:00 – 13:00";

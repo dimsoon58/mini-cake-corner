@@ -60,8 +60,8 @@ export function isClosedDay(date: Date): boolean {
 // keep both lists identical). Admin manual orders may still use them.
 export const CLOSED_DATES: readonly string[] = [
   "2026-11-12", "2026-11-13", "2026-11-14", // 12.11 ajouté le 09.11.2026 (Mel) : plus de nouvelles commandes en ligne
-  // Fêtes : du 25 décembre 2026 au 7 janvier 2027 inclus (25–28.12 ajoutés le 24.11.2026, Mel)
-  "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28",
+  // Fêtes : du 24 décembre 2026 au 7 janvier 2027 inclus (24.12 ajouté le 22.12.2026, Mel : complet)
+  "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28",
   "2026-12-29", "2026-12-30", "2026-12-31",
   "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07",
 ];
@@ -160,18 +160,25 @@ export const FULLY_BOOKED_COPY = {
   fr: "Nous sommes complets à cette date. Merci de choisir une autre date.",
 } as const;
 
-// Holiday closure (same dates as in CLOSED_DATES): tapping one of these days
-// says why, instead of « complets ».
-const HOLIDAY_FROM = "2026-12-25";
+// Holidays (text by Mel, 22.12.2026): shown under every order calendar until
+// the reopening, and when one of these greyed days is tapped. Starts on 22.12:
+// that day and the 23rd were already too close to order for.
+const HOLIDAY_FROM = "2026-12-22";
 const HOLIDAY_TO = "2027-01-07";
 export function isHolidayClosure(date: Date): boolean {
   const iso = localISO(date);
   return iso >= HOLIDAY_FROM && iso <= HOLIDAY_TO;
 }
 export const HOLIDAY_CLOSURE_COPY = {
-  en: "We are closed for the holidays, from 25 December to 7 January.",
-  fr: "Nous sommes fermés pour les fêtes, du 25 décembre au 7 janvier.",
+  en: "We're fully booked for the holidays. See you on 6 January. Happy holidays!",
+  fr: "Nous sommes complets pour les fêtes. On se retrouve le 6 janvier. Passez de bonnes fêtes\u00a0!",
 } as const;
+// Day the team is back: the note under the calendars disappears by itself.
+const HOLIDAY_BACK = "2027-01-06";
+export function showHolidayNote(today: Date = zurichToday()): boolean {
+  const iso = localISO(today);
+  return iso >= HOLIDAY_FROM && iso < HOLIDAY_BACK;
+}
 
 export const CLOSED_DATE_COPY = {
   en: "We are closed on this date.",

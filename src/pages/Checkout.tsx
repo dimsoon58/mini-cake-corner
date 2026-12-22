@@ -54,7 +54,7 @@ import DeliveryAddressAutocomplete, { type AddressSelection } from "@/components
 import { useLang } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import { isOrderDateDisabled, isClosedDay, isClosedDate, CLOSED_DAY_COPY, CLOSED_DATE_COPY, slotRuleCopy, slotsForDate, expressSurchargeBreakdown, expressSummaryLabel, type ExpressGroup } from "@/lib/orderDates";
+import { isOrderDateDisabled, isClosedDay, isClosedDate, CLOSED_DAY_COPY, CLOSED_DATE_COPY, HOLIDAY_CLOSURE_COPY, isHolidayClosure, slotRuleCopy, slotsForDate, expressSurchargeBreakdown, expressSummaryLabel, type ExpressGroup } from "@/lib/orderDates";
 import { isChristmasCartItem, isAfterChristmasLastDate } from "@/data/christmas";
 import { cartItemTitle, flavorLabel, shapeLabel, colourLabel, cartStyleName } from "@/lib/orderLabels";
 import { ExpressLegend, ExpressDateNotice, OrderCalendar } from "@/components/ExpressDateNotice";
@@ -1092,6 +1092,14 @@ const Checkout = () => {
       const chosenDates = isMultiDateActive
         ? physicalDateGroups.map((g) => new Date(g.date + "T00:00:00"))
         : deliveryDate ? [deliveryDate] : [];
+      if (chosenDates.some((d) => isHolidayClosure(d) && isOrderDateDisabled(d))) {
+        toast({
+          title: t("This date is fully booked", "Cette date est complète"),
+          description: HOLIDAY_CLOSURE_COPY[lang === "fr" ? "fr" : "en"],
+          variant: "destructive",
+        });
+        return;
+      }
       if (chosenDates.some(isClosedDay)) {
         toast({
           title: t("This date is a Sunday", "Cette date est un dimanche"),

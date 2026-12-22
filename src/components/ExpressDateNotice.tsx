@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DayContentProps, DayPickerSingleProps } from "react-day-picker";
 import { useLang } from "@/context/LanguageContext";
 import { Calendar } from "@/components/ui/calendar";
-import { isExpressDate, expressSelectedCopy, expressTooltipCopy, EXPRESS_COPY, CLOSED_DAY_COPY, FULLY_BOOKED_COPY, HOLIDAY_CLOSURE_COPY, calendarDaysUntil, isClosedDay, isHolidayClosure } from "@/lib/orderDates";
+import { isExpressDate, expressSelectedCopy, expressTooltipCopy, EXPRESS_COPY, CLOSED_DAY_COPY, FULLY_BOOKED_COPY, HOLIDAY_CLOSURE_COPY, showHolidayNote, calendarDaysUntil, isClosedDay, isHolidayClosure } from "@/lib/orderDates";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 // Day number with a small tooltip on an express-surcharge day, stating
@@ -42,13 +42,16 @@ function ExpressDayContent(props: DayContentProps) {
   );
 }
 
-// Line at the bottom of every order calendar: why Sundays are greyed out.
+// Bottom of every order calendar: the holiday message while it applies, and
+// why Sundays are greyed out.
 function ClosedDayFooter() {
   const { lang } = useLang();
+  const l = lang === "fr" ? "fr" : "en";
   return (
-    <p className="mt-2 max-w-[252px] text-xs leading-snug text-muted-foreground">
-      {CLOSED_DAY_COPY[lang === "fr" ? "fr" : "en"]}
-    </p>
+    <div className="mt-2 max-w-[252px] space-y-1.5 text-xs leading-snug">
+      {showHolidayNote() && <p className="font-medium text-foreground">{HOLIDAY_CLOSURE_COPY[l]}</p>}
+      <p className="text-muted-foreground">{CLOSED_DAY_COPY[l]}</p>
+    </div>
   );
 }
 
@@ -122,7 +125,7 @@ export function OrderCalendar({ disabled, onSelect, onMonthChange, footer, modif
         // selectedDay = the day actually tapped (day is undefined when the
         // already-selected day is tapped again).
         if (unavailable(selectedDay)) {
-          const copy = isClosedDay(selectedDay) ? CLOSED_DAY_COPY : isHolidayClosure(selectedDay) ? HOLIDAY_CLOSURE_COPY : FULLY_BOOKED_COPY;
+          const copy = isHolidayClosure(selectedDay) ? HOLIDAY_CLOSURE_COPY : isClosedDay(selectedDay) ? CLOSED_DAY_COPY : FULLY_BOOKED_COPY;
           showBubble(copy[l], e.target);
           return;
         }
