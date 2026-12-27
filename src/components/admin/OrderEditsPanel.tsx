@@ -5,6 +5,8 @@ import { Copy, History, Loader2, Mail, Pencil, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
+import { ReceivedBySelect } from "@/components/admin/ReceivedBySelect";
+import { withReceiver, type Receiver } from "@/lib/paymentReceiver";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
 import { useSessionPin } from "@/lib/adminSession";
@@ -43,6 +45,7 @@ export function OrderEditsPanel({ orderId, canEdit, reloadKey, onChanged }: { or
   const [method, setMethod] = useState("twint");
   const [paidOn, setPaidOn] = useState(zurichToday());
   const [note, setNote] = useState("");
+  const [receivedBy, setReceivedBy] = useState<Receiver | "">("");
   const [pin, setPin, pinBySession] = useSessionPin();
 
   useEffect(() => {
@@ -91,10 +94,10 @@ export function OrderEditsPanel({ orderId, canEdit, reloadKey, onChanged }: { or
   const recordPaid = async () => {
     if (!pinBySession && !pin.trim()) { toast.error(t("Enter the admin PIN.", "Saisissez le code PIN administrateur.")); return; }
     setBusy("pay");
-    const r = await call("supplement_record", { paymentMethod: method, paidOn, note: note.trim() || null });
+    const r = await call("supplement_record", { paymentMethod: method, paidOn, note: withReceiver(note, receivedBy) || null });
     setBusy(null);
     if (!r.ok) { toast.error(r.error); return; }
-    setPin(""); setPayOpen(false); setNote("");
+    setPin(""); setPayOpen(false); setNote(""); setReceivedBy("");
     toast.success(t("Supplement recorded as paid.", "Supplément enregistré comme payé."));
     onChanged();
   };
@@ -173,13 +176,14 @@ export function OrderEditsPanel({ orderId, canEdit, reloadKey, onChanged }: { or
             </Button>
           </div>
           {payOpen && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <select value={method} onChange={(e) => setMethod(e.target.value)} className={field} aria-label={t("Payment method", "Moyen de paiement")}>
                 {PAYMENT_METHODS.map((m) => <option key={m.id} value={m.id}>{t(m.en, m.fr)}</option>)}
               </select>
               <input type="date" value={paidOn} max={zurichToday()} onChange={(e) => setPaidOn(e.target.value)} className={field} aria-label={t("Payment date", "Date du paiement")} />
+              <ReceivedBySelect value={receivedBy} onChange={setReceivedBy} className={field} />
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("Note (optional)", "Note (facultatif)")} className={field} />
-              <Button size="sm" className="rounded-none sm:col-span-3 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={recordPaid} disabled={!!busy}>
+              <Button size="sm" className="rounded-none sm:col-span-2 bg-primary hover:bg-primary/90 text-primary-foreground" onClick={recordPaid} disabled={!!busy}>
                 {busy === "pay" && <Loader2 className="w-4 h-4 animate-spin mr-1" />} {t(`Record ${formatChf(Number(due.supplement_amount))} received`, `Enregistrer ${formatChf(Number(due.supplement_amount))} reçus`)}
               </Button>
             </div>

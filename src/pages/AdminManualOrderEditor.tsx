@@ -19,6 +19,7 @@ import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { customersApi, type CustomerDetail } from "@/lib/customers";
 import { CustomerPicker } from "@/components/admin/manual-order/CustomerPicker";
 import { prefillFromRecord, type PickedCustomer } from "@/lib/customerPicker";
+import { ReceivedBySelect } from "@/components/admin/ReceivedBySelect";
 import { cn } from "@/lib/utils";
 import { useSessionPin } from "@/lib/adminSession";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -545,6 +546,14 @@ const AdminManualOrderEditor = () => {
 
   const status = !orderId ? null : isDraft ? "draft" : "awaiting_payment";
   const readOnly = !!notEditable;
+  // 27.12.2026 (Mel) : gâteau déjà remis → le blocage vient de la date du
+  // gâteau, pas de celle du paiement ; un clic passe la commande en historique.
+  const pastDate = !placed && !readOnly && !historical && !!quote?.fulfillments.some((f) => /requested date is in the past/i.test(f.error ?? ""));
+  const markHistorical = () => {
+    setHistorical(true);
+    setProblems([]);
+    setPay((p) => ({ ...p, sendConfirmation: false }));
+  };
   const q = quote;
   // Commande offerte (09.12.2026) : total final CHF 0.
   const offeredTotal = isOfferedTotal(q?.final);
@@ -608,7 +617,7 @@ const AdminManualOrderEditor = () => {
                 />
               )}
               {!placed && <label className={cn("mx-4 mt-4 flex items-start gap-2 border p-3 text-sm", historical ? "border-amber-400 bg-amber-50" : "border-border")} data-testid="historical-toggle">
-                <input type="checkbox" className="mt-0.5" checked={historical} onChange={(e) => { setHistorical(e.target.checked); if (e.target.checked) setPay((p) => ({ ...p, sendConfirmation: false })); }} />
+                <input type="checkbox" className="mt-0.5" checked={historical} onChange={(e) => (e.target.checked ? markHistorical() : setHistorical(false))} />
                 <span>
                   <b>{t("Historical order — no email", "Commande historique — sans email")}</b>
                   <span className="block text-xs text-muted-foreground">
@@ -1022,6 +1031,20 @@ const AdminManualOrderEditor = () => {
                   {problems.map((p) => <li key={p}>• {friendlyMessage(p, lang === "en" ? "en" : "fr")}</li>)}
                 </ul>
               )}
+              {pastDate && (
+                <div className="border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1.5" data-testid="past-date-help">
+                  {items.some((it) => it.product === "workshop") ? (
+                    <p>{t("The cake date is in the past. A historical order can't contain a workshop: enter the workshop separately.", "La date du gâteau est passée. Une commande historique ne peut pas contenir de workshop : saisissez le workshop à part.")}</p>
+                  ) : (
+                    <>
+                      <p>{t("The cake date is in the past (the payment date is fine). Already handed over? Save it as a historical order: no email, no express surcharge.", "La date du gâteau est passée (la date du paiement, elle, est acceptée). Déjà remis ? Enregistrez-la en commande historique : aucun e-mail, pas de supplément express.")}</p>
+                      <Button type="button" size="sm" variant="outline" className="rounded-none h-auto whitespace-normal" onClick={markHistorical}>
+                        {t("Mark as a historical order", "Passer en commande historique")}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
 
               {!readOnly && (
                 <fieldset className="border border-border p-3 space-y-2" data-testid="pay-now">
@@ -1068,6 +1091,10 @@ const AdminManualOrderEditor = () => {
                           <label className="block text-xs mb-1" htmlFor="pay-date">{t("Payment date", "Date du paiement")}</label>
                           <input id="pay-date" type="date" value={pay.paidOn} max={zurichToday()} onChange={(e) => setPay({ ...pay, paidOn: e.target.value })} className={field} />
                         </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs mb-1">{t("Received by", "Reçu par")}</label>
+                        <ReceivedBySelect value={pay.receivedBy ?? ""} onChange={(v) => setPay({ ...pay, receivedBy: v })} className={field} />
                       </div>
                       <div>
                         <label className="block text-xs mb-1" htmlFor="pay-note">{t("Payment note (optional)", "Note sur le paiement (optionnel)")}</label>

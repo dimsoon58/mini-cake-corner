@@ -3,10 +3,13 @@
 // (« Déjà payée » à la création). Même action serveur : manage-manual-order
 // mark_paid (paiement atomique + places de workshop, puis e-mail si demandé).
 
+import { withReceiver, type Receiver } from "@/lib/paymentReceiver";
+
 export interface PaymentDraft {
   method: string;            // PAYMENT_METHODS id
   paidOn: string;            // "YYYY-MM-DD"
   note: string;
+  receivedBy?: Receiver | "";  // F52 — écrit dans la note, relu par le « Coffre Revolut »
   sendConfirmation: boolean; // coché par défaut
 }
 
@@ -14,7 +17,7 @@ export const markPaidBody = (orderId: string, p: PaymentDraft, pin: string) => (
   action: "mark_paid",
   orderId,
   paymentMethod: p.method,
-  paymentNote: p.note.trim() || null,
+  paymentNote: withReceiver(p.note, p.receivedBy) || null,
   paidOn: p.paidOn,
   pin,
   sendConfirmation: p.sendConfirmation,

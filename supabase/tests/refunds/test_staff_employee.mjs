@@ -110,7 +110,7 @@ fs.writeFileSync(path.join(tmp, "serve.mjs"), "export function serve(h) { global
 fs.writeFileSync(path.join(tmp, "supa.mjs"), "export function createClient() { return globalThis.__supa; }");
 fs.writeFileSync(path.join(tmp, "pdf.mjs"), "export const PDFDocument = { create: async () => { throw new Error('pdf'); } }; export const StandardFonts = {}; export const rgb = () => null;");
 const ALLOWED = ["get-today", "get-production", "update-production-status", "update-production-stock", "list-orders", "get-order-detail", "list-orders-by-date", "team-planning", "staff-access"];
-const ADMIN_ONLY = ["manage-order", "manage-refunds", "manage-expenses", "finance-month", "manage-customers", "manage-partners", "list-manual-orders", "manage-manual-order", "get-orders-for-labels", "admin-pin", "quote-manual-order"];
+const ADMIN_ONLY = ["manage-order", "manage-refunds", "manage-expenses", "finance-month", "manage-customers", "manage-partners", "list-manual-orders", "manage-manual-order", "get-orders-for-labels", "admin-pin", "quote-manual-order", "revolut-custody"];
 const fns = {};
 for (const name of [...ALLOWED, ...ADMIN_ONLY]) {
   try {

@@ -25,6 +25,7 @@ import AdvancesTab from "@/components/admin/compta/AdvancesTab";
 import SettlementTab from "@/components/admin/compta/SettlementTab";
 import SalaryTab from "@/components/admin/compta/SalaryTab";
 import SalaryExpenseRows from "@/components/admin/compta/SalaryExpenseRows";
+import RevolutTab from "@/components/admin/compta/RevolutTab";
 import FiduciaryTab from "@/components/admin/compta/FiduciaryTab";
 import { MonthTotals } from "@/components/admin/compta/MonthOrders";
 import { TreasuryOverview } from "@/components/admin/compta/TreasuryOverview";
@@ -44,11 +45,14 @@ import { cn } from "@/lib/utils";
 //     avances (K3), séparées du partage ;
 //   « Dossier fiduciaire » — ajouts « fiduciaire uniquement » (table séparée,
 //     jamais dans le partage) et export par période (Excel + justificatifs).
+//   « Coffre Revolut » (F52) — argent reçu à la main par Mel ou Eli et ce qui
+//     reste à mettre sur le Revolut Bento (suivi, hors de tout total) ;
 // Aucun total n'est recalculé ici : mêmes lectures serveur qu'avant.
 
-type Tab = "month" | "treasury" | "fiduciary";
+type Tab = "month" | "revolut" | "treasury" | "fiduciary";
 const TABS: { key: Tab; label: string }[] = [
   { key: "month", label: "Compta du mois" },
+  { key: "revolut", label: "Coffre Revolut" },
   { key: "treasury", label: "Trésorerie et partage" },
   { key: "fiduciary", label: "Dossier fiduciaire" },
 ];
@@ -262,6 +266,7 @@ const AdminCompta = () => {
             </section>
           </div>
         )}
+        {tab === "revolut" && <RevolutTab />}
         {tab === "fiduciary" && <FiduciaryTab month={month} settings={settings} onNotice={setNotice} />}
 
         {editing && settings && (

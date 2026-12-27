@@ -455,7 +455,7 @@ const MESSAGE_RULES: { re: RegExp; en: string | ((m: RegExpMatchArray) => string
   { re: /^Item (\d+) is in more than one date/i, en: (m) => `Product ${m[1]} is in two dates`, fr: (m) => `Produit ${m[1]} : dans deux dates` },
   { re: /The date (\S+) is used twice/i, en: (m) => `The date ${m[1]} is used twice — use one date group`, fr: (m) => `La date ${m[1]} est utilisée deux fois — regroupez ces produits` },
   { re: /is not a valid YYYY-MM-DD date|Every date group needs a date/i, en: "Choose a date", fr: "Choisissez une date" },
-  { re: /requested date is in the past/i, en: "This date is in the past", fr: "Cette date est passée" },
+  { re: /requested date is in the past/i, en: "The cake date is in the past", fr: "La date du gâteau est passée" },
   { re: /select a delivery address from the suggestions/i, en: "Pick the delivery address from the suggestions", fr: "Choisissez l'adresse de livraison dans la liste" },
   { re: /couldn't calculate the delivery distance/i, en: "The delivery distance couldn't be calculated — try again", fr: "La distance de livraison n'a pas pu être calculée — réessayez" },
   { re: /Delivery is not available for the address/i, en: "Delivery isn't available at this address", fr: "Pas de livraison possible à cette adresse" },

@@ -5,6 +5,8 @@ import { AlertTriangle, CheckCircle, CreditCard, Gift, Loader2, Mail, Pencil } f
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
+import { ReceivedBySelect } from "@/components/admin/ReceivedBySelect";
+import type { Receiver } from "@/lib/paymentReceiver";
 import { cn } from "@/lib/utils";
 import {
   ADJUSTMENT_REASONS,
@@ -61,6 +63,7 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
   const [payOpen, setPayOpen] = useState(false);
   const [method, setMethod] = useState("twint");
   const [paymentNote, setPaymentNote] = useState("");
+  const [receivedBy, setReceivedBy] = useState<Receiver | "">("");
   const [paidOn, setPaidOn] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [pin, setPin, pinBySession] = useSessionPin();
   const [sendConfirmation, setSendConfirmation] = useState(true); // checked by default
@@ -88,7 +91,7 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
     setBusy("pay");
     setMessage(null);
     const { data, error } = await supabase.functions.invoke("manage-manual-order", {
-      body: markPaidBody(order.id, { method, paidOn, note: paymentNote, sendConfirmation: emailOff ? false : sendConfirmation }, pin),
+      body: markPaidBody(order.id, { method, paidOn, note: paymentNote, receivedBy, sendConfirmation: emailOff ? false : sendConfirmation }, pin),
     });
     setBusy(null);
     if (error || data?.error) {
@@ -320,6 +323,10 @@ export const ManualOrderPanel = ({ order, items, invoiceUrl, onChanged }: Props)
             <div>
               <label className="block text-xs mb-1">{t("Payment date", "Date du paiement")}</label>
               <input type="date" value={paidOn} max={format(new Date(), "yyyy-MM-dd")} onChange={(e) => setPaidOn(e.target.value)} className={field} />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs mb-1">{t("Received by", "Reçu par")}</label>
+              <ReceivedBySelect value={receivedBy} onChange={setReceivedBy} className={field} />
             </div>
             {/* Optional note for any payment method (e.g. "TWINT from her mother"). */}
             <div className="sm:col-span-2">

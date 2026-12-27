@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
 import { useSessionPin } from "@/lib/adminSession";
 import { formatChf, PAYMENT_METHODS } from "@/lib/manualOrders";
+import { ReceivedBySelect } from "@/components/admin/ReceivedBySelect";
+import { withReceiver, type Receiver } from "@/lib/paymentReceiver";
 import { cn } from "@/lib/utils";
 
 // F41 (04.11.2026) — fiche d'une commande manuelle : paiements reçus
@@ -59,6 +61,7 @@ export const ManualOrderPayments = ({ orderId, awaitingPayment, emailOff, email,
   const [method, setMethod] = useState("twint");
   const [paidOn, setPaidOn] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const [note, setNote] = useState("");
+  const [receivedBy, setReceivedBy] = useState<Receiver | "">("");
   const [sendOnFull, setSendOnFull] = useState(true);
   const [linkSend, setLinkSend] = useState(true);
 
@@ -113,10 +116,10 @@ export const ManualOrderPayments = ({ orderId, awaitingPayment, emailOff, email,
     if (!Number.isFinite(amountNum) || amountNum <= 0) { setMessage({ type: "error", text: t("Enter an amount.", "Saisissez un montant.") }); return; }
     if (pinBySession && !window.confirm(t(`Record a payment of ${formatChf(amountNum)}?`, `Enregistrer un paiement de ${formatChf(amountNum)} ?`))) return;
     setBusy("record"); setMessage(null);
-    const r = await call({ action: "record_payment", amount: amountNum, paymentMethod: method, paidOn, note, sendConfirmation: !emailOff && sendOnFull });
+    const r = await call({ action: "record_payment", amount: amountNum, paymentMethod: method, paidOn, note: withReceiver(note, receivedBy), sendConfirmation: !emailOff && sendOnFull });
     setBusy(null);
     if (!r.ok) { setMessage({ type: "error", text: errorText(r.detail) }); return; }
-    setFormOpen(false); setAmount(""); setNote(""); setPin("");
+    setFormOpen(false); setAmount(""); setNote(""); setReceivedBy(""); setPin("");
     const full = r.data?.data?.fully_paid;
     const mail = r.data?.email;
     setMessage(full
@@ -332,6 +335,10 @@ export const ManualOrderPayments = ({ orderId, awaitingPayment, emailOff, email,
                   <PasswordInput value={pin} onChange={(e) => setPin(e.target.value)} className={field} autoComplete="off" />
                 </div>
               )}
+              <div>
+                <label className="block text-xs mb-1">{t("Received by", "Reçu par")}</label>
+                <ReceivedBySelect value={receivedBy} onChange={setReceivedBy} className={field} />
+              </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs mb-1">{t("Note (optional)", "Note (optionnel)")}</label>
                 <input value={note} onChange={(e) => setNote(e.target.value)} className={field} />

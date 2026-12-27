@@ -52,13 +52,13 @@ export class ComptaError extends Error {
   constructor(message: string, public reason: string | null, public matches: unknown[] | null = null) { super(message); }
 }
 
-export async function comptaApi<T = unknown>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke("manage-expenses", { body });
+export async function comptaApi<T = unknown>(body: Record<string, unknown>, fn = "manage-expenses"): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(fn, { body });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     let j: { error?: string; reason?: string; matches?: unknown[] } | null = null;
     try { j = await ctx?.json(); } catch { /* not JSON */ }
-    if (ctx?.status === 404 && !j?.reason) throw new ComptaError("La fonction manage-expenses n'est pas encore déployée.", "not_deployed");
+    if (ctx?.status === 404 && !j?.reason) throw new ComptaError(`La fonction ${fn} n'est pas encore déployée.`, "not_deployed");
     throw new ComptaError(j?.error || "Erreur inattendue. Réessayez.", j?.reason ?? null, j?.matches ?? null);
   }
   if (data?.error) throw new ComptaError(String(data.error), data.reason ?? null);
