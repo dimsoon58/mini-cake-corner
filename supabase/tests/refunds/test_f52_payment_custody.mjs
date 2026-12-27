@@ -23,7 +23,8 @@ insert into manual_order_payments values('${u(11)}','${u(1)}',50,'twint','2026-1
 insert into order_edits values('${u(21)}','${u(3)}',30,'twint','2026-10-02',null,'paid'),('${u(22)}','${u(7)}',20,'cash','2026-10-02','reçu par Mel - eli','paid'),('${u(23)}','${u(5)}',9,'postfinance','2026-10-02',null,'paid');
 insert into gift_cards values('${u(31)}','G',40,'cash',null,now(),null,'manual',false),('${u(32)}','G',40,null,null,now(),null,'manual',true),('${u(33)}','G',130,null,now(),now(),null,'online',false);`);
 const mig=fs.readFileSync(new URL('../../migrations/20261227123743_f52_payment_custody.sql', import.meta.url),'utf8');
-await db.exec(mig); await db.exec(mig); ok('migration rejouable',true);
+const mig2=fs.readFileSync(new URL('../../migrations/20261227124353_f52_custody_postfinance.sql', import.meta.url),'utf8');
+await db.exec(mig); await db.exec(mig); await db.exec(mig2); await db.exec(mig2); ok('migration rejouable',true);
 const ov=async()=>(await db.query('select payment_custody_overview() x')).rows[0].x;
 let o=await ov(); const g=(s,n)=>o.find(r=>r.source===s&&r.id===u(n));
 ok('7 lignes',o.length===7,o); ok('nom instagram',g('order',2).customer==='@b'); ok('ancienne moins supplément',+g('order',7).amount===60,g('order',7));
@@ -38,4 +39,10 @@ await bad('futur refusé',()=>set('payment',13,'revolut','yes','2999-01-01')); a
 ok('historique',(await db.query('select count(*)::int n from compta_audit')).rows[0].n===5);
 ok('anon sans accès',!(await db.query("select has_function_privilege('anon','payment_custody_overview()','execute') x")).rows[0].x && !(await db.query("select has_table_privilege('authenticated','payment_custody','select') x")).rows[0].x);
 ok('commandes intactes',+(await db.query('select sum(paid_amount) s from orders')).rows[0].s===561);
+await set('payment',13,'revolut','yes','2026-10-05'); await set('payment',13,'receiver','postfinance'); o=await ov(); r=g('payment',13);
+ok('PostFinance Bento : reçu, pas au coffre',r.receivedBy==='postfinance'&&!r.onRevolut&&r.revolutOn===null,r);
+await bad('PostFinance Bento : cocher refusé',()=>set('payment',13,'revolut','yes','2026-10-05'));
+const note=async t=>(await db.query('select _custody_receiver_from_note($1) x',[t])).rows[0].x;
+ok('notes relues',await note('reçu sur PostFinance Bento - mel')==='postfinance'&&await note('reçu directement sur Revolut')==='revolut'&&await note('postfinance')===null);
+ok('accès inchangé',!(await db.query("select has_function_privilege('anon','payment_custody_set(text,uuid,text,text,date,text)','execute') x")).rows[0].x);
 console.log('échecs',f); process.exit(f ? 1 : 0);

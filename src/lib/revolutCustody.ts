@@ -11,7 +11,7 @@ export interface CustodyRow {
   receivedBy: Receiver | null; guessed: boolean; onRevolut: boolean; revolutOn: string | null;
   note: string | null; updatedAt: string | null; updatedBy: string | null;
 }
-export type CustodyFilter = "eli" | "mel" | "unknown";
+export type CustodyFilter = "eli" | "mel" | "unknown" | "postfinance";
 
 const api = <T = unknown>(body: Record<string, unknown>) => comptaApi<T>(body, "revolut-custody");
 const set = (r: CustodyRow, patch: Record<string, unknown>) => api({ action: "set", source: r.source, id: r.id, ...patch });
@@ -20,7 +20,9 @@ export const custodyReceiver = (r: CustodyRow, value: Receiver | null) => set(r,
 export const custodyRevolut = (r: CustodyRow, value: boolean, on?: string) => set(r, { what: "revolut", value, on });
 export const custodyNote = (r: CustodyRow, value: string) => set(r, { what: "note", value });
 
-/** Lignes d'une liste. « Directement sur Revolut » n'est jamais à mettre : rangé avec « ? » côté « au coffre ». */
+/** Lignes d'une liste. « Directement sur Revolut » n'est jamais à mettre : rangé avec « ? » côté « au coffre ».
+ *  « PostFinance Bento » a sa propre liste : rien à mettre. */
 export const rowsOf = (rows: CustodyRow[], f: CustodyFilter, done: boolean) =>
-  rows.filter((r) => r.onRevolut === done && (f === "unknown" ? r.receivedBy === null || r.receivedBy === "revolut" : r.receivedBy === f));
+  f === "postfinance" ? (done ? rows.filter((r) => r.receivedBy === f) : [])
+  : rows.filter((r) => r.receivedBy !== "postfinance" && r.onRevolut === done && (f === "unknown" ? r.receivedBy === null || r.receivedBy === "revolut" : r.receivedBy === f));
 export const sumOf = (rows: CustodyRow[]) => Math.round(rows.reduce((s, r) => s + Number(r.amount) * 100, 0)) / 100;
