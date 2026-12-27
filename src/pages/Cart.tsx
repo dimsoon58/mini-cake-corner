@@ -20,6 +20,17 @@ const autoColourExtrasOf = (it: any): string[] => [
 ];
 import { GOLD_COLOUR, GOLD_EXTRA_IDS, GOLD_HEARTS_EXTRA, GOLD_TEXT_EXTRA, HEART_BOMB_STYLE, goldAvailableFor, goldExtraPrice, goldExtrasFor, goldOptionLabel, withGoldExtras } from "@/lib/goldOptions";
 import { isRectangleSize } from "@/lib/rectangleM";
+import { ROSES_STYLE, missingRosesColour, plainDecorationOf, rosesColourOf, withPlainDecoration, withRosesColour } from "@/lib/rosesColour";
+
+// Noms affichés dans le panier : « Pink, Roses: Red » (même forme que la fiche gâteau).
+const decorationNames = (raw: string): string => {
+  const name = (id: string) => [...baseColors, GOLD_COLOUR].find((c) => c.id === id)?.name ?? "";
+  return raw.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    if (x.startsWith("roses-")) return `Roses: ${name(x.slice(6))}`;
+    if (x.startsWith("border-")) return `Border: ${name(x.slice(7))}`;
+    return name(x);
+  }).filter(Boolean).join(", ");
+};
 // @ts-ignore
 import "@fontsource/dancing-script";
 import { Link } from "react-router-dom";
@@ -247,6 +258,9 @@ const Cart = () => {
   // Un gâteau au-delà du maximum de couleurs ne peut pas être commandé.
   const tooManyColours = items.some((it) => (it.product === "bento_cake" || it.product === "rectangle_cake") && colourUsage(colourCtxOf(it))?.over);
 
+  // Roses Please : couleur des roses obligatoire (27.12.2026).
+  const rosesMissing = items.some((it) => missingRosesColour(it.style, it.decorationColor));
+
   // "Clear all" — emit remove_from_cart per line, then clear (clearCart
   // itself is intentionally event-free; see CartContext).
   //
@@ -405,8 +419,15 @@ const Cart = () => {
   };
 
   const handleDecoColorChange = (itemId: string, colorId: string) => {
-    const colorObj = [...baseColors, GOLD_COLOUR].find(c => c.id === colorId);
-    recalcAndUpdate(itemId, { decorationColor: colorId, decorationColorName: colorObj?.name || "" });
+    // Les roses (Roses Please) et la bordure (Heart Bomb) sont dans le même
+    // champ : elles ne doivent jamais être effacées par ce choix.
+    const next = withPlainDecoration(items.find(i => i.id === itemId)?.decorationColor, [colorId]);
+    recalcAndUpdate(itemId, { decorationColor: next, decorationColorName: decorationNames(next) });
+  };
+
+  const handleRosesColorChange = (itemId: string, colorId: string) => {
+    const next = withRosesColour(items.find(i => i.id === itemId)?.decorationColor, colorId);
+    recalcAndUpdate(itemId, { decorationColor: next, decorationColorName: decorationNames(next) });
   };
 
   const handleTextChange = (itemId: string, text: string) => {
@@ -853,6 +874,7 @@ const Cart = () => {
                           onFlavorChange={(v) => handleFlavorChange(item.id, v)}
                           onBaseColorChange={(v) => handleBaseColorChange(item.id, v)}
                           onDecoColorChange={(v) => handleDecoColorChange(item.id, v)}
+                          onRosesColorChange={(v) => handleRosesColorChange(item.id, v)}
                           onTextChange={(v) => handleTextChange(item.id, v)}
                           onTextColorChange={(v) => handleTextColorChange(item.id, v)}
                           onTextStyleChange={(v) => handleTextStyleChange(item.id, v)}
@@ -1026,6 +1048,14 @@ const Cart = () => {
                       <p className="text-xs text-destructive border border-destructive/40 bg-destructive/5 p-3 rounded-none" data-testid="cart-too-many-colours">
                         {t("A cake has more colours than its size allows. Remove it and choose its colours again in the catalogue.",
                           "Un gâteau a plus de couleurs que sa taille ne le permet. Supprimez-le et choisissez à nouveau ses couleurs dans le catalogue.")}
+                      </p>
+                      <Button className="w-full py-2.5 text-base font-medium tracking-wide rounded-none" size="lg" disabled>{t("Proceed to Checkout", "Passer la commande")}</Button>
+                    </>
+                  ) : rosesMissing ? (
+                    <>
+                      <p className="text-xs text-destructive border border-destructive/40 bg-destructive/5 p-3 rounded-none" data-testid="cart-roses-missing">
+                        {t("Please choose the colour of the roses on your Roses Please cake: click Edit, then Roses colour.",
+                          "Merci de choisir la couleur des roses de votre gâteau Roses Please : cliquez sur Modifier, puis Couleur des roses.")}
                       </p>
                       <Button className="w-full py-2.5 text-base font-medium tracking-wide rounded-none" size="lg" disabled>{t("Proceed to Checkout", "Passer la commande")}</Button>
                     </>
@@ -1320,6 +1350,7 @@ interface CartItemEditorProps {
   onFlavorChange: (v: string) => void;
   onBaseColorChange: (v: string) => void;
   onDecoColorChange: (v: string) => void;
+  onRosesColorChange: (v: string) => void;
   onTextChange: (v: string) => void;
   onTextColorChange: (v: string) => void;
   onTextStyleChange: (v: string) => void;
@@ -1342,7 +1373,7 @@ interface CartItemEditorProps {
 const CartItemEditor = ({
   item,
   onSizeChange, onFlavorChange,
-  onBaseColorChange, onDecoColorChange, onTextChange, onTextColorChange, onTextStyleChange,
+  onBaseColorChange, onDecoColorChange, onRosesColorChange, onTextChange, onTextColorChange, onTextStyleChange,
   onToggleExtra, onRibbonColorChange, onButterflyColorChange,
   onGlitterColorChange, onGlitterCherriesColorChange,
   onCommentChange, onImageFilesChange,
@@ -1494,10 +1525,17 @@ const CartItemEditor = ({
       )}
       {showDecoColor && !itemRule && (
         <EditSection label={t("Decoration Colour", "Couleur de décoration")} tooltip={t("Choose the colours for the decorative elements of your cake.", "Choisissez les couleurs des éléments décoratifs de votre gâteau.")} required>
-          <ColorPicker colors={item.style === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, item.size) ? [...baseColors, GOLD_COLOUR] : baseColors} selected={item.decorationColor} onSelect={onDecoColorChange} />
+          <ColorPicker colors={item.style === HEART_BOMB_STYLE && goldAvailableFor(GOLD_HEARTS_EXTRA, item.size) ? [...baseColors, GOLD_COLOUR] : baseColors} selected={plainDecorationOf(item.decorationColor)[0] ?? ""} onSelect={onDecoColorChange} />
           {item.style === HEART_BOMB_STYLE && goldExtraPrice(GOLD_HEARTS_EXTRA, item.size) > 0 && (
             <p className="text-xs text-muted-foreground mt-1">{goldOptionLabel(lang === "fr" ? "fr" : "en")} : <span className="text-primary font-medium">+ {goldExtraPrice(GOLD_HEARTS_EXTRA, item.size)} CHF</span></p>
           )}
+        </EditSection>
+      )}
+
+      {/* Couleur des roses (Roses Please), obligatoire */}
+      {item.style === ROSES_STYLE && (
+        <EditSection label={t("Roses colour", "Couleur des roses")} tooltip={t("Choose one colour for the piped roses.", "Choisissez une couleur pour les roses pochées.")} required>
+          <ColorPicker colors={baseColors} selected={rosesColourOf(item.decorationColor)} onSelect={onRosesColorChange} />
         </EditSection>
       )}
 

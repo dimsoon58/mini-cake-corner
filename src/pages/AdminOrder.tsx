@@ -13,6 +13,7 @@ import { isAdminEmail } from "@/lib/adminAccess";
 import { useStaffRole } from "@/lib/staff";
 import { extractFunctionErrorMessage } from "@/lib/functionErrors";
 import { PRODUCT_LABELS, sizeLabel, shapeLabel, designLabel, splitComment, colourSwatches } from "@/lib/orderLabels";
+import { ROSES_STYLE, rosesColourOf, withRosesColour } from "@/lib/rosesColour";
 import { itemDisplayImage } from "@/lib/itemDisplayImage";
 import { ManualOrderPanel } from "@/components/admin/manual-order/ManualOrderPanel";
 import { DeleteManualOrderPanel } from "@/components/admin/manual-order/DeleteManualOrderPanel";
@@ -743,7 +744,16 @@ const AdminOrder = () => {
                           />
                         )}
                         <ColourRow label={t("Base Colour", "Couleur de base")} items={colourSwatches(item.base_color, lang)} />
-                        <ColourRow label={t("Decoration Colour", "Couleur de décoration")} items={colourSwatches(item.decoration_color, lang)} />
+                        <ColourRow label={t("Decoration Colour", "Couleur de décoration")} items={colourSwatches(item.design === ROSES_STYLE ? withRosesColour(item.decoration_color, "") : item.decoration_color, lang)} />
+                        {/* Roses Please : couleur des roses sur sa propre ligne, en rouge si elle manque. */}
+                        {item.design === ROSES_STYLE && (rosesColourOf(item.decoration_color)
+                          ? <ColourRow label={t("Roses Colour", "Couleur des roses")} items={colourSwatches(rosesColourOf(item.decoration_color), lang)} />
+                          : (
+                            <div className="flex flex-col sm:flex-row sm:gap-2 text-sm" data-testid="roses-missing">
+                              <span className="text-muted-foreground sm:min-w-[140px] sm:shrink-0">{t("Roses Colour", "Couleur des roses")}:</span>
+                              <span className="text-destructive font-semibold min-w-0">{t("Not chosen — ask the customer", "Pas choisie — à demander à la cliente")}</span>
+                            </div>
+                          ))}
                         {/* Gender Reveal: inside colour (stored "Rose" / "Bleu", site checkout and manual orders alike). */}
                         {item.inside_color && (() => {
                           const opt = INSIDE_COLOURS.find((c) => c.id === item.inside_color);

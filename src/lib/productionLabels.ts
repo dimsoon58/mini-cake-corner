@@ -1,3 +1,4 @@
+import { missingRosesColour } from "@/lib/rosesColour";
 import { RECTANGLE_M_SIZE, isRectangleSize } from "@/lib/rectangleM";
 import { allFlavors, allBaseColors, extras as catalogExtras, ribbonColors, butterflyColors, glitterColors, glitterCherriesColors } from "@/data/customization";
 import { candleLineText, candleLines, type CandleLine } from "@/lib/candleLines";
@@ -363,6 +364,7 @@ export function cakeLabelsFor(item: LabelSourceItem): CakeLabel[] {
     : null;
   const colours = [
     ...decorationColours(item.decoration_color),
+    ...(missingRosesColour(clean(item.design), item.decoration_color) ? ["Roses : À DEMANDER"] : []),
     // (couleur intérieure : dans le bandeau Gender Reveal, pas répétée ici)
     ...(clean(item.ribbon_color) ? [`Rubans : ${colourLabel(clean(item.ribbon_color))}`] : []),
     ...(clean(item.butterfly_color) ? [`Papillons : ${colourLabel(clean(item.butterfly_color))}`] : []),

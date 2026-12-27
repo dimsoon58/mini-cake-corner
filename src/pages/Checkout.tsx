@@ -1,3 +1,4 @@
+import { missingRosesColour } from "@/lib/rosesColour";
 import { soldOutDigitsIn } from "@/lib/numberCandleStock";
 import { flavourAllowedForDesign } from "@/lib/genderReveal";
 import { useState, useEffect, useRef, useMemo } from "react";
@@ -1007,6 +1008,16 @@ const Checkout = () => {
       toast({
         title: t("Empty cart", "Panier vide"),
         description: t("Please add at least one cake before proceeding to payment.", "Ajoutez au moins un gâteau avant de procéder au paiement."),
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Roses Please : couleur des roses obligatoire (27.12.2026).
+    if (items.some((it) => missingRosesColour(it.style, it.decorationColor))) {
+      toast({
+        title: t("Roses colour required", "Couleur des roses requise"),
+        description: t("Go back to your cart, click Edit on the Roses Please cake and choose the colour of the roses.", "Retournez au panier, cliquez sur Modifier sur le gâteau Roses Please et choisissez la couleur des roses."),
         variant: "destructive",
       });
       return;

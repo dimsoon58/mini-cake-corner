@@ -8,6 +8,7 @@ import { AlertTriangle, ImagePlus, Loader2, Plus, Trash2, X } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { useLang } from "@/context/LanguageContext";
 import { cn } from "@/lib/utils";
+import { ROSES_STYLE, rosesColourOf, withRosesColour } from "@/lib/rosesColour";
 import { colourFr } from "@/data/catalogLabelsFr";
 import { CHRISTMAS_CAKES, CHRISTMAS_LOGS } from "@/data/christmas";
 import {
@@ -77,6 +78,8 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
   // sa couleur et les cœurs du Heart Bomb (jamais cochés à la main).
   const set = (patch: Partial<EditorItem>) => {
     const next = { ...item, ...patch };
+    // Autre design que Roses Please : la couleur des roses n'a plus lieu d'être.
+    if (next.design !== ROSES_STYLE && rosesColourOf(next.decoration_color)) next.decoration_color = withRosesColour(next.decoration_color, "");
     if (next.product === "bento_cake" || next.product === "rectangle_cake") {
       next.extras = [
         ...withGoldExtras(next.extras.filter((e) => !EXTRA_COLOUR_IDS.includes(e) && e !== DARK_COLOUR_EXTRA), { style: next.design, textColor: next.text_color, cakeText: next.cake_text, decorationColor: next.decoration_color }),
@@ -629,6 +632,7 @@ export const ItemEditor = ({ index, item, catalog, dateGroups, quote, onChange, 
               <label className={label}>{t("Decoration colours (several possible)", "Couleurs de décoration (plusieurs possibles)")}</label>
               {renderColourChips()}
             </div>
+            {item.design === ROSES_STYLE && renderOptionColours(t("Roses colour", "Couleur des roses"), coloursWithPicked([rosesColourOf(item.decoration_color)]), rosesColourOf(item.decoration_color), (v) => set({ decoration_color: withRosesColour(item.decoration_color, v) }), true, (c) => c.id)}
             <div>
               <label className={label}>{t("Text on the cake", "Texte sur le gâteau")}</label>
               <input value={item.cake_text} onChange={(e) => set({ cake_text: e.target.value })} className={field} maxLength={60} />

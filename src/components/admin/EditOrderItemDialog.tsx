@@ -13,6 +13,7 @@ import { coloursWithPicked, RIBBON_COLOURS, BUTTERFLY_COLOURS } from "@/lib/manu
 import { splitComment } from "@/lib/orderLabels";
 import { effectiveSteps, isHandedOver } from "@/lib/productionSteps";
 import { cn } from "@/lib/utils";
+import { ROSES_STYLE } from "@/lib/rosesColour";
 
 // F44 (07.11.2026) — « Modifier » un gâteau déjà commandé (Mel et Eli).
 // Couleurs, goût, texte et instructions seulement : la taille, la forme, le
@@ -195,7 +196,7 @@ export function EditOrderItemDialog({ orderId, item, onSaved }: { orderId: strin
                     })}
                   </div>
                 </div>
-                {initial.roses && (
+                {(initial.roses || item.design === ROSES_STYLE) && (
                   <div>
                     <label className={label}>{t("Roses colour", "Couleur des roses")}</label>
                     {colourSelect(form.roses, (v) => set({ roses: v }))}

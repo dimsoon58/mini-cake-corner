@@ -3,6 +3,7 @@
 // pricing engine (quote-manual-order { catalog: true }) and every amount
 // from quote-manual-order itself. Only DISPLAY names are resolved here, from
 // the site's existing label sources.
+import { missingRosesColour } from "@/lib/rosesColour";
 import {
   allBaseColors, baseColors, butterflyColors, candles as candleCatalogue, extraGroups, extras as extrasCatalogue, glitterCherriesColors, glitterColors, ribbonColors,
 } from "@/data/customization";
@@ -243,6 +244,7 @@ export function missingColours(item: EditorItem, lang: "en" | "fr"): string[] {
   if (n.ribbon && !item.ribbon_color) out.push(fr ? "couleur des rubans" : "ribbon colour");
   if (n.butterfly && !item.butterfly_color) out.push(fr ? "couleur du papillon" : "butterfly colour");
   if (n.glitter && !glitterChoices(n).some((c) => c.name === item.glitter_color)) out.push(fr ? "couleur des paillettes" : "glitter colour");
+  if ((item.product === "bento_cake" || item.product === "rectangle_cake") && missingRosesColour(item.design, item.decoration_color)) out.push(fr ? "couleur des roses" : "roses colour");
   if (n.inside && !item.inside_color) out.push(fr ? "couleur intérieure" : "inside colour");
   return out;
 }
