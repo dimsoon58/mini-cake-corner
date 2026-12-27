@@ -43,6 +43,8 @@ interface ManualOrderRow {
   paidAmount: number | null;
   confirmationSent: boolean;
   historical?: boolean;
+  // Note interne commençant par « ❓ » : question en attente (absent avec une ancienne fonction).
+  question?: string | null;
   createdAt: string;
   lastEditedAt: string | null;
 }
@@ -61,6 +63,7 @@ const AdminManualOrders = () => {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [orders, setOrders] = useState<ManualOrderRow[]>([]);
+  const [onlyQuestions, setOnlyQuestions] = useState(false);
   const [counts, setCounts] = useState<Record<ManualStatus, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -101,6 +104,8 @@ const AdminManualOrders = () => {
     if (authLoading || !isAdmin) { setLoading(authLoading); return; }
     load();
   }, [authLoading, isAdmin, load]);
+
+  const visibleOrders = onlyQuestions ? orders.filter((o) => o.question) : orders;
 
   if (authLoading) {
     return (
@@ -173,6 +178,19 @@ const AdminManualOrders = () => {
               {s !== "all" && counts && <span className="ml-1 opacity-70">({counts[s]})</span>}
             </button>
           ))}
+          {(onlyQuestions || orders.some((o) => o.question)) && (
+            <button
+              type="button"
+              aria-pressed={onlyQuestions}
+              onClick={() => setOnlyQuestions((v) => !v)}
+              className={cn(
+                "px-3 py-1.5 text-xs uppercase tracking-[0.08em] border transition-colors",
+                onlyQuestions ? "bg-violet-700 border-violet-700 text-white" : "bg-violet-50 border-violet-400 text-violet-900 hover:bg-violet-100",
+              )}
+            >
+              {t("Questions", "Questions")} <span className="ml-1 opacity-70">({orders.filter((o) => o.question).length})</span>
+            </button>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3 mb-5 text-sm">
           <div className="relative flex-1 min-w-[220px]">
@@ -199,7 +217,7 @@ const AdminManualOrders = () => {
           <div className="text-center py-16"><Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" /></div>
         ) : loadError ? (
           <p className="text-center text-muted-foreground py-16">{loadError}</p>
-        ) : orders.length === 0 ? (
+        ) : visibleOrders.length === 0 ? (
           <p className="text-center text-muted-foreground py-16">{t("No manual order matches.", "Aucune commande manuelle ne correspond.")}</p>
         ) : (
           <div className={cn("border border-border/60 bg-background overflow-x-auto transition-opacity", loading && "opacity-60")}>
@@ -219,8 +237,8 @@ const AdminManualOrders = () => {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id} className="border-t border-border/50 align-top">
+                {visibleOrders.map((o) => (
+                  <tr key={o.id} className={cn("border-t border-border/50 align-top", o.question && "bg-violet-50 border-l-4 border-l-violet-500")}>
                     <td className="py-2 px-3 whitespace-nowrap">
                       <span className="font-medium">{o.orderNumber || "—"}</span>
                       <span className="block text-[11px] text-muted-foreground">
@@ -234,6 +252,7 @@ const AdminManualOrders = () => {
                       {o.company && <span className="block text-[11px] text-muted-foreground">{o.company}</span>}
                       {o.phone && <span className="block text-[11px] text-muted-foreground whitespace-nowrap">{o.phone}</span>}
                       {o.instagram && <span className="block text-[11px] text-muted-foreground whitespace-nowrap">Instagram {o.instagram}</span>}
+                      {o.question && <span className="block mt-1 text-[12px] leading-snug text-violet-900">{t("Question:", "Question :")} {o.question}</span>}
                     </td>
                     <td className="py-2 px-3 min-w-[220px]" data-testid="manual-schedule">
                       {o.schedule && o.schedule.length > 0 ? (

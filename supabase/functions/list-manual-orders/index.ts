@@ -17,6 +17,16 @@ export type ManualStatus = "draft" | "awaiting_payment" | "paid" | "cancelled";
 const json = (cors: Record<string, string>, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+// 27.12.2026 (Mel) — « question » : une note interne de commande dont une
+// ligne commence par « ❓ » marque la commande en couleur dans la liste
+// (détail à demander à Eli, par exemple). Retirer le ❓ enlève la couleur.
+export function questionOf(notes: unknown): string | null {
+  if (typeof notes !== "string") return null;
+  const lines = notes.split("\n").map((l) => l.trim()).filter((l) => l.startsWith("❓"));
+  const text = lines.map((l) => l.replace(/^❓\uFE0F?\s*/, "")).filter(Boolean).join(" · ");
+  return lines.length > 0 ? text || "?" : null;
+}
+
 // deno-lint-ignore no-explicit-any
 function manualStatus(o: any): ManualStatus {
   if (o.order_validation === "cancelled" || o.order_validation === "rejected" || o.order_failure_reason) return "cancelled";
@@ -51,7 +61,7 @@ serve(async (req) => {
       .select(
         "id, order_number, order_source, order_channel, created_via, is_draft, first_name, last_name, email, phone, customer_company, " +
         "payment_status, order_validation, order_failure_reason, calculated_amount, price_adjustment_amount, total_amount, paid_amount, " +
-        "pickup_delivery_date, manual_confirmation_status, created_at, last_edited_at, paid_at, cancelled_at, is_historical, customer_instagram",
+        "pickup_delivery_date, manual_confirmation_status, created_at, last_edited_at, paid_at, cancelled_at, is_historical, customer_instagram, internal_notes",
       )
       .or("order_number.like.ORDM-%,created_via.eq.admin")
       // Commandes supprimées (15.12.2026) : jamais dans cette liste.
@@ -121,6 +131,7 @@ serve(async (req) => {
         createdVia: o.created_via,           // 'admin' | null (legacy Notion/Make)
         editable: o.created_via === "admin" && (status === "draft" || status === "awaiting_payment"),
         status,
+        question: questionOf(o.internal_notes),
         historical: o.is_historical === true,   // F30 : commande réalisée avant le site, sans e-mail
         paymentStatus: o.payment_status,
         dates,
